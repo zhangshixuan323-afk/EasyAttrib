@@ -1,0 +1,94 @@
+"""Public, immutable inference inputs. Attribution labels are separate objects."""
+from dataclasses import dataclass, field, asdict, replace
+from typing import Protocol
+
+
+@dataclass(frozen=True)
+class Event:
+    id: str
+    actor: str
+    text: str
+    role: str = "assistant"
+    source_ref: str = ""
+    attributable: bool = True
+
+
+@dataclass(frozen=True)
+class Case:
+    id: str
+    events: tuple[Event, ...]
+    question: str = ""
+    reference_answer: str | None = None
+    context: str = ""
+
+    def __post_init__(self):
+        object.__setattr__(self, "events", tuple(self.events))
+        if not self.id or not self.events:
+            raise ValueError("A case needs an ID and nonempty events")
+        ids = [e.id for e in self.events]
+        if len(set(ids)) != len(ids) or any(not isinstance(i, str) or not i for i in ids):
+            raise ValueError("Event IDs must be unique nonempty strings")
+        if any(not isinstance(e.text, str) or not e.actor for e in self.events):
+            raise ValueError("Events need text and an actor")
+
+    def visible(self, reveal_answer: bool):
+        return self if reveal_answer else replace(self, reference_answer=None)
+
+
+@dataclass(frozen=True)
+class Label:
+    actor: str
+    event_id: str
+    reason: str = ""
+
+
+@dataclass(frozen=True)
+class Prediction:
+    actor: str | None = None
+    event_id: str | None = None
+    reason: str = ""
+    status: str = "ok"
+    details: dict = field(default_factory=dict)
+
+    @classmethod
+    def abstain(cls, reason="No decisive error found"):
+        return cls(reason=reason, status="abstained")
+
+
+class Method(Protocol):
+    name: str
+    version: str
+
+    def predict(self, case: Case, ctx) -> Prediction: ...
+
+
+@dataclass
+class Dataset:
+    name: str
+    version: str
+    cases: tuple[Case, ...]
+    labels: dict[str, Label]
+    provenance: dict = field(default_factory=dict)
+    # Explicit dataset aliases, never derived from gold labels.
+    actor_aliases: dict[str, str] = field(default_factory=dict)
+
+    def __post_init__(self):
+        self.cases = tuple(self.cases)
+        ids = [c.id for c in self.cases]
+        if not ids or len(set(ids)) != len(ids):
+            raise ValueError("Dataset must have unique cases and cannot be empty")
+        if set(ids) != set(self.labels):
+            raise ValueError("Every case must have exactly one label")
+        for case in self.cases:
+            label = self.labels[case.id]
+            if label.event_id not in {e.id for e in case.events} or not label.actor:
+                raise ValueError(f"Invalid label mapping for {case.id}")
+
+    def subset(self, ids):
+        ids = tuple(ids)
+        if not ids or len(set(ids)) != len(ids) or not set(ids) <= set(self.labels):
+            raise ValueError("Subset IDs must be nonempty, unique and present")
+        cases = {c.id: c for c in self.cases}
+        return Dataset(self.name, self.version, tuple(cases[i] for i in ids),
+                       {i: self.labels[i] for i in ids}, self.provenance, self.actor_aliases)
+

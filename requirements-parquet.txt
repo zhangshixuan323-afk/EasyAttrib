@@ -1,0 +1,3 @@
+# Use package extras so dependency versions stay in pyproject.toml.
+-e .[parquet]
+-e ./plugins/echo

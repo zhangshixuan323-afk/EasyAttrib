@@ -1,0 +1,33 @@
+{
+  "dataset": {
+    "name": "whowhen",
+    "path": "../data/Who&When",
+    "on_error": "raise",
+    "limit": 5
+  },
+  "method": "a2p",
+  "model": {
+    "backend": "openai-compatible",
+    "model": "YOUR_PINNED_PAPER_MODEL_ID",
+    "base_url": "https://YOUR_PROVIDER/v1",
+    "api_key_env": "EASYATTRIB_API_KEY",
+    "parameters": {
+      "max_tokens": 20000
+    },
+    "timeout": 120
+  },
+  "task": {
+    "profile": "paper-reproduction",
+    "reveal_answer": true,
+    "step_tolerance": 0
+  },
+  "experiment": {
+    "seed": 42,
+    "repeats": 1,
+    "retries": 2
+  },
+  "output": "../runs/paper-a2p",
+  "resume": false,
+  "retry_failed": false,
+  "replay_uncertain": false
+}

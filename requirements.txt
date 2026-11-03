@@ -1,0 +1,3 @@
+# Run from the repository root. Package dependencies live in pyproject.toml.
+-e .
+-e ./plugins/echo

@@ -1,0 +1,18 @@
+{
+  "archive": "easyattrib-m1-0.1.0.zip",
+  "sha256": "f453db54229f7bc0e7c9c69fa9a00a0708a197026e0b535a2b479058accde09a",
+  "clean_venv": true,
+  "system_site_packages": false,
+  "isolated_python": true,
+  "source_path_injection": false,
+  "shipped_checksums_valid": true,
+  "dataset": "Who&When native JSON",
+  "method": "random",
+  "samples": 5,
+  "unchanged_predictions_after_resume": true,
+  "offline_export": true,
+  "core_and_echo_imported_from_installed_environment": true,
+  "unconfigured_a2p_rejected": true,
+  "model_requests": 0,
+  "note": "Actual installed user workflow; no injected pause or mock model inference. Live model verification deferred."
+}

@@ -1,0 +1,42 @@
+test_changed_config_rejected_on_resume (test_configuration.ConfigurationTests.test_changed_config_rejected_on_resume) ... ok
+test_file_and_mapping_share_resolution_and_execution (test_configuration.ConfigurationTests.test_file_and_mapping_share_resolution_and_execution) ... ok
+test_flags_and_unknown_keys_rejected (test_configuration.ConfigurationTests.test_flags_and_unknown_keys_rejected) ... ok
+test_requires_explicit_model_and_mock (test_configuration.ConfigurationTests.test_requires_explicit_model_and_mock) ... ok
+test_subset_options_do_not_silently_override (test_configuration.ConfigurationTests.test_subset_options_do_not_silently_override) ... ok
+test_a2p_full_middle_is_retained_and_one_call (test_core.Tests.test_a2p_full_middle_is_retained_and_one_call) ... ok
+test_agent_and_step_are_independent (test_core.Tests.test_agent_and_step_are_independent) ... ok
+test_all_methods_on_mock_are_offline (test_core.Tests.test_all_methods_on_mock_are_offline) ... ok
+test_api_end_to_end_and_offline_recompute (test_core.Tests.test_api_end_to_end_and_offline_recompute) ... ok
+test_binary_interval_and_native_id (test_core.Tests.test_binary_interval_and_native_id) ... ok
+test_bounded_rate_limit_retry_and_request_record (test_core.Tests.test_bounded_rate_limit_retry_and_request_record) ... ok
+test_compare_refuses_different_conditions (test_core.Tests.test_compare_refuses_different_conditions) ... ok
+test_corrupt_tail_recovered_but_middle_not_ignored (test_core.Tests.test_corrupt_tail_recovered_but_middle_not_ignored) ... ok
+test_custom_model_configuration_and_credential_redaction (test_core.Tests.test_custom_model_configuration_and_credential_redaction) ... ok
+test_echo_independent_package_six_calls (test_core.Tests.test_echo_independent_package_six_calls) ... ok
+test_echo_levels_preserve_original_evidence (test_core.Tests.test_echo_levels_preserve_original_evidence) ... ok
+test_echo_vote_threshold_disagreement_and_top1 (test_core.Tests.test_echo_vote_threshold_disagreement_and_top1) ... ok
+test_exact_step_not_substring_and_fixed_denominator (test_core.Tests.test_exact_step_not_substring_and_fixed_denominator) ... ok
+test_invalid_completion_saved_without_repair (test_core.Tests.test_invalid_completion_saved_without_repair) ... ok
+test_label_isolation_and_reference_switch (test_core.Tests.test_label_isolation_and_reference_switch) ... ok
+test_missing_answer_rejected (test_core.Tests.test_missing_answer_rejected) ... ok
+test_resume_after_interrupt_reuses_paid_response (test_core.Tests.test_resume_after_interrupt_reuses_paid_response) ... ok
+test_resume_detects_changed_settings_and_data (test_core.Tests.test_resume_detects_changed_settings_and_data) ... ok
+test_run_lock_rejects_second_writer (test_core.Tests.test_run_lock_rejects_second_writer) ... ok
+test_same_prompt_new_call_and_repeats_not_deduplicated (test_core.Tests.test_same_prompt_new_call_and_repeats_not_deduplicated) ... ok
+test_step_by_step_prefix_only_and_early_stop (test_core.Tests.test_step_by_step_prefix_only_and_early_stop) ... ok
+test_step_no_error_abstains_without_fallback (test_core.Tests.test_step_no_error_abstains_without_fallback) ... ok
+test_trace_content_does_not_change_mock_protocol (test_core.Tests.test_trace_content_does_not_change_mock_protocol) ... ok
+test_uncertain_request_requires_explicit_choice (test_core.Tests.test_uncertain_request_requires_explicit_choice) ... ok
+test_uncertain_transport_not_retried_automatically (test_core.Tests.test_uncertain_transport_not_retried_automatically) ... ok
+test_bad_labels_not_silently_fixed (test_datasets.DatasetTests.test_bad_labels_not_silently_fixed) ... ok
+test_duplicate_source_ids_fail (test_datasets.DatasetTests.test_duplicate_source_ids_fail) ... ok
+test_legacy_score_keeps_historical_bug_explicit (test_datasets.DatasetTests.test_legacy_score_keeps_historical_bug_explicit) ... ok
+test_multimodal_is_rejected (test_datasets.DatasetTests.test_multimodal_is_rejected) ... ok
+test_traceelephant_full_observability_and_label_isolation (test_datasets.DatasetTests.test_traceelephant_full_observability_and_label_isolation) ... ok
+test_tracer_source_steps_and_train_exclusion (test_datasets.DatasetTests.test_tracer_source_steps_and_train_exclusion) ... ok
+test_whowhen_preserves_names_and_ordinal_mapping (test_datasets.DatasetTests.test_whowhen_preserves_names_and_ordinal_mapping) ... ok
+
+----------------------------------------------------------------------
+Ran 37 tests in 1.872s
+
+OK

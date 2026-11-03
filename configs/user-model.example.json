@@ -1,0 +1,34 @@
+{
+  "dataset": {
+    "name": "whowhen",
+    "path": "../data/Who&When",
+    "on_error": "raise",
+    "limit": 5
+  },
+  "method": "a2p",
+  "model": {
+    "backend": "openai-compatible",
+    "model": "YOUR_MODEL_ID",
+    "base_url": "https://YOUR_PROVIDER/v1",
+    "api_key_env": "EASYATTRIB_API_KEY",
+    "parameters": {
+      "temperature": 0,
+      "max_tokens": 20000
+    },
+    "timeout": 120
+  },
+  "task": {
+    "profile": "unified",
+    "reveal_answer": false,
+    "step_tolerance": 0
+  },
+  "experiment": {
+    "seed": 42,
+    "repeats": 1,
+    "retries": 2
+  },
+  "output": "../runs/a2p-first",
+  "resume": false,
+  "retry_failed": false,
+  "replay_uncertain": false
+}

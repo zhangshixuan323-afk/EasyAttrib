@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "easyattrib-echo"
+version = "0.1.0"
+description = "Paper-based ECHO method for EasyAttrib"
+requires-python = ">=3.11"
+dependencies = ["easyattrib>=0.1.0,<0.2"]
+license-files = ["NOTICE.md"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+

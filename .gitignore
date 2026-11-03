@@ -1,0 +1,23 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.tools/
+build/
+dist/
+runs/
+data/
+.env
+.env.*
+!.env.example
+configs/experiment.json
+*.key
+*apikey*
+# Historical local references are not part of the public software distribution.
+*.mhtml
+easyattrib-student-task-brief.html
+verification/public-data.json
+verification/source-manifest.json
+verification/build.log
+.pytest_cache/
+

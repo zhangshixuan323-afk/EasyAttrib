@@ -1,0 +1,154 @@
+"""User-configured model transports. MockModel never consults labels."""
+from dataclasses import dataclass, field
+import json
+import os
+import re
+from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
+
+
+class ModelError(RuntimeError):
+    def __init__(self, message, *, retryable=False, uncertain=False):
+        super().__init__(message)
+        self.retryable, self.uncertain = retryable, uncertain
+
+
+class ParseError(ValueError):
+    pass
+
+
+class UncertainCall(ModelError):
+    pass
+
+
+@dataclass
+class ModelResponse:
+    text: str
+    raw: dict = field(default_factory=dict)
+    usage: dict = field(default_factory=dict)
+    cost: float | None = None
+    model: str = ""
+
+
+class OpenAICompatibleModel:
+    """Chat-completions transport; model ID, URL and parameters are all supplied by users.
+
+    The env name, not the credential value, is persisted. No automatic provider
+    fallback, truncation, hidden prompt repair, or reasoning parameter mapping.
+    """
+    def __init__(self, *, model, base_url, api_key_env, parameters=None, timeout=120):
+        parsed = urlsplit(base_url)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            raise ValueError("base_url must be an HTTP(S) URL")
+        if parsed.username or parsed.password or parsed.query or parsed.fragment:
+            raise ValueError("Keep credentials, query strings and fragments out of base_url")
+        if not model or not api_key_env or timeout <= 0:
+            raise ValueError("model, api_key_env and positive timeout are required")
+        self.model, self.base_url, self.api_key_env = model, base_url.rstrip("/"), api_key_env
+        self.parameters, self.timeout = dict(parameters or {}), timeout
+        self._validate_parameters(self.parameters)
+
+    @staticmethod
+    def _validate_parameters(parameters):
+        blocked = {"messages", "model", "stream", "api_key", "authorization", "headers", "base_url"}
+        if any(k.lower() in blocked or "secret" in k.lower() or "api_key" in k.lower() for k in parameters):
+            raise ValueError("Credentials and transport fields are not generation parameters")
+        json.dumps(parameters, allow_nan=False)
+
+    def configuration(self):
+        return {"transport": "openai-compatible-chat-v1", "model": self.model,
+                "base_url": self.base_url, "api_key_env": self.api_key_env,
+                "parameters": self.parameters, "timeout": self.timeout}
+
+    def redact(self, value):
+        key = os.environ.get(self.api_key_env, "")
+        if isinstance(value, str):
+            return value.replace(key, "[REDACTED]") if key else value
+        if isinstance(value, list):
+            return [self.redact(x) for x in value]
+        if isinstance(value, dict):
+            return {k: self.redact(v) for k, v in value.items()}
+        return value
+
+    def complete(self, messages, **overrides):
+        self._validate_parameters(overrides)
+        key = os.environ.get(self.api_key_env)
+        if not key:
+            raise ModelError(f"Set the {self.api_key_env} environment variable")
+        payload = {"model": self.model, "messages": messages, "stream": False,
+                   **self.parameters, **overrides}
+        request = Request(self.base_url + "/chat/completions", data=json.dumps(payload).encode(),
+                          headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
+        try:
+            with urlopen(request, timeout=self.timeout) as f:
+                raw = json.load(f)
+        except HTTPError as exc:
+            # Server error bodies may echo credentials or full requests. Persist status only.
+            raise ModelError(f"Model HTTP {exc.code}", retryable=exc.code == 429,
+                             uncertain=exc.code in {408, 500, 502, 503, 504}) from None
+        except (URLError, TimeoutError, OSError, ValueError):
+            raise ModelError("Model transport failed; completion state unknown", uncertain=True) from None
+        choices = raw.get("choices") or []
+        if not choices:
+            text = ""
+        else:
+            text = choices[0].get("message", {}).get("content") or ""
+        return ModelResponse(text, raw, raw.get("usage") or {}, model=raw.get("model", self.model))
+
+
+class MockModel:
+    """Offline protocol simulator, not a quality baseline. Responses use visible prompts only."""
+    def configuration(self):
+        return {"transport": "mock-v1", "model": "offline-mock"}
+
+    def redact(self, value):
+        return value
+
+    def complete(self, messages, **parameters):
+        text = messages[-1]["content"]
+        system = messages[0]["content"]
+        if "localizing errors in conversation segments" in system:
+            answer = "upper half"
+        elif "precise step-by-step conversation evaluator" in system:
+            answer = "1. Yes.\n2. Reason: Offline simulated decision."
+        elif "objective analyst" in system.lower():
+            eligible = json.loads(text.split("Attributable original step IDs and their acting agents:\n", 1)[1].split("\n\n", 1)[0])
+            step, actor = next(iter(eligible.items()))
+            c = {"type": "single_agent", "confidence": 0.8, "reasoning": "Offline simulated analysis."}
+            if "location independently" in system:
+                c["mistake_step"] = int(step)
+            else:
+                c["attribution"] = [actor]
+            answer = json.dumps({"primary_conclusion": c, "alternative_hypotheses": []})
+        else:
+            fragment = text.split("CONVERSATION HISTORY:\n", 1)[-1]
+            match = re.match(r"Step (\d+) - ([^:\n]+):", fragment)
+            if not match:
+                # all-at-once deliberately preserves the paper's unnumbered rendering
+                actor = fragment.split(":", 1)[0].strip()
+                step = "0"
+            else:
+                step, actor = match.groups()
+            answer = f"Agent Name: {actor}\nStep Number: {step}\nReason for Mistake: Offline simulated decision."
+        return ModelResponse(answer, {"model": "offline-mock", "choices": [{"finish_reason": "stop", "message": {"content": answer}}]}, {}, 0.0, "offline-mock")
+
+
+class ScriptedModel:
+    """Deterministic offline responses for experiments with known protocol outcomes."""
+    def __init__(self, responses):
+        self.responses, self.index = tuple(responses), 0
+
+    def configuration(self):
+        return {"transport": "scripted-v1", "responses": self.responses}
+
+    def redact(self, value):
+        return value
+
+    def complete(self, messages, **parameters):
+        if self.index >= len(self.responses):
+            raise ModelError("Scripted responses exhausted")
+        value = self.responses[self.index]
+        self.index += 1
+        return ModelResponse(value, {"text": value}, {}, 0.0, "scripted")
+

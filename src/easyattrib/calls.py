@@ -1,0 +1,72 @@
+"""Run-scoped request ledger. Separate repeats and repeated identical prompts stay independent."""
+from dataclasses import asdict
+import random
+import time
+from .models import ModelError, ModelResponse, ParseError, UncertainCall
+from .storage import append_jsonl, digest, read_jsonl
+
+
+class CallContext:
+    def __init__(self, model, path, sample_id, seed, *, retries=2, replay_uncertain=False):
+        self.model, self.path, self.sample_id = model, path, sample_id
+        self.rng = random.Random(seed)
+        self.index = 0
+        self.retries, self.replay_uncertain = retries, replay_uncertain
+        self.ledger = read_jsonl(path, repair=True)
+
+    def chat(self, messages, **parameters):
+        index = self.index
+        self.index += 1
+        call_id = f"{self.sample_id}:{index}"
+        request = {"messages": messages, "parameters": parameters}
+        fingerprint = digest(request)
+        records = [r for r in self.ledger if r["call_id"] == call_id]
+        if records:
+            if any(r["request_hash"] != fingerprint for r in records):
+                raise ValueError("Resumed method produced a different request")
+            completed = [r for r in records if r["state"] == "completed"]
+            if completed:
+                response = ModelResponse(**completed[-1]["response"])
+                return self._text(response)
+            last = records[-1]
+            uncertain = last["state"] == "started" or last.get("uncertain", False)
+            if uncertain and not self.replay_uncertain:
+                raise UncertainCall("Previous request completion is unknown; explicitly allow a new attempt", uncertain=True)
+            if not uncertain:
+                raise ModelError(last.get("error", "Saved model failure"))
+        for attempt in range(self.retries + 1):
+            base = {"call_id": call_id, "request_hash": fingerprint, "sample_id": self.sample_id,
+                    "call_index": index, "attempt": len(records) + attempt,
+                    "time": time.time()}
+            self._write({**base, "state": "started", "request": request})
+            started = time.monotonic()
+            try:
+                response = self.model.complete(messages, **parameters)
+            except ModelError as exc:
+                self._write({**base, "state": "failed", "error": str(exc),
+                             "uncertain": exc.uncertain, "elapsed_seconds": time.monotonic()-started})
+                if exc.retryable and not exc.uncertain and attempt < self.retries:
+                    time.sleep(min(2**attempt, 4))
+                    continue
+                raise
+            except Exception:
+                self._write({**base, "state": "failed", "error": "Model exception; completion unknown", "uncertain": True})
+                raise ModelError("Model exception; completion unknown", uncertain=True) from None
+            self._write({**base, "state": "completed", "response": asdict(response),
+                         "elapsed_seconds": time.monotonic()-started})
+            return self._text(response)
+
+    def _write(self, record):
+        record = self.model.redact(record)
+        append_jsonl(self.path, record)
+        self.ledger.append(record)
+
+    @staticmethod
+    def _text(response):
+        choices = response.raw.get("choices") or []
+        if choices and choices[0].get("finish_reason") not in (None, "stop"):
+            raise ParseError("Incomplete model completion; raw response retained")
+        if not isinstance(response.text, str) or not response.text.strip():
+            raise ParseError("Empty or non-text completion; raw response retained")
+        return response.text
+

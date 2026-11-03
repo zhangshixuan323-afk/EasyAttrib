@@ -1,0 +1,73 @@
+"""Single-decisive-error protocol, validation and deterministic scoring."""
+from collections import Counter
+from dataclasses import dataclass
+from .schema import Prediction
+
+
+@dataclass(frozen=True)
+class SingleErrorTask:
+    reveal_answer: bool = False
+    step_tolerance: int = 0
+    profile: str = "unified"
+    version: str = "single-error-1"
+
+    def __post_init__(self):
+        if type(self.step_tolerance) is not int or self.step_tolerance < 0:
+            raise ValueError("step_tolerance must be a nonnegative integer")
+        if self.profile not in {"unified", "paper-reproduction"}:
+            raise ValueError("profile must be unified or paper-reproduction")
+
+    def input(self, case):
+        if self.reveal_answer and case.reference_answer is None:
+            raise ValueError(f"Reference task answer unavailable for {case.id}")
+        return case.visible(self.reveal_answer)
+
+    @staticmethod
+    def normalize(actor, aliases):
+        name = (actor or "").strip()
+        return aliases.get(name, name)
+
+    def validate(self, prediction, case, aliases):
+        if not isinstance(prediction, Prediction):
+            raise ValueError("Methods must return Prediction")
+        if prediction.status == "abstained":
+            return "abstained"
+        if prediction.status != "ok":
+            raise ValueError("Method status must be ok or abstained")
+        actors = {self.normalize(e.actor, aliases) for e in case.events if e.attributable}
+        if (prediction.event_id not in {e.id for e in case.events if e.attributable}
+                or self.normalize(prediction.actor, aliases) not in actors):
+            return "invalid_prediction"
+        return "ok"
+
+    def score(self, cases, labels, rows, aliases=None):
+        aliases = aliases or {}
+        by_id = {r["sample_id"]: r for r in rows}
+        if len(by_id) != len(rows) or not set(by_id) <= {c.id for c in cases}:
+            raise ValueError("Duplicate or unknown predictions")
+        counts = Counter()
+        agent = step = joint = tolerant = 0
+        for case in cases:
+            row = by_id.get(case.id, {"status": "unfinished"})
+            counts[row["status"]] += 1
+            if row["status"] != "ok":
+                continue
+            p = Prediction(**row["prediction"])
+            if self.validate(p, case, aliases) != "ok":
+                raise ValueError("Stored prediction is marked ok but invalid")
+            gold = labels[case.id]
+            a = self.normalize(p.actor, aliases) == self.normalize(gold.actor, aliases)
+            s = p.event_id == gold.event_id
+            positions = {e.id: i for i, e in enumerate(case.events)}
+            agent += a
+            step += s
+            joint += a and s
+            tolerant += abs(positions[p.event_id] - positions[gold.event_id]) <= self.step_tolerance
+        n = len(cases)
+        return {"n": n, "status_counts": dict(counts), "agent_correct": agent,
+                "step_correct": step, "joint_correct": joint,
+                "agent_accuracy": agent/n, "step_accuracy": step/n, "joint_accuracy": joint/n,
+                "valid_prediction_rate": counts["ok"]/n,
+                "step_tolerance": self.step_tolerance, "step_tolerance_unit": "event ordinal distance",
+                "step_within_k_accuracy": tolerant/n, "scorer": self.version}
+

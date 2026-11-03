@@ -1,0 +1,14 @@
+"""Run after installing easyattrib and the companion echo package."""
+from datetime import datetime
+from pathlib import Path
+from easyattrib import Experiment, demo_dataset, compare
+
+root=Path('runs')/('quickstart-'+datetime.now().strftime('%Y%m%d-%H%M%S-%f'))
+dataset=demo_dataset()
+results=[Experiment(dataset,method).run(root/method)
+         for method in ['random','all_at_once','step_by_step','binary_search','a2p','echo']]
+compare(results,root/'comparison.md')
+compare(results,root/'comparison.csv')
+print('Offline mock example:',root.resolve())
+print('Mock results test execution only, not attribution quality.')
+
