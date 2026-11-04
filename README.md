@@ -4,9 +4,16 @@ A Python toolkit for **single-decisive-error attribution in static agent traces*
 It separates public trace inputs from evaluation labels, implements paper-based
 baselines, and saves predictions and model calls for offline inspection.
 
-M1 is under development. Offline implementation and verification are available.
+M1 is complete as a project milestone, following the owner's decision on 2026-11-04.
+The delivered scope covers the toolkit, source installation and offline verification.
 Real-model accuracy, original-paper result reproduction and external user trials
 are **not** yet validated. Mock scores are not research results.
+
+M2 adds editable prompts and parameters, baseline source exports, method templates,
+offline contract checks and custom-method configuration loading. See
+[Modify and evaluate a method](docs/modify-method.md), or run
+`python examples/method_development.py` for an offline walkthrough.
+Real API validation and external researcher trials remain pending.
 
 ## Install
 
@@ -123,6 +130,7 @@ developer's historical experiment is embedded in the package.
 
 ## Guides and evidence
 
+- [从零开始的手动验收（含 Ctrl+C 中断与恢复）](docs/manual-acceptance.zh.md)
 - [Quick start](docs/quickstart.md)
 - [Reproduce and compare baselines](docs/reproduce.md)
 - [Add a method](docs/add-method.md)
@@ -135,7 +143,7 @@ developer's historical experiment is embedded in the package.
 Run the offline checks with `python -B tools/run_tests.py`. Tests disable socket
 connections. CI runs these checks without model keys or downloaded benchmarks.
 
-The public API and result format are versioned at `0.1.0` and `1` respectively.
+The public API and result format are versioned at `0.1.1` and `1` respectively.
 Future breaking changes must include migration notes. A public-release maintainer
-and external user trial remain to be assigned before M1's final acceptance.
+and external user trial are follow-up work after M1 closure.
 

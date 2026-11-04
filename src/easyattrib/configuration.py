@@ -8,6 +8,7 @@ from .experiment import Experiment
 from .methods import get_method
 from .models import OpenAICompatibleModel, MockModel
 from .task import SingleErrorTask
+from .development import load_method
 
 
 @dataclass
@@ -21,6 +22,40 @@ class ConfiguredExperiment:
     def run(self):
         return self.experiment.run(self.output, resume=self.resume,
                                    retry_failed=self.retry_failed, replay_uncertain=self.replay_uncertain)
+
+
+def configure_method(spec, *, base_dir):
+    if isinstance(spec, str):
+        return get_method(spec)
+    if not isinstance(spec, dict):
+        raise ValueError('method must be a built-in name or an object')
+    allowed = {'name', 'entry', 'parameters', 'prompts', 'prompt_files', 'variant'}
+    if set(spec)-allowed or ('name' in spec) == ('entry' in spec):
+        raise ValueError('method requires exactly one of name or entry, with supported fields')
+    parameters = spec.get('parameters', {})
+    prompts, files = spec.get('prompts', {}), spec.get('prompt_files', {})
+    if any(not isinstance(v, dict) for v in (parameters, prompts, files)):
+        raise ValueError('parameters, prompts and prompt_files must be objects')
+    if set(prompts) & set(files):
+        raise ValueError('A prompt slot cannot have both inline text and a file')
+    if set(parameters) & {'name', 'version', 'origin', 'prompts'}:
+        raise ValueError('Use variant/prompts fields; method identity is not a parameter')
+    prompts = dict(prompts)
+    for slot, filename in files.items():
+        if not isinstance(filename, str) or not filename:
+            raise ValueError('prompt_files values must be nonempty paths')
+        prompts[slot] = (Path(base_dir)/filename).read_text(encoding='utf-8-sig')
+    if 'entry' in spec:
+        method = load_method(spec['entry'], parameters=parameters, base_dir=base_dir)
+        if prompts or 'variant' in spec:
+            if not hasattr(method, 'with_overrides'):
+                raise ValueError('Custom method must support with_overrides for prompt/variant overrides')
+            method = method.with_overrides(name=spec.get('variant'), prompts=prompts)
+    else:
+        method = get_method(spec['name'])
+        if parameters or prompts or 'variant' in spec:
+            method = method.with_overrides(name=spec.get('variant'), prompts=prompts, **parameters)
+    return method
 
 
 def configure_experiment(config, *, base_dir=None):
@@ -66,12 +101,13 @@ def configure_experiment(config, *, base_dir=None):
         raise ValueError("Use sample_ids or limit, not both")
     if not isinstance(config["output"], str) or not config["output"].strip():
         raise ValueError("output must be a nonempty path")
-    method = get_method(config["method"])
+    method = configure_method(config['method'], base_dir=base)
     task = SingleErrorTask(**config.get("task", {}))
     if type(task.reveal_answer) is not bool:
         raise ValueError("task.reveal_answer must be a JSON boolean")
     model = None
-    if config["method"] != "random":
+    from .methods import Random
+    if type(method) is not Random or 'model' in config:
         m = config.get("model")
         if not isinstance(m, dict):
             raise ValueError("A model configuration is required for this method")

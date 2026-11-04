@@ -1,5 +1,8 @@
 # Add a method
 
+For executable templates, baseline exports, prompt editing, configuration loading
+and offline validation, see [Modify and evaluate a method](modify-method.md).
+
 Implement `predict(case, ctx) -> Prediction`. Pass an instance directly to
 `Experiment`; no registry modification, fork or Runner edit is required.
 

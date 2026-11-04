@@ -1,144 +1,223 @@
-"""Paper-method control flow. No shared compression, candidate filtering or repair LLM."""
+"""Editable methods with pinned Who&When API prompts and explicit extensions."""
 from dataclasses import dataclass
 import re
 from .schema import Prediction
 from .models import ParseError
-
-WW_PAPER = "https://arxiv.org/html/2505.00212v2"
-A2P_PAPER = "https://arxiv.org/html/2509.10401v2"
+from .method_support import EditableMethod, fill_template
+from . import whowhen_prompts as ww
 
 
 def render(case, start=0, end=None, numbered=True):
     end = len(case.events) if end is None else end
-    return "\n".join((f"Step {i} - " if numbered else "") + f"{e.actor}: {e.text}"
+    return '\n'.join((f'Step {i} - ' if numbered else '') + f'{e.actor}: {e.text}'
                      for i, e in enumerate(case.events) if start <= i < end)
 
 
-def task_text(case):
-    value = f"PROBLEM: {case.question}\n"
-    if case.context:
-        value += f"SYSTEM CONTEXT:\n{case.context}\n"
-    if case.reference_answer is not None:
-        value += f"CORRECT TASK ANSWER: {case.reference_answer}\n"
-    return value
-
-
 def parse_attribution(text, case):
-    agent = re.search(r"(?:^|\n)\s*Agent Name:\s*([^\r\n]+)", text, re.I)
-    step = re.search(r"(?:^|\n)\s*Step Number:\s*(\d+)\s*(?:\r?\n|$)", text, re.I)
-    reason = re.search(r"Reason for Mistake:\s*(.+)", text, re.I | re.S)
+    agent = re.search(r'(?:^|\n)\s*Agent Name:\s*([^\r\n]+)', text, re.I)
+    step = re.search(r'(?:^|\n)\s*Step Number:\s*(\d+)\s*(?:\r?\n|$)', text, re.I)
+    reason = re.search(r'Reason for Mistake:\s*(.+)', text, re.I | re.S)
     if not agent or not step or not reason:
-        raise ParseError("Expected Agent Name, Step Number and Reason for Mistake")
+        raise ParseError('Expected Agent Name, Step Number and Reason for Mistake')
     index = int(step[1])
     if not 0 <= index < len(case.events):
-        raise ParseError("Predicted step is outside the input trace")
+        raise ParseError('Predicted step is outside the input trace')
     return Prediction(agent[1].strip(), case.events[index].id, reason[1].strip())
 
 
 def messages(system, prompt):
-    return [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
+    return [{'role': 'system', 'content': system}, {'role': 'user', 'content': prompt}]
 
 
 @dataclass(frozen=True)
-class Random:
-    name: str = "random"
-    version: str = "1"
+class Random(EditableMethod):
+    name: str = 'random'
+    version: str = '1'
 
     def predict(self, case, ctx):
         events = [e for e in case.events if e.attributable]
         actors = sorted({e.actor for e in events})
         return Prediction(ctx.rng.choice(actors), ctx.rng.choice(events).id,
-                          "Independent uniform actor and event draws.")
+                          'Independent uniform actor and event draws.')
+
+
+class WhoWhenMethod(EditableMethod):
+    def prompt_variables_for(self, slot):
+        if slot == 'system':
+            return set()
+        from .method_support import _FIELD
+        return set(_FIELD.findall(self.default_prompts()['user']))
+
+    def prompt_variables(self):
+        return {'problem', 'ground_truth', 'chat_content', 'current_conversation_history',
+                'idx', 'agent_name', 'answer', 'chat_segment_content',
+                'range_description', 'upper_half_desc', 'lower_half_desc'}
+
+    def format_trace(self, case, start=0, end=None, numbered=False):
+        return render(case, start, end, numbered)
+
+    def build_messages(self, case, **values):
+        answer = case.reference_answer
+        template = self.prompt_templates()['user']
+        # Explicit closed-book adaptation; with-answer Who&When is byte-identical.
+        if answer is None:
+            template = template.replace('The Answer for the problem is: {{ground_truth}}\n', '')
+            template = template.replace('The Answer for the problem is: {{answer}}\n', '')
+        body = fill_template(template, {'problem': case.question,
+                             'ground_truth': answer or '', 'answer': answer or '', **values})
+        if case.context:
+            body = 'SYSTEM CONTEXT:\n'+case.context+'\n\n'+body
+        return messages(self.prompt('system'), body)
+
+    def configuration(self):
+        return {**super().configuration(), 'upstream_commit': ww.UPSTREAM_COMMIT,
+                'adaptation': 'protocol-controlled-answer/public-context/native-event-id'}
 
 
 @dataclass(frozen=True)
-class AllAtOnce:
-    name: str = "all_at_once"
-    version: str = "whowhen-paper-v2-1"
+class AllAtOnce(WhoWhenMethod):
+    name: str = 'all_at_once'
+    version: str = 'whowhen-api-1bcbbd96-2'
+
+    def default_prompts(self):
+        return {'system': 'You are a helpful assistant skilled in analyzing conversations.',
+                'user': ww.ALL_AT_ONCE}
+
+    def parse(self, text, case):
+        return parse_attribution(text, case)
 
     def predict(self, case, ctx):
-        # Paper appendix G.1 uses actor-prefixed full conversation and explains zero-based steps.
-        prompt = ("You are an AI assistant tasked with analyzing a multi-agent conversation history.\n"
-                  + task_text(case) + "CONVERSATION HISTORY:\n" + render(case, numbered=False)
-                  + "\nIdentify the single agent directly responsible for the wrong solution and the step where it first made the decisive mistake. "
-                  "Each conversation entry is one step, starting at 0. If no obvious error is evident, choose the most responsible agent. "
-                  "Explain the reason. Respond in this format:\nAgent Name: <name>\nStep Number: <number>\nReason for Mistake: <explanation>")
-        return parse_attribution(ctx.chat(messages("You are a helpful assistant skilled in analyzing conversations.", prompt)), case)
+        return self.parse(ctx.chat(self.build_messages(case, chat_content=self.format_trace(case))), case)
 
 
 @dataclass(frozen=True)
-class StepByStep:
-    name: str = "step_by_step"
-    version: str = "whowhen-paper-v2-1"
+class StepByStep(WhoWhenMethod):
+    unexpected_response: str = 'continue'
+    name: str = 'step_by_step'
+    version: str = 'whowhen-api-1bcbbd96-2'
+
+    def __post_init__(self):
+        super().__post_init__()
+        if self.unexpected_response not in {'continue', 'error'}:
+            raise ValueError('unexpected_response must be continue or error')
+
+    def default_prompts(self):
+        return {'system': 'You are a precise step-by-step conversation evaluator.', 'user': ww.STEP_BY_STEP}
+
+    def parse(self, text):
+        value = text.lower().strip()
+        if value.startswith('1. yes'):
+            return True
+        if value.startswith('1. no'):
+            return False
+        if self.unexpected_response == 'error':
+            raise ParseError('Step-by-step expects 1. Yes or 1. No')
+        return None
 
     def predict(self, case, ctx):
+        unexpected = []
         for i, event in enumerate(case.events):
-            prompt = (task_text(case) + "Here is the conversation history up to the current step:\n"
-                      + render(case, end=i+1) + f"\nThe most recent step ({i}) was by '{event.actor}'.\n"
-                      "Determine whether this most recent action contains an error that could derail the problem-solving process. "
-                      "Avoid being overly critical. Respond ONLY in the format: 1. Yes/No.\n2. Reason: <explanation>")
-            answer = ctx.chat(messages("You are a precise step-by-step conversation evaluator.", prompt))
-            match = re.match(r"\s*(?:1\.\s*)?(yes|no)\b", answer, re.I)
-            if not match:
-                raise ParseError("Step-by-step requires an explicit Yes or No")
-            if match[1].lower() == "yes":
-                return Prediction(event.actor, event.id, answer)
-        return Prediction.abstain()
+            request = self.build_messages(case, current_conversation_history=
+                self.format_trace(case, end=i+1, numbered=True)+'\n', idx=i, agent_name=event.actor)
+            answer = ctx.chat(request)
+            decision = self.parse(answer)
+            if decision is True:
+                return Prediction(event.actor, event.id, answer.split('Reason:', 1)[-1].strip(),
+                                  details={'unexpected_steps': unexpected})
+            if decision is None:
+                unexpected.append(i)
+        return Prediction(status='abstained', reason='No decisive errors found.',
+                          details={'unexpected_steps': unexpected})
 
 
 @dataclass(frozen=True)
-class BinarySearch:
-    name: str = "binary_search"
-    version: str = "whowhen-paper-v2-1"
+class BinarySearch(WhoWhenMethod):
+    ambiguous_response: str = 'random'
+    name: str = 'binary_search'
+    version: str = 'whowhen-api-1bcbbd96-2'
+
+    def __post_init__(self):
+        super().__post_init__()
+        if self.ambiguous_response not in {'random', 'error'}:
+            raise ValueError('ambiguous_response must be random or error')
+
+    def default_prompts(self):
+        return {'system': 'You are an AI assistant specializing in localizing errors in conversation segments.',
+                'user': ww.BINARY_SEARCH}
+
+    def parse(self, answer, ctx):
+        value = answer.lower()
+        if 'upper half' in value:
+            return True, False
+        if 'lower half' in value:
+            return False, False
+        if self.ambiguous_response == 'error':
+            raise ParseError('Binary search expects upper half or lower half')
+        return ctx.rng.randint(0, 1) == 0, True
 
     def predict(self, case, ctx):
         start, end, decisions = 0, len(case.events)-1, []
         while start < end:
             middle = (start+end)//2
-            prompt = (task_text(case) + f"Review conversation segment from step {start} to step {end}:\n"
-                      + render(case, start, end+1, numbered=False)
-                      + f"\nWhich half contains the single most critical mistake: upper half (steps {start} to {middle}) "
-                      f"or lower half (steps {middle+1} to {end})? Respond ONLY 'upper half' or 'lower half'. "
-                      "If no clear error is evident, choose the half most responsible for task failure.")
-            answer = ctx.chat(messages("You specialize in localizing errors in conversation segments.", prompt))
-            upper, lower = "upper half" in answer.lower(), "lower half" in answer.lower()
-            # Published implementation randomly selects a half when the decision is ambiguous.
-            selected = upper if upper != lower else bool(ctx.rng.randrange(2))
-            decisions.append({"start": start, "end": end, "response": answer, "ambiguous": upper == lower, "upper": selected})
+            answer = ctx.chat(self.build_messages(case,
+                chat_segment_content=self.format_trace(case, start, end+1),
+                range_description=f'from step {start} to step {end}',
+                upper_half_desc=f'from step {start} to step {middle}',
+                lower_half_desc=f'from step {middle+1} to step {end}'))
+            selected, ambiguous = self.parse(answer, ctx)
+            decisions.append({'start': start, 'end': end, 'response': answer,
+                              'ambiguous': ambiguous, 'upper': selected})
             if selected:
                 end = middle
             else:
                 start = middle+1
         event = case.events[start]
-        return Prediction(event.actor, event.id, "Located by binary interval search.", details={"decisions": decisions})
+        return Prediction(event.actor, event.id, 'Located by binary interval search.', details={'decisions': decisions})
 
 
 @dataclass(frozen=True)
-class A2P:
-    name: str = "a2p"
-    version: str = "a2p-paper-v2-1"
+class A2P(EditableMethod):
+    name: str = 'a2p'
+    version: str = 'a2p-paper-v2-2'
+
+    def default_prompts(self):
+        from .a2p_prompt import construct_a2p_prompt, SYSTEM_PROMPT
+        return {'system': SYSTEM_PROMPT, 'user': construct_a2p_prompt('{{problem}}', '{{conversation}}')}
+
+    def prompt_variables(self):
+        return {'problem', 'conversation'}
+
+    def prompt_variables_for(self, slot):
+        return set() if slot == 'system' else self.prompt_variables()
+
+    def format_trace(self, case):
+        return render(case)
+
+    def build_messages(self, case):
+        body = self.prompt('user', problem=case.question, conversation=self.format_trace(case))
+        additions = ''
+        if case.context:
+            additions += f'SYSTEM CONTEXT:\n{case.context}\n\n'
+        if case.reference_answer is not None:
+            additions += f'CORRECT ANSWER: {case.reference_answer}\n\n'
+        body = body.replace('CONVERSATION HISTORY:\n', additions+'CONVERSATION HISTORY:\n', 1)
+        return messages(self.prompt('system'), body)
+
+    def parse(self, text, case):
+        return parse_attribution(text, case)
 
     def predict(self, case, ctx):
-        from .a2p_prompt import construct_a2p_prompt, SYSTEM_PROMPT
-        prompt = construct_a2p_prompt(case.question, render(case))
-        additions = ""
-        if case.context:
-            additions += f"SYSTEM CONTEXT:\n{case.context}\n\n"
-        if case.reference_answer is not None:
-            additions += f"CORRECT ANSWER: {case.reference_answer}\n\n"
-        prompt = prompt.replace("CONVERSATION HISTORY:\n", additions + "CONVERSATION HISTORY:\n", 1)
-        return parse_attribution(ctx.chat(messages(SYSTEM_PROMPT, prompt)), case)
+        return self.parse(ctx.chat(self.build_messages(case)), case)
 
 
-def get_method(name):
+def get_method(name, **parameters):
     classes = {c.name: c for c in (Random, AllAtOnce, StepByStep, BinarySearch, A2P)}
-    if name == "echo":
+    if name == 'echo':
         try:
             from easyattrib_echo import Echo
         except ImportError:
-            raise ImportError("Install the companion package: pip install ./plugins/echo") from None
-        return Echo()
+            raise ImportError('Install the companion package: pip install ./plugins/echo') from None
+        return Echo(**parameters)
     if name not in classes:
-        raise ValueError(f"Unknown method {name!r}")
-    return classes[name]()
-
+        raise ValueError(f'Unknown method {name!r}')
+    return classes[name](**parameters)

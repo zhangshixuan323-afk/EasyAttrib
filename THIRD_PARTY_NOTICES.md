@@ -18,8 +18,14 @@ See `docs/methods.md` for reconstruction choices. This is not an official releas
 Who&When's method designs and historical scorer behavior are described in
 Shaokun Zhang et al., “Which Agent Causes Task Failures and When?”,
 arXiv:2505.00212v2, and https://github.com/ag2ai/Agents_Failure_Attribution.
-The baseline control flows and compatibility calculation are independently
-implemented here. Historical local experiment outputs are not bundled.
+The API prompt text is extracted from official commit
+`1bcbbd96ba563400cededae6189833b8ea59dcae` (Automated_FA/Lib/utils.py).
+The upstream file is retained as an offline test fixture with SHA-256
+`4bb3d5d206b7d044c47109fadac62c7f02b61f0f69696ea0f6b18d21e5cafcfe`.
+Its MIT notice is preserved in `licenses/WhoWhen-MIT.txt`.
+Changes: public input contracts, protocol-controlled answer visibility, optional
+public context, native event IDs, per-sample RNG, strict output validation and
+durable call recording. Historical local experiment outputs are not bundled.
 
 No dataset is included in the distributions. Users obtain data from its publisher
 and retain the applicable dataset licenses and revision records.

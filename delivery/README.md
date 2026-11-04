@@ -48,4 +48,5 @@ Raw datasets and model keys are not distributed. Optional Parquet support needs
 `pyarrow`, installed separately. JSON and JSONL inputs need no extra dependency.
 The archive contains SHA256SUMS for its shipped files. It has not been uploaded
 to a package index. Windows/Python 3.12 is locally verified; other platforms and
-live model quality remain pending.
+live model quality remain pending as follow-up work. M1 was closed as a project
+milestone by the owner's decision on 2026-11-04; this does not claim live validation.

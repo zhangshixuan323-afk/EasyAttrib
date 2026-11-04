@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from .schema import Case, Event, Label
 from .task import SingleErrorTask
-from .storage import atomic_json, read_jsonl, file_hash
+from .storage import atomic_json, read_jsonl, file_hash, digest
 
 
 class Results:
@@ -60,6 +60,8 @@ class Results:
         rows = []
         for repeat, values in enumerate(metrics):
             rows.append({"dataset": self.run["protocol"]["dataset"], "method": self.run["method"]["name"],
+                         "method_id": digest(self.run['method'])[:16],
+                         "method_version": self.run['method']['version'],
                          "repeat": repeat, "n": values["n"],
                          **{k: values[k] for k in ("agent_accuracy", "step_accuracy", "joint_accuracy", "valid_prediction_rate")},
                          "protocol_id": self.run["protocol_id"]})

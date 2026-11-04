@@ -14,11 +14,27 @@ from .task import SingleErrorTask
 
 
 def implementation_identity(obj):
-    path = inspect.getfile(type(obj))
-    root = Path(path).parent
-    # Include sibling modules, so prompt or parser edits invalidate resume.
-    files = {p.name: file_hash(p) for p in sorted(root.glob("*.py"))}
+    # Include inherited implementations and nested helper modules, not only the leaf class.
+    files = {}
+    for cls in type(obj).__mro__:
+        if cls.__module__ == 'builtins':
+            continue
+        try:
+            root = Path(inspect.getfile(cls)).resolve().parent
+        except (OSError, TypeError):
+            raise ValueError('Define methods in importable files for reproducible source identity') from None
+        for path in sorted(root.rglob('*.py')):
+            if any(part in {'__pycache__', '.venv', '.git', '.tools', 'build', 'dist', 'runs', 'data'}
+                   for part in path.relative_to(root).parts):
+                continue
+            files[f'{cls.__module__}/{path.relative_to(root).as_posix()}'] = file_hash(path)
+    # Non-Python resources or helpers outside that tree must be declared explicitly.
+    if hasattr(obj, 'source_files'):
+        for path in obj.source_files():
+            path = Path(path).resolve()
+            files['declared/'+str(path)] = file_hash(path)
     config = obj.configuration() if hasattr(obj, "configuration") else {}
+    json.dumps(config, allow_nan=False)
     return {"class": f"{type(obj).__module__}.{type(obj).__qualname__}",
             "name": getattr(obj, "name", type(obj).__name__),
             "version": getattr(obj, "version", "unversioned"), "files": files, "configuration": config}
@@ -63,11 +79,13 @@ class Experiment:
                     "actor_aliases": self.dataset.actor_aliases, "task": asdict(self.task),
                     "model": self.model.configuration(), "seed": self.seed, "repeats": self.repeats,
                     "missing_policy": "count_wrong", "input_policy": "paper_method_no_extra_truncation"}
-        spec = {"format_version": 1, "easyattrib_version": "0.1.0", "python": platform.python_version(),
+        spec = {"format_version": 1, "easyattrib_version": "0.1.1", "python": platform.python_version(),
                 "protocol": protocol, "protocol_id": digest(protocol),
                 "method": implementation_identity(self.method), "model_implementation": implementation_identity(self.model),
                 "engine_hashes": {p.name: file_hash(p) for p in sorted(Path(__file__).parent.glob("*.py"))},
                 "dataset_provenance": self.dataset.provenance, "retries": self.retries}
+        if self.model.redact(spec) != spec:
+            raise ValueError('Active credential appears in method configuration; remove it before recording')
         fingerprint = digest(spec)
         if resume:
             existing = json.loads((output / "run.json").read_text(encoding="utf-8"))

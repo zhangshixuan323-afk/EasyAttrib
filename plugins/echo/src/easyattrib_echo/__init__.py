@@ -7,28 +7,48 @@ from dataclasses import dataclass
 from types import SimpleNamespace
 from easyattrib import Prediction
 from easyattrib.models import ParseError
+from easyattrib.method_support import EditableMethod
 from .context import prepare_context
-from .prompts import analyst_panel, messages_for
+from .prompts import analyst_panel, messages_for, default_templates, ROLES
 from .consensus import parse_analysis, aggregate_phase, combine
 
 
 @dataclass(frozen=True)
-class Echo:
+class Echo(EditableMethod):
     context_mode: str = "expanded"
     threshold: float = 0.3
+    roles: tuple = tuple(ROLES)
+    temperatures: tuple = (0.3, 0.6, 0.9)
+    top_p: float = 0.9
     name: str = "echo"
-    version: str = "echo-paper-v2-i4-1"
+    version: str = "echo-paper-v2-i4-2"
 
     def __post_init__(self):
+        super().__post_init__()
+        object.__setattr__(self, 'roles', tuple(self.roles))
+        object.__setattr__(self, 'temperatures', tuple(self.temperatures))
         if self.context_mode not in {"expanded", "appendix"} or not 0 <= self.threshold <= 1:
             raise ValueError("Invalid ECHO configuration")
+        if (not self.roles or len(set(self.roles)) != len(self.roles) or set(self.roles)-set(ROLES)
+                or not 1 <= len(self.temperatures) <= len(self.roles)
+                or any(type(t) not in (float, int) or not 0 <= t <= 2 for t in self.temperatures)
+                or type(self.top_p) not in (float, int) or not 0 < self.top_p <= 1):
+            raise ValueError('Invalid ECHO roles, temperatures or top_p')
+
+    def default_prompts(self):
+        return default_templates()
+
+    def prompt_variables(self):
+        return {'question', 'final_answer', 'evidence', 'eligible', 'role_instruction', 'reference_block'}
+
+    def prompt_variables_for(self, slot):
+        return set() if slot.startswith('role_') else self.prompt_variables()
 
     def configuration(self):
-        return {"context_mode": self.context_mode, "threshold": self.threshold,
-                "phases": ["agent", "step"], "analysts": 3, "parse_retries": 0,
-                "temperatures": [0.3, 0.6, 0.9], "top_p": 0.9}
+        return {**super().configuration(), "phases": ["agent", "step"],
+                "analysts": len(self.temperatures), "parse_retries": 0}
 
-    def predict(self, case, ctx):
+    def prepare_context(self, case):
         history = [SimpleNamespace(content=e.text, role=e.role, name=e.actor,
                                    get_agent_name=lambda actor=e.actor: actor)
                    for e in case.events]
@@ -37,19 +57,32 @@ class Echo:
         context = prepare_context(sample, self.context_mode, case.reference_answer is not None)
         if case.context:
             context["text"] = f"SYSTEM CONTEXT:\n{case.context}\n\n" + context["text"]
-        panel = analyst_panel(case.id, ctx.rng.getrandbits(64))
+        return context
+
+    def build_messages(self, context, role, phase):
+        return messages_for(context, role, phase, self.prompt_templates())
+
+    def parse(self, raw, phase, eligible):
+        return parse_analysis(raw, phase, eligible)
+
+    def aggregate(self, outputs, eligible):
+        return combine(aggregate_phase(outputs['agent'], 'agent', self.threshold),
+                       aggregate_phase(outputs['step'], 'step', self.threshold), eligible)
+
+    def predict(self, case, ctx):
+        context = self.prepare_context(case)
+        panel = analyst_panel(case.id, ctx.rng.getrandbits(64), roles=self.roles, temperatures=self.temperatures)
         outputs = {"agent": [], "step": []}
         for phase in ("agent", "step"):
             for analyst in panel:
-                raw = ctx.chat(messages_for(context, analyst["role"], phase),
-                               temperature=analyst["temperature"], top_p=0.9)
+                raw = ctx.chat(self.build_messages(context, analyst["role"], phase),
+                               temperature=analyst["temperature"], top_p=self.top_p)
                 try:
-                    result = parse_analysis(raw, phase, context["eligible"])
+                    result = self.parse(raw, phase, context["eligible"])
                 except (ValueError, KeyError, TypeError) as exc:
                     raise ParseError(f"ECHO {phase} analysis invalid: {exc}") from None
                 outputs[phase].append(result)
-        result = combine(aggregate_phase(outputs["agent"], "agent", self.threshold),
-                         aggregate_phase(outputs["step"], "step", self.threshold), context["eligible"])
+        result = self.aggregate(outputs, context['eligible'])
         if not result["ok"]:
             return Prediction.abstain("No ECHO consensus above confidence threshold")
         return Prediction(result["predicted_agent"], case.events[result["predicted_step"]].id, result["reasoning"],

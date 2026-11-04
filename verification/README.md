@@ -1,4 +1,14 @@
+# M2 evidence
+
+Version 0.1.1 implementation and offline checks are recorded in [M2.md](M2.md).
+The historical M1 evidence below remains unchanged. Real API validation and
+external researcher trials remain pending.
+
 # M1 offline verification — 2026-11-03
+
+Milestone update, 2026-11-04: M1 is marked complete by the project owner's decision.
+The evidence below is unchanged. Live model validation and external trials are
+follow-up work, not new checks claimed by this milestone update.
 
 Status: offline implementation verified on Windows / Python 3.12. No real model
 API was called. This is not a published-accuracy reproduction or an external user trial.

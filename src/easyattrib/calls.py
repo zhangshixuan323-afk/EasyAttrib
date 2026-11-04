@@ -19,6 +19,7 @@ class CallContext:
         self.index += 1
         call_id = f"{self.sample_id}:{index}"
         request = {"messages": messages, "parameters": parameters}
+        model_parameters = self.model.configuration().get('parameters', {})
         fingerprint = digest(request)
         records = [r for r in self.ledger if r["call_id"] == call_id]
         if records:
@@ -38,7 +39,8 @@ class CallContext:
             base = {"call_id": call_id, "request_hash": fingerprint, "sample_id": self.sample_id,
                     "call_index": index, "attempt": len(records) + attempt,
                     "time": time.time()}
-            self._write({**base, "state": "started", "request": request})
+            self._write({**base, "state": "started", "request": request,
+                         "submitted_parameters": {**model_parameters, **parameters}})
             started = time.monotonic()
             try:
                 response = self.model.complete(messages, **parameters)

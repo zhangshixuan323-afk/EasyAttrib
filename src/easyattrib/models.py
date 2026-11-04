@@ -123,6 +123,8 @@ class MockModel:
             answer = json.dumps({"primary_conclusion": c, "alternative_hypotheses": []})
         else:
             fragment = text.split("CONVERSATION HISTORY:\n", 1)[-1]
+            if "Here's the conversation:\n\n" in text:
+                fragment = text.split("Here's the conversation:\n\n", 1)[1]
             match = re.match(r"Step (\d+) - ([^:\n]+):", fragment)
             if not match:
                 # all-at-once deliberately preserves the paper's unnumbered rendering

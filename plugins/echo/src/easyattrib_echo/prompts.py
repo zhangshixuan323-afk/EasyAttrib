@@ -18,14 +18,15 @@ ROLES = {
 }
 
 
-def analyst_panel(sample_id, seed=20261011):
+def analyst_panel(sample_id, seed=20261011, *, roles=None, temperatures=(0.3, 0.6, 0.9)):
     value = int.from_bytes(hashlib.sha256(f"{seed}:{sample_id}".encode()).digest()[:8], "big")
     rng = random.Random(value)
     # Fixed spread is a documented choice: the paper gives a range, not a mapping.
-    return [{"role": role, "temperature": temp} for role, temp in zip(rng.sample(list(ROLES), 3), (0.3, 0.6, 0.9))]
+    return [{"role": role, "temperature": temp} for role, temp in
+            zip(rng.sample(list(roles or ROLES), len(temperatures)), temperatures)]
 
 
-def messages_for(context, role, phase):
+def _default_messages(context, role, phase):
     if phase not in {"agent", "step"}:
         raise ValueError(phase)
     task = ("Identify which agent or agents caused the incorrect final outcome. This phase evaluates responsibility; do not select a mistake step."
@@ -49,3 +50,29 @@ def messages_for(context, role, phase):
             + "Attributable original step IDs and their acting agents:\n" + json.dumps(context["eligible"], ensure_ascii=False)
             + "\n\nConversation evidence (original zero-based step IDs):\n" + context["text"])
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
+
+
+def default_templates():
+    context = dict(question='{{question}}', final_answer='{{final_answer}}',
+                   reference_answer=None, eligible={}, text='{{evidence}}')
+    result = {}
+    for phase in ('agent', 'step'):
+        system, user = _default_messages(context, 'general', phase)
+        result[phase+'_system'] = system['content'].replace(ROLES['general'], '{{role_instruction}}')
+        result['user'] = user['content'].replace('No reference task answer is supplied.\n\n',
+            '{{reference_block}}').replace('agents:\n{}', 'agents:\n{{eligible}}')
+    result.update({'role_'+key: value for key, value in ROLES.items()})
+    return result
+
+
+def messages_for(context, role, phase, templates=None):
+    from easyattrib.method_support import fill_template
+    templates = default_templates() if templates is None else templates
+    values = dict(question=context['question'], final_answer=context['final_answer'],
+                  evidence=context['text'], eligible=json.dumps(context['eligible'], ensure_ascii=False),
+                  role_instruction=templates['role_'+role],
+                  reference_block=(f"Reference task answer:\n{context['reference_answer']}\n\n"
+                                   if context['reference_answer'] is not None else
+                                   'No reference task answer is supplied.\n\n'))
+    return [{'role': 'system', 'content': fill_template(templates[phase+'_system'], values)},
+            {'role': 'user', 'content': fill_template(templates['user'], values)}]
