@@ -42,6 +42,26 @@ from easyattrib import Experiment, demo_dataset, compare, export_baseline, load_
 assert str(Path(easyattrib.__file__).resolve()).startswith(str(Path(sys.argv[1]).resolve()))
 assert str(Path(easyattrib_echo.__file__).resolve()).startswith(str(Path(sys.argv[1]).resolve()))
 root=Path(sys.argv[2])
+interrupt_code = '; '.join([
+    'import sys, signal',
+    'sys.path.insert(0, sys.argv[1])',
+    'from unittest.mock import patch',
+    'from easyattrib import Experiment, MockModel, demo_dataset',
+    "patch.object(MockModel, 'complete', side_effect=lambda *a, **k: signal.raise_signal(signal.SIGINT)).start()",
+    "Experiment(demo_dataset(), 'all_at_once').run(sys.argv[2])",
+    "print('CALLER_CONTINUED')",
+])
+import subprocess
+stopped = subprocess.run([sys.executable, '-B', '-c', interrupt_code, sys.argv[1],
+                          str(root/'interrupted')], capture_output=True, text=True, timeout=30)
+assert stopped.returncode == 130, stopped.stdout + stopped.stderr
+assert stopped.stderr == ''
+assert 'Experiment interrupted.' in stopped.stdout
+assert 'CALLER_CONTINUED' not in stopped.stdout
+state = Experiment.open(root/'interrupted').status(display=False)
+assert state['unconfirmed_requests'] == 1 and state['recorded_samples'] == 0
+Experiment.open(root/'interrupted').resume(replay_uncertain=True, progress=False)
+assert Experiment.open(root/'interrupted').status(display=False)['state'] == 'completed'
 results=[Experiment(demo_dataset(),m).run(root/m,progress=False) for m in ['random','all_at_once','step_by_step','binary_search','a2p','echo']]
 assert all(r.predictions()[0]['status']=='ok' for r in results)
 from unittest.mock import patch
@@ -101,7 +121,7 @@ print(json.dumps({'installed_core':easyattrib.__version__,'methods':6,'bundled_e
                   'single_easyattrib_wheel':True,'parquet_dependency':True,'data_catalog':True,
                   'exports':exports,'custom_template':True,'reopen_resume':True,'yaml_user_project':True,
                   'user_project_generator':True,'public_status_resume':True,'list_options':True,
-                  'known_failure_retry':True,'network_calls':0}))
+                  'known_failure_retry':True,'clean_interrupt_and_resume':True,'network_calls':0}))
 '''
             completed=subprocess.run([sys.executable,'-B','-c',script,str(target),str(Path(folder)/'runs')],
                                      cwd=folder,capture_output=True,text=True,check=True)

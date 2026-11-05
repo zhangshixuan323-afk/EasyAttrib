@@ -1,6 +1,6 @@
 # EasyAttrib user guide
 
-Version: 0.1.7. For users who have their own Python file but no experiment configuration or data yet.
+Version: 0.1.8. For users who have their own Python file but no experiment configuration or data yet.
 [中文](user-guide.zh.md) · [API and configuration reference](api-reference.md)
 
 ## 1. About EasyAttrib
@@ -14,22 +14,22 @@ You can modify baselines or integrate your own method in your project, then eval
 
 Python 3.11+ is required. This release was checked on Windows with Python 3.12.
 
-Download easyattrib-0.1.7-py3-none-any.whl from the [v0.1.7 download directory](https://github.com/zhangshixuan323-afk/EasyAttrib/tree/main/releases/v0.1.7).
+Download easyattrib-0.1.8-py3-none-any.whl from the [v0.1.8 download directory](https://github.com/zhangshixuan323-afk/EasyAttrib/tree/main/releases/v0.1.8).
 
 Choose your own working directory. This guide uses D:\my-research as an example.
 Create the directory, place the wheel there, then run:
 
 ```powershell
 cd D:\my-research
-python -m pip install .\easyattrib-0.1.7-py3-none-any.whl
+python -m pip install .\easyattrib-0.1.8-py3-none-any.whl
 python -c "import easyattrib, easyattrib_echo; print(easyattrib.__version__)"
 ```
 
-The version should be 0.1.7.
+The version should be 0.1.8.
 If an older version is installed, upgrade with the same interpreter:
 
 ```powershell
-python -m pip install --upgrade .\easyattrib-0.1.7-py3-none-any.whl
+python -m pip install --upgrade .\easyattrib-0.1.8-py3-none-any.whl
 ```
 
 Initial public-data preparation and model API calls require network access.
@@ -431,8 +431,9 @@ python -c "from easyattrib import status; status(root='runs')"
 
 This inspects saved progress without model calls. Replace root if your output is not under runs.
 
-After Ctrl+C, keep configuration, prompts and the installed version unchanged.
-Repeat the original run command to resume automatically.
+Press Ctrl+C during an experiment to stop it. The package shows a short interruption message and exits with code 130. It does not display a Python traceback. You do not need exception handling in run.py. `run()` does not return a successful result, and code after it does not continue. `progress=False` suppresses the message.
+
+Saved progress is retained. Keep configuration, prompts and the installed version unchanged. Repeat the original run command to resume. Unconfirmed requests are not resent automatically. Follow the next section to handle them.
 
 ## 11. Use resume for a specific experiment
 

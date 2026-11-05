@@ -1,6 +1,6 @@
 # EasyAttrib API 参考 / API reference
 
-对应 0.1.7 源码。此页只列推荐公共 API；内部函数及兼容入口见 [开发者参考](developer-reference.md)。
+对应 0.1.8 源码。此页只列推荐公共 API；内部函数及兼容入口见 [开发者参考](developer-reference.md)。
 Recommended public APIs only. See the developer reference for implementation details and compatibility APIs.
 Python 自动生成的通用 repr/eq 等特殊方法不重复列出。下划线名称是实现细节，不是另一类用户接口；通常无需直接调用。
 Generic Python-generated repr/eq methods are not repeated. Underscore helpers are implementation details, not a separate user tier.
@@ -184,7 +184,7 @@ Experiment.resume(*, retry_failed=None, replay_uncertain=None, progress=True, me
 | `method` | `None` | 内置名称或方法对象 / method name or object |
 | `model` | `None` | 模型对象或服务模型 ID，见所属类 / transport or model ID |
 
-**输出 / Output：** Results。错误配置、冲突写入或不兼容恢复会抛异常；样本错误写入记录。 / Results; setup conflicts raise; sample errors are recorded.
+**输出 / Output：** Results。错误配置、冲突写入或不兼容恢复会抛异常；样本错误写入记录。 / Results; setup conflicts raise; sample errors are recorded. Ctrl+C 时抛 SystemExit(130)，停止程序且不显示调用栈；保留断点。 / Ctrl+C raises SystemExit(130), stopping the program without a traceback and retaining checkpoints.
 
 [源码 / Source](../src/easyattrib/experiment.py#L84)
 
@@ -206,7 +206,7 @@ Experiment.run(output=None, *, resume=None, retry_failed=None, replay_uncertain=
 | `replay_uncertain` | `None` | 是否明确允许重发未知结果请求；Experiment 中 None 继承配置 / allow uncertain replay; None inherits config on Experiment |
 | `progress` | `True` | bool 或 run 的状态回调；prepare_dataset 使用 bool / display or run callback |
 
-**输出 / Output：** Results。错误配置、冲突写入或不兼容恢复会抛异常；样本错误写入记录。 / Results; setup conflicts raise; sample errors are recorded.
+**输出 / Output：** Results。错误配置、冲突写入或不兼容恢复会抛异常；样本错误写入记录。 / Results; setup conflicts raise; sample errors are recorded. Ctrl+C 时抛 SystemExit(130)，停止程序且不显示调用栈；保留断点。 / Ctrl+C raises SystemExit(130), stopping the program without a traceback and retaining checkpoints.
 
 [源码 / Source](../src/easyattrib/experiment.py#L109)
 
@@ -1285,7 +1285,7 @@ easyattrib.user_api.resume(run=None, *, root='runs', retry_failed=False, replay_
 | `replay_uncertain` | `False` | 是否明确允许重发未知结果请求；Experiment 中 None 继承配置 / allow uncertain replay; None inherits config on Experiment |
 | `progress` | `True` | bool 或 run 的状态回调；prepare_dataset 使用 bool / display or run callback |
 
-**输出 / Output：** Results；可能发送未完成部分的 API 请求。
+**输出 / Output：** Results；可能发送未完成部分的 API 请求。Ctrl+C 抛 SystemExit(130)，保留断点，不显示调用栈。 / Ctrl+C raises SystemExit(130), retaining checkpoints without a traceback.
 
 [源码 / Source](../src/easyattrib/user_api.py#L18)
 

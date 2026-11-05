@@ -69,7 +69,9 @@ class DataPreparationTests(unittest.TestCase):
         with patch('easyattrib.data_preparation._catalog',return_value=self.catalog),patch(
                 'easyattrib.data_preparation.urlopen',side_effect=lambda *a,**k:io.BytesIO(self.body)):
             first=Experiment.from_config(self.config,base_dir=self.root)
-            with self.assertRaises(KeyboardInterrupt):first.run(resume='auto',progress=stop_after_two)
+            with self.assertRaises(SystemExit) as interrupted_exit:
+                first.run(resume='auto',progress=stop_after_two)
+            self.assertEqual(interrupted_exit.exception.code,130)
         state=first.status()
         self.assertEqual(state['progress_percent'],40)
         self.assertEqual(state['state'],'interrupted')

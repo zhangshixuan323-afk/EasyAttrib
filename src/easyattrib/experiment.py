@@ -114,6 +114,8 @@ class Experiment:
         retry_failed re-executes failed methods, reuses completed responses and
         permits a new attempt for recorded known failures. An
         uncertain request is never sent again without replay_uncertain=True.
+        Ctrl+C releases the run lock and exits with SystemExit(130), without a
+        traceback. Saved progress and unconfirmed requests remain on disk.
         """
         defaults = self._run_defaults
         resume = defaults.get('resume', False) if resume is None else resume
@@ -150,11 +152,24 @@ class Experiment:
             if self._display is not None:
                 self._display.close()
                 self._display = None
-            if (output/'run.json').exists() and progress is True:
-                from .presentation import console
-                console.print('Interrupted. Keep the configuration unchanged and run again to resume.')
-                self.status()
-            raise
+            if progress is True:
+                from .presentation import console, line
+                console.print('Experiment interrupted.')
+                line('Experiment', output)
+                if (output/'run.json').exists():
+                    state = self.status(display=False)
+                    line('Progress', f"{state['progress_percent']:.1f}% ({state['recorded_samples']}/{state['total_samples']})")
+                    line('Unconfirmed requests', state['unconfirmed_requests'])
+                    console.print('Keep the configuration and package version unchanged. Run again to resume.')
+                    if state['unconfirmed_requests']:
+                        console.print('Unconfirmed requests are not resent automatically. '
+                                      'Use replay_uncertain=True only if you accept possible duplicate charges.')
+                else:
+                    console.print('No checkpoint was saved. Start again with a new output directory.')
+            # Stop the caller too: an interrupted experiment must not look like
+            # a successful return. SystemExit keeps the shell exit code without
+            # displaying Python's KeyboardInterrupt traceback.
+            raise SystemExit(130) from None
         finally:
             if self._display is not None:
                 self._display.close()
@@ -179,7 +194,7 @@ class Experiment:
                     "model": self.model.configuration(), "seed": self.seed, "repeats": self.repeats,
                     "missing_policy": "count_wrong", "input_policy": "paper_method_no_extra_truncation"}
         from .lifecycle import method_recipe
-        spec = {"format_version": 1, "easyattrib_version": "0.1.7", "python": platform.python_version(),
+        spec = {"format_version": 1, "easyattrib_version": "0.1.8", "python": platform.python_version(),
                 "protocol": protocol, "protocol_id": digest(protocol),
                 "method": implementation_identity(self.method), "model_implementation": implementation_identity(self.model),
                 "engine_hashes": {p.name: file_hash(p) for p in sorted(Path(__file__).parent.glob("*.py"))},

@@ -75,8 +75,9 @@ class LifecycleTests(unittest.TestCase):
         def stop(messages, **parameters):
             raise KeyboardInterrupt()
         with patch.object(experiment.model, 'complete', side_effect=stop):
-            with self.assertRaises(KeyboardInterrupt):
+            with self.assertRaises(SystemExit) as stopped:
                 experiment.run(progress=False)
+            self.assertEqual(stopped.exception.code,130)
         directory=experiment.output
         self.assertEqual(Experiment.open(directory).status()['state'],'needs_attention')
         Experiment.open(directory).resume(progress=False)
@@ -88,6 +89,50 @@ class LifecycleTests(unittest.TestCase):
         code='from easyattrib import Experiment; import sys; e=Experiment.open(sys.argv[1]); e.resume(retry_failed=True,replay_uncertain=True,progress=False); assert e.status()["state"]=="completed"'
         subprocess.run([sys.executable,'-B','-c',code,str(directory)],env=env,
                        cwd=self.root,check=True,capture_output=True,text=True)
+
+    def test_ctrl_c_exits_without_traceback_or_running_caller_afterward(self):
+        path = self.config()
+        env = dict(os.environ, PYTHONPATH=os.pathsep.join(sys.path))
+        code = '''
+import signal
+import sys
+from unittest.mock import patch
+from easyattrib import Experiment
+experiment = Experiment.from_config(sys.argv[1])
+def stop(*args, **kwargs):
+    signal.raise_signal(signal.SIGINT)
+with patch.object(experiment.model, 'complete', side_effect=stop):
+    experiment.run(sys.argv[2], progress=sys.argv[3] == 'True')
+print('CALLER_CONTINUED')
+'''
+        for progress in (True, False):
+            with self.subTest(progress=progress):
+                directory = self.root / f'interrupt-{progress}'
+                process = subprocess.run(
+                    [sys.executable, '-B', '-c', code, str(path), str(directory), str(progress)],
+                    env=env, cwd=self.root, capture_output=True, text=True, timeout=30)
+                self.assertEqual(process.returncode, 130, process.stdout + process.stderr)
+                self.assertEqual(process.stderr, '')
+                self.assertNotIn('Traceback', process.stdout)
+                self.assertNotIn('KeyboardInterrupt', process.stdout)
+                self.assertNotIn('CALLER_CONTINUED', process.stdout)
+                self.assertEqual('Experiment interrupted.' in process.stdout, progress)
+                if progress:
+                    self.assertIn('Unconfirmed requests: 1', process.stdout)
+                    self.assertIn('replay_uncertain=True', process.stdout)
+                state = Experiment.open(directory).status(display=False)
+                self.assertEqual(state['state'], 'needs_attention')
+                self.assertEqual(state['recorded_samples'], 0)
+                self.assertEqual(state['failed_samples'], 0)
+                self.assertEqual(state['unconfirmed_requests'], 1)
+                with run_lock(directory):
+                    pass  # The interrupted process released the lock.
+
+    def test_non_interrupt_error_still_propagates(self):
+        experiment = Experiment.from_config(self.config())
+        with patch.object(experiment, '_run', side_effect=RuntimeError('storage failure')):
+            with self.assertRaisesRegex(RuntimeError, 'storage failure'):
+                experiment.run(progress=False)
 
     def test_read_only_status_handles_partial_tail_and_lock(self):
         experiment=Experiment.from_config(self.config())

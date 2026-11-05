@@ -159,7 +159,9 @@ class Tests(unittest.TestCase):
 
     def test_resume_after_interrupt_reuses_paid_response(self):
         method=CrashThenRecover();model=ScriptedModel(['ok'])
-        with self.assertRaises(KeyboardInterrupt):Experiment(self.data,method,model).run(self.root/'r')
+        with self.assertRaises(SystemExit) as stopped:
+            Experiment(self.data,method,model).run(self.root/'r')
+        self.assertEqual(stopped.exception.code,130)
         method.interrupt=False
         Experiment(self.data,method,model).run(self.root/'r',resume=True)
         self.assertEqual(model.index,1)

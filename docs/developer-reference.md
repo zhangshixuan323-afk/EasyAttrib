@@ -48,8 +48,8 @@ Implementation details and compatibility APIs; prefer the public reference.
 - [`resume(*, retry_failed=None, replay_uncertain=None, progress=True, method=None, model=None)`](../src/easyattrib/experiment.py#L84)
 - [`_report_progress()`](../src/easyattrib/experiment.py#L97)
 - [`run(output=None, *, resume=None, retry_failed=None, replay_uncertain=None, progress=True)`](../src/easyattrib/experiment.py#L109)
-- [`_run(output, resume, retry_failed, replay_uncertain)`](../src/easyattrib/experiment.py#L168)
-- [`_metrics(output, known)`](../src/easyattrib/experiment.py#L250)
+- [`_run(output, resume, retry_failed, replay_uncertain)`](../src/easyattrib/experiment.py#L183)
+- [`_metrics(output, known)`](../src/easyattrib/experiment.py#L265)
 
 ## easyattrib.method_support.EditableMethod
 

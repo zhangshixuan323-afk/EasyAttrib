@@ -1,6 +1,6 @@
 # EasyAttrib 用户手册
 
-版本：0.1.7。适用于只有自己的 Python 文件、尚未准备实验配置或数据的用户。
+版本：0.1.8。适用于只有自己的 Python 文件、尚未准备实验配置或数据的用户。
 [English](user-guide.en.md) · [API 与配置参考](api-reference.md)
 
 ## 1. 关于EasyAttrib
@@ -13,22 +13,22 @@ EasyAttrib是面向failure attribution研究者的工具和实验平台。当前
 
 需要 Python 3.11+。本版本在 Windows / Python 3.12 上验证。
 
-从仓库 [v0.1.7 下载目录](https://github.com/zhangshixuan323-afk/EasyAttrib/tree/main/releases/v0.1.7)下载 `easyattrib-0.1.7-py3-none-any.whl`。
+从仓库 [v0.1.8 下载目录](https://github.com/zhangshixuan323-afk/EasyAttrib/tree/main/releases/v0.1.8)下载 `easyattrib-0.1.8-py3-none-any.whl`。
 
 选择自己的工作目录。下面以 `D:\my-research` 为例。路径可以更换。
 创建目录，将下载的 wheel 放入其中，然后执行：
 
 ```powershell
 cd D:\my-research
-python -m pip install .\easyattrib-0.1.7-py3-none-any.whl
+python -m pip install .\easyattrib-0.1.8-py3-none-any.whl
 python -c "import easyattrib, easyattrib_echo; print(easyattrib.__version__)"
 ```
 
-预期显示 0.1.7。
+预期显示 0.1.8。
 已安装旧版时，用同一解释器升级：
 
 ```powershell
-python -m pip install --upgrade .\easyattrib-0.1.7-py3-none-any.whl
+python -m pip install --upgrade .\easyattrib-0.1.8-py3-none-any.whl
 ```
 
 首次准备公开数据需要网络；模型 API 调用也需要网络。
@@ -430,7 +430,9 @@ python -c "from easyattrib import status; status(root='runs')"
 
 查看已落盘的进度，不调用模型。若 output 不在 runs 下，请替换 root 路径。
 
-Ctrl+C 停止后，保持配置、prompt 和安装版本不变，再执行原来的运行命令即可自动恢复。
+实验运行时，按 Ctrl+C 停止。包显示简短的中断提示，并以退出码 130 结束程序。不显示 Python 调用栈，不需要在 run.py 中编写异常处理。`run()` 不会返回成功结果，后面的代码不会继续执行。`progress=False` 时不显示提示。
+
+已保存的进度会保留。保持配置、prompt 和安装版本不变，再执行原来的运行命令即可恢复。如果存在未确认请求，包不会自动重发。请按下一节的说明处理。
 
 ## 11. 使用 resume 恢复指定实验
 

@@ -20,6 +20,9 @@ note('Experiment.from_config', '读取 JSON/YAML 或字典，校验并准备数�
 note('Experiment.open', '打开已有 run.json，不加载方法代码或调用模型。 / Open saved metadata without loading method code or calling a model.', 'Experiment；元数据句柄，resume 时重建组件。 / Metadata handle; resume reconstructs components.')
 note('Experiment.status', '读取当前进度，按 display 决定是否输出。 / Read progress and optionally print it.', 'dict：state、样本计数、progress_percent、响应计数、partial_record、last_updated；未启动时只有 state/output。 / State dictionary; not_started has only state/output.')
 note('Experiment.run Experiment.resume Experiment._run ConfiguredExperiment.run', '执行或恢复实验，验证指纹，保存逐样本结果、模型账本与报告；可能调用 API。 / Execute or resume, verify fingerprints and save predictions, calls and reports; may call APIs.', 'Results。错误配置、冲突写入或不兼容恢复会抛异常；样本错误写入记录。 / Results; setup conflicts raise; sample errors are recorded.')
+for entry in ('Experiment.run', 'Experiment.resume', 'ConfiguredExperiment.run'):
+    purpose, output = NOTES[entry]
+    NOTES[entry] = (purpose, output + ' Ctrl+C 时抛 SystemExit(130)，停止程序且不显示调用栈；保留断点。 / Ctrl+C raises SystemExit(130), stopping the program without a traceback and retaining checkpoints.')
 note('Experiment._report_progress', '根据当前状态更新内置进度或调用用户回调。 / Update progress or invoke the supplied callback.', 'None；有终端或回调副作用。 / None; terminal/callback side effects.')
 note('Experiment._metrics', '用 known 中的最新记录逐 repeat 评分，写入 metrics.json。 / Score latest known rows per repeat and write metrics.json.', 'None；写文件。 / None; writes a file.')
 note('Results.predictions', '读取每个 repeat/sample 最后一条预测。 / Read the latest prediction for each repeat/sample.', 'list[dict]；每项含 sample_id、repeat、status、prediction、error、elapsed_seconds。 / Latest result rows.')
@@ -68,7 +71,7 @@ note('RunProgress.close', '停止并清理动态进度显示。 / Stop and clear
 
 # Module-level functions, including internal helpers, are also covered.
 note('configure_experiment', '读取配置，校验、准备数据并创建实验；不执行模型方法。 / Read config, prepare data and construct an experiment without attribution calls.', 'ConfiguredExperiment：experiment、output 和恢复开关。')
-note('run_config', '配置后立即执行实验。 / Configure and execute an experiment.', 'Results；可能下载数据、调用模型并写运行目录。')
+note('run_config', '配置后立即执行实验。 / Configure and execute an experiment.', 'Results；可能下载数据、调用模型并写运行目录。执行实验时 Ctrl+C 抛 SystemExit(130)，保留断点，不显示调用栈。 / Ctrl+C during execution raises SystemExit(130), retaining checkpoints without a traceback.')
 note('read_config', '从 UTF-8 JSON/YAML 读取对象。 / Read a UTF-8 JSON/YAML mapping.', 'dict；非对象内容时报错。')
 note('configure_method', '加载内置或自定义方法，解析参数及 prompt 文件。 / Load a method and resolve parameters/prompt files.', '实现 predict 的方法对象。 / Method instance.')
 note('prepare_dataset _prepare_dataset', '下载/校验/缓存固定版本，选择恰好 limit 条有效样本或全量。 / Prepare pinned data and select exactly limit valid samples or all.', 'Dataset；不足请求数量时报错；可下载数据但不调用模型。')
@@ -115,7 +118,7 @@ note('append_jsonl', '追加一条 JSONL 并刷新到磁盘。 / Append and fsyn
 note('read_jsonl', '读取账本；repair=True 可保存并移除坏尾行，不忽略中间损坏。 / Read records; optional repair preserves/truncates only a bad tail.', 'list[dict]；修复时可能写 .interrupted 文件。')
 note('run_lock', '取得操作系统非阻塞运行锁，退出时释放。 / Acquire an OS nonblocking writer lock and release it on exit.', 'context manager；with 内无业务返回值；冲突时 RuntimeError。')
 note('user_api.status', '显示一个或多个保存实验的状态。 / Show one or more saved experiments.', 'list[dict]；display=False 禁止打印，仍返回状态。')
-note('user_api.resume', '按 root/run 打开并恢复已保存实验。 / Open and resume a saved root/run experiment.', 'Results；可能发送未完成部分的 API 请求。')
+note('user_api.resume', '按 root/run 打开并恢复已保存实验。 / Open and resume a saved root/run experiment.', 'Results；可能发送未完成部分的 API 请求。Ctrl+C 抛 SystemExit(130)，保留断点，不显示调用栈。 / Ctrl+C raises SystemExit(130), retaining checkpoints without a traceback.')
 note('export_prompts', '导出全部有效槽，包括完整 user 模板，不覆盖目标目录。 / Export every effective slot, including full user templates.', 'dict[str,str]：槽到绝对文件路径。')
 note('create_project', '在不存在的目录生成用户脚本、配置和完整 prompt。 / Generate scripts, configs and complete prompts in a new directory.', 'Path：项目目录；不安装依赖，不运行实验。')
 note('construct_a2p_prompt', '构建上游 A2P 三阶段提示；参考答案由调用方法另外控制。 / Build the upstream three-phase A2P prompt; the caller controls answer visibility.', 'str。')
@@ -330,7 +333,7 @@ def build():
     functions = [(module, name, obj) for module, name, obj in functions if obj in public]
     class_names={c.__module__+'.'+c.__name__ for c in classes}
     lines=['# EasyAttrib API 参考 / API reference','',
-        '对应 0.1.7 源码。此页只列推荐公共 API；内部函数及兼容入口见 [开发者参考](developer-reference.md)。',
+        '对应 0.1.8 源码。此页只列推荐公共 API；内部函数及兼容入口见 [开发者参考](developer-reference.md)。',
         'Recommended public APIs only. See the developer reference for implementation details and compatibility APIs.',
         'Python 自动生成的通用 repr/eq 等特殊方法不重复列出。下划线名称是实现细节，不是另一类用户接口；通常无需直接调用。',
         'Generic Python-generated repr/eq methods are not repeated. Underscore helpers are implementation details, not a separate user tier.',
