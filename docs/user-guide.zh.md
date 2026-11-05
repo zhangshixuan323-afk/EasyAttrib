@@ -1,13 +1,13 @@
 # EasyAttrib 用户手册
 
 版本：0.1.5。适用于只有自己的 Python 文件、尚未准备实验配置或数据的用户。
-[English](user-guide.en.md) · [完整配置参考](config-reference.zh.md)
+[English](user-guide.en.md) · [API 与配置参考](api-reference.md)
 
 ## 1. 关于EasyAttrib
 
-EasyAttrib是一个针对failure attribution的研究者发布的工具和实验平台。预计将发布Python工具包、cli、webui三种可用形式。
+EasyAttrib是面向failure attribution研究者的工具和实验平台。当前提供Python工具包，cli和webui属于后续计划。
 内置多种可以直接运行的baseline和用于测试的benchmarks。
-可以修改baseline，也可以上传自己的新方法并测试，对比结果。
+可以修改baseline，也可以在自己的项目中接入新方法并测试、对比结果。
 
 ## 2. 从零安装
 
@@ -71,7 +71,7 @@ auto 不添加思考开关，使用服务商默认。
 backend: mock
 ```
 
-mock 不需要密钥。它只检查程序流程，
+mock 不需要密钥。它只检查程序流程，不证明归因效果。
 
 ### 3.2 新建 config.yaml
 
@@ -101,14 +101,15 @@ cache_dir 可指定缓存位置；默认在用户目录的 .cache/easyattrib/dat
 
 ### 3.3 新建或编辑 run.py
 
-用户按需调用experiment类（具体包含哪些东西见xx链接）。最简单的例子：
+用户按需调用 `Experiment` 类。各方法的输入、输出和功能见 [Experiment API 参考](api-reference.md#easyattribexperimentexperiment)。全部类与函数见 [API 索引](api-reference.md)。最简单的例子：
+
 ```python
 from pathlib import Path
 from easyattrib import Experiment
 
 if __name__ == "__main__":
     experiment = Experiment.from_config(
-        Path(__file__).with_name("baseline.yaml")
+        Path(__file__).with_name("config.yaml")
     )
     experiment.run(resume="auto")
 ```
@@ -163,6 +164,10 @@ prompts/all_at_once/user.txt
 修改config.yaml
 
 ```yaml
+dataset:
+  name: tracertraj
+  limit: 1
+
 method:
   name: all_at_once
   prompt_files:
@@ -200,7 +205,7 @@ list_options()
 | task.step_tolerance | 非负整数，默认 0 |
 | thinking | auto、enabled、disabled |
 
-完整字段与默认值见[配置参考](config-reference.zh.md)。
+完整字段与默认值见 [API 参考中的配置表](api-reference.md#configuration)。每个类和函数的输入、输出及功能也在同一页面。
 
 
 ## 8. 查看进度并从中断中恢复
@@ -217,5 +222,36 @@ status(root=Path(__file__).with_name("runs"))
 执行 `python status.py`，可以查看已落盘的进度，不调用模型。
 
 Ctrl+C 停止后，保持配置、prompt 和安装版本不变，再运行原来的 `python run.py` 即可自动恢复。
+
+## 9. 使用 resume 恢复指定实验
+
+日常使用 `run(resume="auto")` 即可。`resume()` 是可选入口，不是额外必做步骤。
+它用于直接指定已有运行目录，不需要重新寻找原来的启动脚本。
+
+例如原配置使用 `output: ./runs/baseline`。新建 resume.py：
+
+```python
+from pathlib import Path
+from easyattrib import resume
+
+if __name__ == "__main__":
+    result = resume("baseline", root=Path(__file__).with_name("runs"))
+```
+
+执行 `python resume.py`。包读取 runs/baseline 的快照，并继续未完成样本。
+已完成样本不重跑。五条完成两条时，从 40% 继续。实验全部完成时返回已有结果。
+凭证仍由私有 backbone 文件或环境变量提供。自定义方法代码和依赖仍须可用。
+
+如果有请求已经发出，但结果未保存，包不会自动重发。
+检查账本并接受可能重复计费后，才使用：
+
+```python
+resume("baseline", root=Path(__file__).with_name("runs"),
+       retry_failed=True, replay_uncertain=True)
+```
+
+这两个开关不能修复任意失败。修改配置、prompt、方法或工具包版本后，使用新 output。
+关闭终端不保证后台继续运行。恢复也不能续接服务器未保存的半段答案。
+完整参数与返回值见 [resume API](api-reference.md#easyattribuser_apiresume)。
 
 

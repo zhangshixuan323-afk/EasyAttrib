@@ -216,7 +216,9 @@ def export_baseline(method, destination, *, name=None):
     for path in license_paths:
         shutil.copyfile(path, target/path.name)
     if echo:
-        notice = root.parents[1]/'NOTICE.md'
+        notice = root.parents[1]/'NOTICE.txt'
+        if not notice.exists():
+            notice = root.parents[1]/'NOTICE.md'  # Read historical standalone source layouts.
         if not notice.exists():
             from importlib.metadata import distribution, PackageNotFoundError
             notice = None
@@ -226,12 +228,12 @@ def export_baseline(method, destination, *, name=None):
                 except PackageNotFoundError:
                     continue
                 notice = next((Path(dist.locate_file(f)) for f in dist.files or []
-                               if str(f).replace('\\', '/').endswith('/NOTICE.md')), None)
+                               if str(f).replace('\\', '/').endswith(('/NOTICE.txt','/NOTICE.md'))), None)
                 if notice is not None:
                     break
         if notice is None or not notice.exists():
             raise FileNotFoundError('ECHO distribution is missing its attribution notice')
-        shutil.copyfile(notice, target/'ECHO-NOTICE.md')
+        shutil.copyfile(notice, target/'ECHO-NOTICE.txt')
     parameters = {k: v for k, v in asdict(method).items() if k not in {'prompts', 'origin', 'name', 'version'}}
     config = {'name': name or method.name+'-exported', 'version': method.version,
               **parameters, 'origin': identity}

@@ -20,10 +20,10 @@ if __name__=='__main__':
     wheel=target/source.name
     shutil.copyfile(source,wheel)
     bundle=target/f'easyattrib-{version}-delivery.zip'
-    documents=[ROOT/'README.md',ROOT/'THIRD_PARTY_NOTICES.md']
-    documents += [p for p in sorted((ROOT/'docs').glob('*.md')) if not p.name.startswith('manual-acceptance')]
+    documents=[ROOT/'README.md',ROOT/'THIRD_PARTY_NOTICES.txt']
+    documents += [ROOT/'docs'/name for name in ('user-guide.zh.md','user-guide.en.md','api-reference.md')]
     documents += sorted((ROOT/'licenses').glob('*.txt'))
-    documents += [ROOT/'plugins/echo/NOTICE.md']
+    documents += [ROOT/'plugins/echo/NOTICE.txt']
     with zipfile.ZipFile(bundle,'w',zipfile.ZIP_DEFLATED) as archive:
         archive.write(wheel,wheel.name)
         for path in documents:

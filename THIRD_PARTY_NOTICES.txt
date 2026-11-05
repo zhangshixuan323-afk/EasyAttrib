@@ -13,7 +13,7 @@ licensed CC BY 4.0: https://creativecommons.org/licenses/by/4.0/.
 The local `echo_paper` reconstruction informed the implementation. Changes include
 an independent public-API package, expanded contexts by default, public immutable
 inputs, native-event mapping, no format-repair calls, and caller-supplied transport.
-See `docs/methods.md` for reconstruction choices. This is not an official release.
+See `docs/api-reference.md#research-sources` for reconstruction choices. This is not an official release.
 
 Who&When's method designs and historical scorer behavior are described in
 Shaokun Zhang et al., “Which Agent Causes Task Failures and When?”,

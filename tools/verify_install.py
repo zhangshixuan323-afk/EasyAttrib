@@ -16,6 +16,7 @@ def inherited(path,mode=0o777,*,dir_fd=None):return mkdir(path,0o777,dir_fd=dir_
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--output',default='verification/install.json')
+    parser.add_argument('--wheel',help='Explicit wheel path for an isolated packaging check')
     args=parser.parse_args()
     version=tomllib.loads((ROOT/'pyproject.toml').read_text())['project']['version']
     with patch('os.mkdir',inherited):
@@ -24,7 +25,7 @@ if __name__=='__main__':
             from pip._internal.cli.main import main
             status=main(['install','--no-index','--find-links',str(ROOT/'.tools/wheels'),
                          '--no-compile','--disable-pip-version-check',
-                         '--target',str(target),str(ROOT/'dist'/f'easyattrib-{version}-py3-none-any.whl')])
+                         '--target',str(target),args.wheel or str(ROOT/'dist'/f'easyattrib-{version}-py3-none-any.whl')])
             if status:raise SystemExit(status)
             script='''
 import sys, json

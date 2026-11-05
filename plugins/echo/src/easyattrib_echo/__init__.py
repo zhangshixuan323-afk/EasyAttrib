@@ -1,7 +1,7 @@
 """ECHO reconstruction from Banerjee et al., arXiv:2510.04886v2 (CC BY 4.0).
 
 Independent package; imports only public EasyAttrib interfaces. No common/ or
-historical experiment runners. See docs/methods.md for unresolved paper details.
+historical experiment runners. See docs/api-reference.md for reconstruction details.
 """
 from dataclasses import dataclass
 from types import SimpleNamespace
