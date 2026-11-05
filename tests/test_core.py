@@ -154,6 +154,65 @@ class Tests(unittest.TestCase):
         self.assertEqual(model.index,0)
         self.assertEqual(CallContext(model,self.root/'calls.jsonl','s',0,replay_uncertain=True).chat(request['messages']),'ok')
 
+    def test_resume_retries_known_failure_and_reuses_completed_calls(self):
+        model = MockModel()
+        experiment = Experiment(self.data, RepeatedCalls(), model, retries=1)
+        output = self.root/'retry-known'
+        with patch.object(model, 'complete', side_effect=[
+                ModelResponse('first response'),
+                ModelError('Model HTTP 429', retryable=True),
+                ModelError('Model HTTP 429', retryable=True),
+        ]) as call, patch('easyattrib.calls.time.sleep'):
+            result = experiment.run(output, progress=False)
+            self.assertEqual(call.call_count, 3)
+            self.assertEqual(result.predictions()[0]['status'], 'model_failed')
+
+        # A normal resume (even with uncertain replay enabled) leaves failed samples alone.
+        with patch.object(model, 'complete', return_value=ModelResponse('recovered')) as call:
+            experiment.run(output, resume=True, replay_uncertain=True, progress=False)
+            call.assert_not_called()
+            result = experiment.run(output, resume=True, retry_failed=True, progress=False)
+            self.assertEqual(call.call_count, 1)
+            self.assertEqual(result.predictions()[0]['status'], 'ok')
+            self.assertEqual(result.usage()['api_attempts'], 4)
+            self.assertEqual(result.usage()['completed_responses'], 2)
+            experiment.run(output, resume=True, retry_failed=True, progress=False)
+            self.assertEqual(call.call_count, 1)
+        ledger = read_jsonl(output/'calls.jsonl')
+        self.assertEqual([row['state'] for row in ledger],
+                         ['started', 'completed', 'started', 'failed',
+                          'started', 'failed', 'started', 'completed'])
+
+    def test_known_failure_requires_explicit_retry_flag(self):
+        model = MockModel()
+        path = self.root/'calls.jsonl'
+        messages = [{'role': 'user', 'content': 'same request'}]
+        with patch.object(model, 'complete', side_effect=ModelError('Model HTTP 429')):
+            with self.assertRaises(ModelError):
+                CallContext(model, path, 's', 0).chat(messages)
+        with patch.object(model, 'complete', return_value=ModelResponse('recovered')) as call:
+            with self.assertRaises(ModelError):
+                CallContext(model, path, 's', 0, replay_uncertain=True).chat(messages)
+            call.assert_not_called()
+            self.assertEqual(CallContext(model, path, 's', 0, retry_failed=True).chat(messages), 'recovered')
+            self.assertEqual(call.call_count, 1)
+
+    def test_retry_failed_does_not_bypass_uncertain_request_protection(self):
+        model = MockModel()
+        experiment = Experiment(self.data, RepeatedCalls(), model, retries=0)
+        output = self.root/'retry-uncertain'
+        with patch.object(model, 'complete', side_effect=ModelError('Timeout', uncertain=True)):
+            result = experiment.run(output, progress=False)
+            self.assertEqual(result.predictions()[0]['status'], 'uncertain')
+        with patch.object(model, 'complete', return_value=ModelResponse('recovered')) as call:
+            result = experiment.run(output, resume=True, retry_failed=True, progress=False)
+            call.assert_not_called()
+            self.assertEqual(result.predictions()[0]['status'], 'uncertain')
+            result = experiment.run(output, resume=True, retry_failed=True,
+                                    replay_uncertain=True, progress=False)
+            self.assertEqual(result.predictions()[0]['status'], 'ok')
+            self.assertEqual(call.call_count, 2)
+
     def test_corrupt_tail_recovered_but_middle_not_ignored(self):
         p=self.root/'p.jsonl';p.write_bytes(b'{"x":1}\n{"x":')
         self.assertEqual(read_jsonl(p,repair=True),[{'x':1}]);self.assertTrue(p.with_suffix('.jsonl.interrupted').exists())

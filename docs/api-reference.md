@@ -67,7 +67,7 @@ Relative config paths use the working directory. Paths inside configs use the ex
 ### `CallContext`
 
 ```python
-CallContext(model, path, sample_id, seed, *, retries=2, replay_uncertain=False)
+CallContext(model, path, sample_id, seed, *, retries=2, retry_failed=False, replay_uncertain=False)
 ```
 
 **功能 / Purpose：** 构造 方法调用上下文；由 Runner 提供 / Runner-provided call context。 / Construct this object.
@@ -81,6 +81,7 @@ CallContext(model, path, sample_id, seed, *, retries=2, replay_uncertain=False)
 | `sample_id` | `必填 / required` | 样本 ID / sample ID |
 | `seed` | `必填 / required` | 整数随机种子 / integer local seed |
 | `retries` | `2` | 非负重试次数 / nonnegative retry bound |
+| `retry_failed` | `False` | 是否重处理失败样本 / reprocess failed samples |
 | `replay_uncertain` | `False` | 是否明确允许重发未知结果请求 / explicitly allow uncertain replay |
 
 **输出 / Output：** CallContext 实例 / instance.
@@ -102,7 +103,7 @@ CallContext.chat(messages, **parameters)
 
 **输出 / Output：** str：完整回答；无效输出抛 ParseError，模型失败抛 ModelError。
 
-[源码 / Source](../src/easyattrib/calls.py#L17)
+[源码 / Source](../src/easyattrib/calls.py#L18)
 
 ### `CallContext._write`
 
@@ -120,7 +121,7 @@ CallContext._write(record)
 
 **输出 / Output：** None。
 
-[源码 / Source](../src/easyattrib/calls.py#L63)
+[源码 / Source](../src/easyattrib/calls.py#L64)
 
 ### `CallContext._text`
 
@@ -138,7 +139,7 @@ CallContext._text(response)
 
 **输出 / Output：** str；不完整或非文本响应抛 ParseError。
 
-[源码 / Source](../src/easyattrib/calls.py#L68)
+[源码 / Source](../src/easyattrib/calls.py#L69)
 
 ## easyattrib.configuration.ConfiguredExperiment
 
@@ -450,7 +451,7 @@ Experiment._run(output, resume, retry_failed, replay_uncertain)
 
 **输出 / Output：** Results。错误配置、冲突写入或不兼容恢复会抛异常；样本错误写入记录。 / Results; setup conflicts raise; sample errors are recorded.
 
-[源码 / Source](../src/easyattrib/experiment.py#L158)
+[源码 / Source](../src/easyattrib/experiment.py#L159)
 
 ### `Experiment._metrics`
 
@@ -469,7 +470,7 @@ Experiment._metrics(output, known)
 
 **输出 / Output：** None；写文件。 / None; writes a file.
 
-[源码 / Source](../src/easyattrib/experiment.py#L238)
+[源码 / Source](../src/easyattrib/experiment.py#L240)
 
 ## easyattrib.method_support.EditableMethod
 

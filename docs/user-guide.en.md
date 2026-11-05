@@ -449,6 +449,13 @@ Completed samples are skipped. A five-sample run with two recorded samples resum
 If the experiment is already complete, it returns the saved results.
 Credentials still come from the private backbone file or environment variable. Custom method code and dependencies must remain available.
 
+For a known failed request (for example, rate-limit retries were exhausted), explicitly retry after the service recovers:
+
+```python
+resume("baseline", root=Path(__file__).with_name("runs"), retry_failed=True)
+```
+
+Saved successful responses are reused; only failed requests are resent. Normal resume skips recorded failed samples.
 A request that was issued without a saved result is not resent automatically.
 After inspecting the ledger and accepting possible duplicate charges, use:
 

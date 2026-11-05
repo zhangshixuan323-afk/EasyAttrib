@@ -7,11 +7,12 @@ from .storage import append_jsonl, digest, read_jsonl
 
 
 class CallContext:
-    def __init__(self, model, path, sample_id, seed, *, retries=2, replay_uncertain=False):
+    def __init__(self, model, path, sample_id, seed, *, retries=2, retry_failed=False, replay_uncertain=False):
         self.model, self.path, self.sample_id = model, path, sample_id
         self.rng = random.Random(seed)
         self.index = 0
         self.retries, self.replay_uncertain = retries, replay_uncertain
+        self.retry_failed = retry_failed
         self.ledger = read_jsonl(path, repair=True)
 
     def chat(self, messages, **parameters):
@@ -33,7 +34,7 @@ class CallContext:
             uncertain = last["state"] == "started" or last.get("uncertain", False)
             if uncertain and not self.replay_uncertain:
                 raise UncertainCall("Previous request completion is unknown; explicitly allow a new attempt", uncertain=True)
-            if not uncertain:
+            if not uncertain and not self.retry_failed:
                 raise ModelError(last.get("error", "Saved model failure"))
         if hasattr(self.model, 'ensure_credentials'):
             self.model.ensure_credentials()

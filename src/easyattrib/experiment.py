@@ -108,7 +108,8 @@ class Experiment:
     def run(self, output=None, *, resume=False, retry_failed=False, replay_uncertain=False, progress=True):
         """Use a new directory for an independent experiment; resume replays saved calls.
 
-        retry_failed re-executes failed methods using existing call records. An
+        retry_failed re-executes failed methods, reuses completed responses and
+        permits a new attempt for recorded known failures. An
         uncertain request is never sent again without replay_uncertain=True.
         """
         if self._opened:
@@ -204,7 +205,8 @@ class Experiment:
                     continue
                 case_seed = int(digest([self.seed, repeat, case.id])[:16], 16)
                 ctx = CallContext(self.model, output / "calls.jsonl", f"repeat-{repeat}/{case.id}", case_seed,
-                                  retries=self.retries, replay_uncertain=replay_uncertain)
+                                  retries=self.retries, retry_failed=retry_failed,
+                                  replay_uncertain=replay_uncertain)
                 started = time.monotonic()
                 prediction, error = None, None
                 try:
