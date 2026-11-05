@@ -7,19 +7,18 @@ A Python toolkit for failure attribution in static agent traces.
 ## Download and install
 
 Download the complete [0.1.5 wheel or delivery ZIP](releases/v0.1.5/).
-No Git clone or prebuilt user project is required. ECHO is bundled in the same wheel.
+No Git clone or prebuilt user project is required.
 
 ```sh
 python -m pip install easyattrib-0.1.5-py3-none-any.whl
 ```
 
-Use Python 3.11+. Pip installs PyYAML, PyArrow and Rich. Use the same Python to run
-experiments. A virtual environment is optional. Public PyPI publication is not
-required for this wheel installation and is not claimed here.
+Use Python 3.11+. Use the same Python to run
+experiments. A virtual environment is optional. 
 
 ## Your own experiment
 
-Create backbone.yaml and baseline.yaml in your project. The manuals provide their
+Create backbone.yaml and config.yaml in your project. The manuals provide their
 complete contents and explain every step from an empty directory. Then write run.py:
 
 ```python
@@ -27,11 +26,11 @@ from pathlib import Path
 from easyattrib import Experiment
 
 if __name__ == "__main__":
-    experiment = Experiment.from_config(Path(__file__).with_name("baseline.yaml"))
+    experiment = Experiment.from_config(Path(__file__).with_name("config.yaml"))
     experiment.run(resume="auto")
 ```
 
-The package prepares data, records progress, saves metrics-first prediction reports
+The package prepares data, records progress, saves prediction reports
 and resumes compatible saved work. You do not implement logging or recovery yourself.
 
 ```python
@@ -46,9 +45,9 @@ resume("baseline", root="runs")
 ```
 
 The six built-in methods are random, all_at_once, step_by_step, binary_search,
-a2p and echo. The datasets are Who&When, TracerTraj and the text-only TraceElephant
+A2P and ECHO. The datasets are Who&When, TracerTraj and the text-only TraceElephant
 scope. `limit` defaults to `full` and also accepts positive integers. Use `limit: 1`
-for an initial experiment. Downloads are verified and cached.
+for a smoke run. Downloads are verified and cached.
 
 Real model calls use a user-configured compatible API. A private backbone YAML can
 hold credentials; run records and reports redact them. Never publish that private
@@ -85,7 +84,4 @@ It has no concurrent scheduler, product CLI, Web UI, local-weight inference or
 automatic budget controller. Thinking switches explicitly map DeepSeek; other
 services use their documented native parameters with `thinking: auto`.
 
-Offline checks and installation checks do not prove real-model accuracy or
-original-paper numerical reproduction. Windows/Python 3.12 was checked locally;
-the CI matrix targets additional environments. Upgrades change code fingerprints.
-Old records remain readable, but old runs should resume in their original environment.
+
