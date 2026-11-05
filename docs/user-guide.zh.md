@@ -33,9 +33,13 @@ python -m pip install --upgrade .\easyattrib-0.1.6-py3-none-any.whl
 
 首次准备公开数据需要网络；模型 API 调用也需要网络。
 
+下文的一行命令在项目目录执行，即 config.yaml 所在的目录。
+`python -c` 直接执行引号内的 Python 代码，不需要另建辅助脚本。
+
 ## 3. 手动创建最少文件
 
-假设现在只有 run.py，或者目录还是空的。先创建下面三份文件：
+假设现在只有 run.py，或者目录还是空的。先创建 config.yaml 和 backbone.yaml。
+run.py 可选；需要复用脚本时按第 3.3 节编写，也可直接执行第 4 节的一行命令。
 
 ```text
 my-research/
@@ -105,6 +109,8 @@ cache_dir 可指定缓存位置；默认在用户目录的 .cache/easyattrib/dat
 
 ### 3.3 新建或编辑 run.py
 
+需要复用实验入口时，保留 run.py。只想执行配置时，也可使用第 4 节的一行命令。
+
 用户按需调用 `Experiment` 类。各方法的输入、输出和功能见 [Experiment API 参考](api-reference.md#easyattribexperimentexperiment)。全部类与函数见 [API 索引](api-reference.md)。最简单的例子：
 
 ```python
@@ -122,6 +128,12 @@ if __name__ == "__main__":
 
 ```powershell
 python run.py
+```
+
+也可以直接执行配置，不需要创建 run.py：
+
+```powershell
+python -c "from easyattrib import Experiment; Experiment.from_config('config.yaml').run(resume='auto')"
 ```
 
 程序自动创建 runs/baseline：
@@ -142,26 +154,20 @@ python run.py
 内置方法不需要本地 prompt 文件。`method: all_at_once` 会直接使用包内的完整官方模板。
 只有用户要修改时，才导出副本。
 
-新建 export_prompts.py：
+直接执行：
 
-```python
-from pathlib import Path
-from easyattrib import export_prompts
-
-if __name__ == "__main__":
-    export_prompts(
-        "all_at_once",
-        Path(__file__).parent / "prompts" / "all_at_once",
-    )
+```powershell
+python -c "from easyattrib import export_prompts; export_prompts('all_at_once', 'prompts/all_at_once')"
 ```
 
-运行 `python export_prompts.py`。此时才会生成：
+命令会生成：
 
 ```text
 prompts/all_at_once/system.txt
 prompts/all_at_once/user.txt
 ```
 用户可按需修改prompt。
+已有同名目录时不会覆盖。需要重新导出时，请指定新目录。
 
 ## 6. 使用修改后的 prompt
 
@@ -176,25 +182,26 @@ method:
 
 ```
 
-再执行 `python run.py`
+再执行 `python run.py`，或使用第 4 节的一行命令。
 
-如果是要换一种内置baseline，或者换一种内置benchmark，直接修改yaml（或者新建一个对应的yaml，此时注意替换run里的路径），重新运行即可
+如果要换一种内置baseline或benchmark，修改yaml后重新运行即可。
+也可新建一份yaml，此时需要替换运行命令或run.py中的配置路径。
 
 ## 7. 查询可修改配置
 
-新建 options.py：
+查看全部选项：
 
-```python
-from easyattrib import list_options
-
-list_options()
-# 也可以只查一部分：
-# list_options("dataset")
-# list_options("model")
-# list_options("method", method="echo")
+```powershell
+python -c "from easyattrib import list_options; list_options()"
 ```
 
-运行 `python options.py`
+也可按需执行下面某一条：
+
+```powershell
+python -c "from easyattrib import list_options; list_options('dataset')"
+python -c "from easyattrib import list_options; list_options('model')"
+python -c "from easyattrib import list_options; list_options('method', method='echo')"
+```
 
 常用选择：
 
@@ -252,18 +259,13 @@ case 提供问题、轨迹和协议允许的公开信息，不提供归因标签
 
 ### 8.2 先校验方法
 
-在同一目录新建 check_method.py：
+在 my_method.py 所在目录直接执行：
 
-```python
-from easyattrib import demo_dataset, validate_method
-from my_method import MyMethod
-
-report = validate_method(MyMethod(offset=0), demo_dataset().cases)
-print(report.ok)
-print(report.errors)
+```powershell
+python -c "from easyattrib import demo_dataset, validate_method; from my_method import MyMethod; report = validate_method(MyMethod(offset=0), demo_dataset().cases); print(report.ok); print(report.errors)"
 ```
 
-执行 `python check_method.py`。预期为 True 和空错误列表。
+预期为 True 和空错误列表。
 如果方法调用模型，校验时需要通过 responses 提供匹配的固定响应。
 校验通过只表示接口和样例输出合法，不证明真实归因效果。
 具体参数见 [validate_method API](api-reference.md#easyattribdevelopmentvalidate_method)。
@@ -295,7 +297,7 @@ parameters 会传给类的构造函数。
 本示例不调用模型，使用显式 mock 配置即可。
 自己的方法需要真实模型时，将 model 改为 `model: ./backbone.yaml`。
 
-继续使用第 3 节的 run.py，执行 `python run.py`。
+执行第 4 节的一行命令，或继续使用自己的 run.py。
 包会准备数据、运行方法、评分并保存报告。
 更换 dataset.name 即可测试其他内置数据集；同时使用新的 output。
 已安装包也可写为 `entry: my_package:MyMethod`，前提是包在同一个 Python 环境中可导入。
@@ -416,51 +418,44 @@ model = OpenAICompatibleModel(
 
 ## 10. 查看进度并从中断中恢复
 
-新建 status.py：
+直接执行：
 
-```python
-from pathlib import Path
-from easyattrib import status
-
-status(root=Path(__file__).with_name("runs"))
+```powershell
+python -c "from easyattrib import status; status(root='runs')"
 ```
 
-执行 `python status.py`，可以查看已落盘的进度，不调用模型。
+查看已落盘的进度，不调用模型。若 output 不在 runs 下，请替换 root 路径。
 
-Ctrl+C 停止后，保持配置、prompt 和安装版本不变，再运行原来的 `python run.py` 即可自动恢复。
+Ctrl+C 停止后，保持配置、prompt 和安装版本不变，再执行原来的运行命令即可自动恢复。
 
 ## 11. 使用 resume 恢复指定实验
 
 日常使用 `run(resume="auto")` 即可。`resume()` 是可选入口，不是额外必做步骤。
 它用于直接指定已有运行目录，不需要重新寻找原来的启动脚本。
 
-例如原配置使用 `output: ./runs/baseline`。新建 resume.py：
+例如原配置使用 `output: ./runs/baseline`，直接执行：
 
-```python
-from pathlib import Path
-from easyattrib import resume
-
-if __name__ == "__main__":
-    result = resume("baseline", root=Path(__file__).with_name("runs"))
+```powershell
+python -c "from easyattrib import resume; resume('baseline', root='runs')"
 ```
 
-执行 `python resume.py`。包读取 runs/baseline 的快照，并继续未完成样本。
+包读取 runs/baseline 的快照，并继续未完成样本。
+恢复其他实验时，将 baseline 替换为对应的运行目录名；root 指向这些目录的父目录。
 已完成样本不重跑。五条完成两条时，从 40% 继续。实验全部完成时返回已有结果。
 凭证仍由私有 backbone 文件或环境变量提供。自定义方法代码和依赖仍须可用。
 
 对于已明确失败的请求（例如限流重试次数耗尽），服务恢复后可显式重试：
 
-```python
-resume("baseline", root=Path(__file__).with_name("runs"), retry_failed=True)
+```powershell
+python -c "from easyattrib import resume; resume('baseline', root='runs', retry_failed=True)"
 ```
 
 这会复用已保存的成功响应，仅重新发送失败的请求；普通恢复不会重跑已记录的失败样本。
 如果有请求已经发出，但结果未保存，包不会自动重发。
 检查账本并接受可能重复计费后，才使用：
 
-```python
-resume("baseline", root=Path(__file__).with_name("runs"),
-       retry_failed=True, replay_uncertain=True)
+```powershell
+python -c "from easyattrib import resume; resume('baseline', root='runs', retry_failed=True, replay_uncertain=True)"
 ```
 
 这两个开关不能修复任意失败。修改配置、prompt、方法或工具包版本后，使用新 output。
@@ -469,17 +464,13 @@ resume("baseline", root=Path(__file__).with_name("runs"),
 
 ## 12. 查看调用用量与成本
 
-新建 usage.py，使用已有运行目录即可查询，不调用模型：
+直接查询已有运行目录，不调用模型：
 
-```python
-from pathlib import Path
-from easyattrib import Results
-
-result = Results(Path(__file__).parent / "runs" / "baseline")
-print(result.usage())
+```powershell
+python -c "from easyattrib import Results; print(Results('runs/baseline').usage())"
 ```
 
-运行 `python usage.py`。返回调用尝试次数、完成响应数、不确定请求数、服务商返回的 token 用量和模型调用耗时。
+命令返回调用尝试次数、完成响应数、不确定请求数、服务商返回的 token 用量和模型调用耗时。
 `cost` 未知时为 `None`；当前内置真实 API 接口不自动计算金额。token 统计也可能不包含未返回用量的失败请求，最终账单以服务商为准。
 
 

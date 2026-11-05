@@ -32,16 +32,15 @@ If an older version is installed, upgrade with the same interpreter:
 python -m pip install --upgrade .\easyattrib-0.1.6-py3-none-any.whl
 ```
 
-Version 0.1.6 fixes explicit retries of known failed API requests; see section 11.
-Run directories record the package version and code fingerprints, so 0.1.6 cannot directly resume runs created with 0.1.5.
-Use a new output after upgrading. Old results remain readable; keep the original environment if you need to continue with the original version.
-
-Use the same Python to install and run. Otherwise ModuleNotFoundError can occur.
 Initial public-data preparation and model API calls require network access.
+
+Run the one-line commands below from your project directory, where config.yaml is located.
+`python -c` executes the quoted Python code directly. No separate helper script is needed.
 
 ## 3. Create the minimum files
 
-Your directory may be empty or contain only run.py. Create these three files:
+Your directory may be empty or contain only run.py. Create config.yaml and backbone.yaml first.
+run.py is optional. Write it as shown in section 3.3 for a reusable script, or use the one-line command in section 4.
 
 ```text
 my-research/
@@ -67,8 +66,7 @@ parameters:
   max_tokens: 20000
 ```
 
-Replace YOUR_API_KEY with your key. Do not upload this private file to a public repository.
-The package does not copy the key into experiment snapshots or reports.
+Replace YOUR_API_KEY with your key.
 You can omit api_key and use the EASYATTRIB_API_KEY environment variable.
 
 thinking accepts auto, enabled and disabled.
@@ -111,6 +109,8 @@ cache_dir selects a cache location; the default is .cache/easyattrib/datasets un
 
 ### 3.3 Create or edit run.py
 
+Keep run.py when you need a reusable experiment entry point. To execute only a configuration, use the one-line command in section 4.
+
 Use the Experiment class as needed. See the [Experiment API reference](api-reference.md#easyattribexperimentexperiment) for inputs, outputs and behavior.
 The [API index](api-reference.md) covers all classes and functions. A minimal example:
 
@@ -131,6 +131,12 @@ if __name__ == "__main__":
 python run.py
 ```
 
+You can also execute the configuration directly without creating run.py:
+
+```powershell
+python -c "from easyattrib import Experiment; Experiment.from_config('config.yaml').run(resume='auto')"
+```
+
 The package creates runs/baseline:
 
 | File | Contents |
@@ -148,20 +154,13 @@ The package creates runs/baseline:
 Built-in methods do not need local prompt files. method: all_at_once uses the complete built-in official templates.
 Export a copy only when you want to edit it.
 
-Create export_prompts.py:
+Run directly:
 
-```python
-from pathlib import Path
-from easyattrib import export_prompts
-
-if __name__ == "__main__":
-    export_prompts(
-        "all_at_once",
-        Path(__file__).parent / "prompts" / "all_at_once",
-    )
+```powershell
+python -c "from easyattrib import export_prompts; export_prompts('all_at_once', 'prompts/all_at_once')"
 ```
 
-Run python export_prompts.py. This creates:
+This creates:
 
 ```text
 prompts/all_at_once/system.txt
@@ -169,51 +168,41 @@ prompts/all_at_once/user.txt
 ```
 
 Edit these prompts as needed.
+An existing destination is not overwritten. Choose a new directory when exporting again.
 
-## 6. Use the edited prompt and switch datasets
+## 6. Use the edited prompt
 
-Replace config.yaml with this complete configuration. First export and edit the prompt in section 5, and keep backbone.yaml from section 3:
+Change the prompt settings in config.yaml and use a new output path. First export and edit the prompt in section 5, and keep backbone.yaml from section 3:
 
 ```yaml
-dataset:
-  name: tracertraj
-  limit: 1
+
 
 method:
   name: all_at_once
   prompt_files:
     user: ./prompts/all_at_once/user.txt
 
-model: ./backbone.yaml
-
-task:
-  reveal_answer: false
-  step_tolerance: 0
-
-experiment:
-  seed: 42
-  repeats: 1
-
-output: ./runs/modified
 ```
 
-Run python run.py again.
+Run python run.py again, or use the one-line command in section 4.
+
+To select another built-in baseline or benchmark, edit the YAML and run again. You can also create another YAML file; then change the configuration path in your run command or script.
 
 ## 7. Discover configurable fields
 
-Create options.py:
+List all options:
 
-```python
-from easyattrib import list_options
-
-list_options()
-# You can also inspect one section:
-# list_options("dataset")
-# list_options("model")
-# list_options("method", method="echo")
+```powershell
+python -c "from easyattrib import list_options; list_options()"
 ```
 
-Run python options.py.
+Or run one of these commands as needed:
+
+```powershell
+python -c "from easyattrib import list_options; list_options('dataset')"
+python -c "from easyattrib import list_options; list_options('model')"
+python -c "from easyattrib import list_options; list_options('method', method='echo')"
+```
 
 Common choices:
 
@@ -271,18 +260,13 @@ Return every behavioral parameter from configuration(). Update version and use a
 
 ### 8.2 Validate the method first
 
-Create check_method.py in the same directory:
+Run directly from the directory containing my_method.py:
 
-```python
-from easyattrib import demo_dataset, validate_method
-from my_method import MyMethod
-
-report = validate_method(MyMethod(offset=0), demo_dataset().cases)
-print(report.ok)
-print(report.errors)
+```powershell
+python -c "from easyattrib import demo_dataset, validate_method; from my_method import MyMethod; report = validate_method(MyMethod(offset=0), demo_dataset().cases); print(report.ok); print(report.errors)"
 ```
 
-Run python check_method.py. Expect True and an empty error list.
+Expect True and an empty error list.
 If the method calls a model, provide matching scripted replies through responses during validation.
 Passing checks the contract and sample output, not real attribution quality.
 See the [validate_method API](api-reference.md#easyattribdevelopmentvalidate_method) for parameters.
@@ -314,7 +298,7 @@ Relative paths start from the config.yaml directory. parameters are passed to th
 This example makes no model calls, so an explicit mock configuration is sufficient.
 For a method that needs a real model, replace model with `model: ./backbone.yaml`.
 
-Use run.py from section 3 and execute python run.py.
+Use the one-line command in section 4, or continue using your own run.py.
 The package prepares data, runs the method, scores predictions and saves reports.
 Change dataset.name to select another built-in dataset, and use a new output.
 For an installed package, entry can be `my_package:MyMethod`; that package must be importable in the same Python environment.
@@ -354,7 +338,7 @@ The following steps show a complete custom JSON integration.
 
 This is teaching data. Preserve original event identities and label semantics when using your own data.
 Each sample needs a unique ID. Event IDs must also be unique within each sample.
-Do not arbitrarily choose one label from multiple errors to force a single-error format.
+This is a single-error benchmark. Do not arbitrarily choose one label from multiple errors to force that format.
 
 ### 9.2 Create my_benchmark.py
 
@@ -435,53 +419,46 @@ See [Dataset](api-reference.md#easyattribschemadataset), [Case](api-reference.md
 
 ## 10. Inspect progress and recover from interruption
 
-Create status.py:
+Run directly:
 
-```python
-from pathlib import Path
-from easyattrib import status
-
-status(root=Path(__file__).with_name("runs"))
+```powershell
+python -c "from easyattrib import status; status(root='runs')"
 ```
 
-Run python status.py to inspect saved progress without model calls.
+This inspects saved progress without model calls. Replace root if your output is not under runs.
 
 After Ctrl+C, keep configuration, prompts and the installed version unchanged.
-Run the original python run.py to resume automatically.
+Repeat the original run command to resume automatically.
 
 ## 11. Use resume for a specific experiment
 
 For normal use, run(resume="auto") is sufficient. resume() is optional, not an additional required step.
 It directly selects an existing run directory, so you do not need to find its original launch script.
 
-For a run created with output: ./runs/baseline, create resume.py:
+For a run created with output: ./runs/baseline, execute:
 
-```python
-from pathlib import Path
-from easyattrib import resume
-
-if __name__ == "__main__":
-    result = resume("baseline", root=Path(__file__).with_name("runs"))
+```powershell
+python -c "from easyattrib import resume; resume('baseline', root='runs')"
 ```
 
-Run python resume.py. The package reads the runs/baseline snapshots and continues unfinished samples.
+The package reads the runs/baseline snapshots and continues unfinished samples.
+To resume another experiment, replace baseline with its run directory name; root points to the parent directory.
 Completed samples are skipped. A five-sample run with two recorded samples resumes at 40%.
 If the experiment is already complete, it returns the saved results.
 Credentials still come from the private backbone file or environment variable. Custom method code and dependencies must remain available.
 
 For a known failed request (for example, rate-limit retries were exhausted), explicitly retry after the service recovers:
 
-```python
-resume("baseline", root=Path(__file__).with_name("runs"), retry_failed=True)
+```powershell
+python -c "from easyattrib import resume; resume('baseline', root='runs', retry_failed=True)"
 ```
 
 Saved successful responses are reused; only failed requests are resent. Normal resume skips recorded failed samples.
 A request that was issued without a saved result is not resent automatically.
 After inspecting the ledger and accepting possible duplicate charges, use:
 
-```python
-resume("baseline", root=Path(__file__).with_name("runs"),
-       retry_failed=True, replay_uncertain=True)
+```powershell
+python -c "from easyattrib import resume; resume('baseline', root='runs', retry_failed=True, replay_uncertain=True)"
 ```
 
 These flags do not repair every failure. Use a new output after changing configuration, prompts, method code or package version.
@@ -490,15 +467,11 @@ See the [resume API](api-reference.md#easyattribuser_apiresume) for all paramete
 
 ## 12. Inspect usage and cost
 
-Create usage.py to inspect an existing run without calling a model:
+Query an existing run directly without calling a model:
 
-```python
-from pathlib import Path
-from easyattrib import Results
-
-result = Results(Path(__file__).parent / "runs" / "baseline")
-print(result.usage())
+```powershell
+python -c "from easyattrib import Results; print(Results('runs/baseline').usage())"
 ```
 
-Run `python usage.py`. It returns request attempts, completed responses, uncertain requests, provider-reported token usage and model-call time.
+The command returns request attempts, completed responses, uncertain requests, provider-reported token usage and model-call time.
 Unknown `cost` is `None`; the built-in real API transport does not calculate monetary cost automatically. Token totals may also omit failed requests without reported usage. The provider's bill is authoritative.
