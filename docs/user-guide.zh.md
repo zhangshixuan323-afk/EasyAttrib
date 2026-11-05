@@ -208,7 +208,211 @@ list_options()
 完整字段与默认值见 [API 参考中的配置表](api-reference.md#configuration)。每个类和函数的输入、输出及功能也在同一页面。
 
 
-## 8. 查看进度并从中断中恢复
+## 8. 接入自己的 method 并指定数据集测试
+
+当前通过本地 Python 文件或已安装的 Python 包接入方法，不上传到服务器。
+不需要修改 EasyAttrib 源码。当前不支持上传 ZIP 后自动安装并执行。
+
+### 8.1 新建 my_method.py
+
+方法需要提供 name、version、configuration() 和 predict(case, ctx)。
+下面是可运行的最小示例。它按 offset 选择事件，不调用模型，也不代表有效的研究算法。
+把 predict 中的选择逻辑替换为自己的方法。
+
+```python
+from easyattrib import Prediction
+
+
+class MyMethod:
+    name = "my_method"
+    version = "1"
+
+    def __init__(self, offset=0):
+        if type(offset) is not int or offset < 0:
+            raise ValueError("offset must be a nonnegative integer")
+        self.offset = offset
+
+    def configuration(self):
+        return {"offset": self.offset}
+
+    def predict(self, case, ctx):
+        events = [event for event in case.events if event.attributable]
+        if self.offset >= len(events):
+            return Prediction.abstain("No candidate at this offset")
+        event = events[self.offset]
+        return Prediction(event.actor, event.id, "Demonstration selection")
+```
+
+case 提供问题、轨迹和协议允许的公开信息，不提供归因标签。
+预测的 event_id 必须使用原始事件 ID。
+需要调用模型时，使用 ctx.chat(messages)，再将响应解析为 Prediction。
+所有影响行为的参数都应写入 configuration()。修改算法后更新 version，并使用新 output。
+
+### 8.2 先校验方法
+
+在同一目录新建 check_method.py：
+
+```python
+from easyattrib import demo_dataset, validate_method
+from my_method import MyMethod
+
+report = validate_method(MyMethod(offset=0), demo_dataset().cases)
+print(report.ok)
+print(report.errors)
+```
+
+执行 `python check_method.py`。预期为 True 和空错误列表。
+如果方法调用模型，校验时需要通过 responses 提供匹配的固定响应。
+校验通过只表示接口和样例输出合法，不证明真实归因效果。
+具体参数见 [validate_method API](api-reference.md#easyattribdevelopmentvalidate_method)。
+
+### 8.3 在 config.yaml 中选择方法和数据集
+
+```yaml
+dataset:
+  name: whowhen
+  limit: 1
+
+method:
+  entry: ./my_method.py:MyMethod
+  parameters:
+    offset: 0
+
+model:
+  backend: mock
+
+experiment:
+  seed: 42
+  repeats: 1
+
+output: ./runs/my-method-whowhen
+```
+
+entry 中冒号前是文件，冒号后是类名。相对路径以 config.yaml 所在目录为基准。
+parameters 会传给类的构造函数。
+本示例不调用模型，使用显式 mock 配置即可。
+自己的方法需要真实模型时，将 model 改为 `model: ./backbone.yaml`。
+
+继续使用第 3 节的 run.py，执行 `python run.py`。
+包会准备数据、运行方法、评分并保存报告。
+更换 dataset.name 即可测试其他内置数据集；同时使用新的 output。
+已安装包也可写为 `entry: my_package:MyMethod`，前提是包在同一个 Python 环境中可导入。
+
+## 9. 接入自己的 benchmark 并指定 method 测试
+
+benchmark 的文件保存在本地。当前任务仍是静态文本日志上的单错误归因。
+计算准确率需要标签。没有标签的轨迹不能直接计算这些指标。
+
+如果数据字段与现有适配器一致，可以使用 dataset.path 指向本地文件。
+例如选择 whowhen 适配器并填写 `path: ./data/my_cases.json`。
+这表示复用数据格式，不表示这些文件属于官方 Who&When benchmark。
+
+任意自定义格式需要先转换为 Dataset。
+当前不能只在 YAML 中填写一个新 dataset.name，就自动识别该格式。
+下面演示自定义 JSON 的完整接入过程。
+
+### 9.1 新建 benchmark.json
+
+```json
+[
+  {
+    "id": "case-001",
+    "question": "What is 2 + 2?",
+    "events": [
+      {"id": "e10", "actor": "Planner", "text": "Ask Solver to calculate."},
+      {"id": "e20", "actor": "Solver", "text": "2 + 2 = 5."}
+    ],
+    "label": {
+      "actor": "Solver",
+      "event_id": "e20",
+      "reason": "Incorrect addition"
+    }
+  }
+]
+```
+
+这是教学数据。使用自己的数据时，保留原始事件标识和真实标签含义。
+每条样本需要唯一 ID。每条样本内部的事件 ID 也必须唯一。
+不要从多个错误标签中任意取一个来满足单错误格式。
+
+### 9.2 新建 my_benchmark.py
+
+```python
+import json
+from pathlib import Path
+from easyattrib import Case, Dataset, Event, Label
+
+
+def load_my_benchmark(path):
+    path = Path(path)
+    rows = json.loads(path.read_text(encoding="utf-8-sig"))
+    cases = []
+    labels = {}
+    for row in rows:
+        cases.append(Case(
+            id=row["id"],
+            question=row["question"],
+            events=tuple(Event(**event) for event in row["events"]),
+        ))
+        labels[row["id"]] = Label(**row["label"])
+    return Dataset(
+        name="my_benchmark",
+        version="1",
+        cases=tuple(cases),
+        labels=labels,
+        provenance={"source": str(path.resolve())},
+    )
+```
+
+Case 和 Event 保存方法可以看到的轨迹。Label 单独保存评测答案，不传给方法。
+Dataset 会检查样本 ID、标签覆盖和事件映射。语义是否正确仍需由数据提供者确认。
+如果自己的 JSON 字段不同，只修改这层转换逻辑。
+数据发生变化时更新版本，并建立新的实验目录。
+
+### 9.3 新建 run_benchmark.py
+
+```python
+from pathlib import Path
+from easyattrib import Experiment, MockModel
+from my_benchmark import load_my_benchmark
+
+if __name__ == "__main__":
+    root = Path(__file__).resolve().parent
+    dataset = load_my_benchmark(root / "benchmark.json")
+    dataset = dataset.subset([dataset.cases[0].id])
+    experiment = Experiment(
+        dataset,
+        method="all_at_once",
+        model=MockModel(),
+        seed=42,
+    )
+    experiment.run(root / "runs" / "my-benchmark", resume="auto")
+```
+
+执行 `python run_benchmark.py`。本例只评测一条，不调用真实 API。
+去掉 subset 那一行即可评测全部已加载样本。
+更换 method 可测试其他内置方法。也可导入第 8 节的 MyMethod，传入 `method=MyMethod()`。
+直接传入自定义方法对象时，优先使用原脚本恢复。仅凭运行目录恢复时，可能需要重新提供方法对象。
+
+需要真实模型时，将 MockModel() 换为你创建的 OpenAICompatibleModel 对象。例如：
+
+```python
+from easyattrib import OpenAICompatibleModel
+
+model = OpenAICompatibleModel(
+    model="YOUR_MODEL_ID",
+    base_url="https://YOUR_PROVIDER/v1",
+    api_key_env="EASYATTRIB_API_KEY",
+    parameters={"max_tokens": 20000},
+)
+```
+
+填写实际服务配置，将这个对象传给 Experiment 的 model 参数。
+凭证可来自上述环境变量；交互终端缺少凭证时由包提示输入。
+从 mock 切换到真实模型时使用新 output。
+接口详情见 [Dataset](api-reference.md#easyattribschemadataset)、[Case](api-reference.md#easyattribschemacase) 和 [Prediction](api-reference.md#easyattribschemaprediction)。
+
+## 10. 查看进度并从中断中恢复
 
 新建 status.py：
 
@@ -223,7 +427,7 @@ status(root=Path(__file__).with_name("runs"))
 
 Ctrl+C 停止后，保持配置、prompt 和安装版本不变，再运行原来的 `python run.py` 即可自动恢复。
 
-## 9. 使用 resume 恢复指定实验
+## 11. 使用 resume 恢复指定实验
 
 日常使用 `run(resume="auto")` 即可。`resume()` 是可选入口，不是额外必做步骤。
 它用于直接指定已有运行目录，不需要重新寻找原来的启动脚本。

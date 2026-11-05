@@ -209,7 +209,211 @@ Common choices:
 See the [configuration tables](api-reference.md#configuration) for all fields and defaults.
 The same reference provides inputs, outputs and behavior for every class and function.
 
-## 8. Inspect progress and recover from interruption
+## 8. Add your own method and select a dataset
+
+Methods are loaded from local Python files or installed Python packages. They are not uploaded to a server.
+You do not modify EasyAttrib source. Uploading a ZIP for automatic installation and execution is not supported.
+
+### 8.1 Create my_method.py
+
+A method provides name, version, configuration() and predict(case, ctx).
+The following minimal example selects an event by offset. It makes no model call and is not a validated research algorithm.
+Replace the selection logic in predict with your method.
+
+```python
+from easyattrib import Prediction
+
+
+class MyMethod:
+    name = "my_method"
+    version = "1"
+
+    def __init__(self, offset=0):
+        if type(offset) is not int or offset < 0:
+            raise ValueError("offset must be a nonnegative integer")
+        self.offset = offset
+
+    def configuration(self):
+        return {"offset": self.offset}
+
+    def predict(self, case, ctx):
+        events = [event for event in case.events if event.attributable]
+        if self.offset >= len(events):
+            return Prediction.abstain("No candidate at this offset")
+        event = events[self.offset]
+        return Prediction(event.actor, event.id, "Demonstration selection")
+```
+
+case supplies the question, trace and protocol-permitted public information, not attribution labels.
+The predicted event_id must be an original event ID.
+For model calls, use ctx.chat(messages), then parse the response into Prediction.
+Return every behavioral parameter from configuration(). Update version and use a new output after changing the algorithm.
+
+### 8.2 Validate the method first
+
+Create check_method.py in the same directory:
+
+```python
+from easyattrib import demo_dataset, validate_method
+from my_method import MyMethod
+
+report = validate_method(MyMethod(offset=0), demo_dataset().cases)
+print(report.ok)
+print(report.errors)
+```
+
+Run python check_method.py. Expect True and an empty error list.
+If the method calls a model, provide matching scripted replies through responses during validation.
+Passing checks the contract and sample output, not real attribution quality.
+See the [validate_method API](api-reference.md#easyattribdevelopmentvalidate_method) for parameters.
+
+### 8.3 Select the method and dataset in config.yaml
+
+```yaml
+dataset:
+  name: whowhen
+  limit: 1
+
+method:
+  entry: ./my_method.py:MyMethod
+  parameters:
+    offset: 0
+
+model:
+  backend: mock
+
+experiment:
+  seed: 42
+  repeats: 1
+
+output: ./runs/my-method-whowhen
+```
+
+In entry, the part before the colon is the file; the part after it is the class name.
+Relative paths start from the config.yaml directory. parameters are passed to the class constructor.
+This example makes no model calls, so an explicit mock configuration is sufficient.
+For a method that needs a real model, replace model with `model: ./backbone.yaml`.
+
+Use run.py from section 3 and execute python run.py.
+The package prepares data, runs the method, scores predictions and saves reports.
+Change dataset.name to select another built-in dataset, and use a new output.
+For an installed package, entry can be `my_package:MyMethod`; that package must be importable in the same Python environment.
+
+## 9. Add your own benchmark and select a method
+
+Benchmark files remain local. The current task is single-error attribution in static text traces.
+Accuracy requires labels. Unlabeled traces cannot directly produce these metrics.
+
+If your fields match an existing adapter, use dataset.path to select a local file.
+For example, select the whowhen adapter with `path: ./data/my_cases.json`.
+This reuses a format; it does not identify your files as the official Who&When benchmark.
+
+An arbitrary custom format must first be converted to Dataset.
+Writing a new dataset.name in YAML does not automatically register or recognize that format.
+The following steps show a complete custom JSON integration.
+
+### 9.1 Create benchmark.json
+
+```json
+[
+  {
+    "id": "case-001",
+    "question": "What is 2 + 2?",
+    "events": [
+      {"id": "e10", "actor": "Planner", "text": "Ask Solver to calculate."},
+      {"id": "e20", "actor": "Solver", "text": "2 + 2 = 5."}
+    ],
+    "label": {
+      "actor": "Solver",
+      "event_id": "e20",
+      "reason": "Incorrect addition"
+    }
+  }
+]
+```
+
+This is teaching data. Preserve original event identities and label semantics when using your own data.
+Each sample needs a unique ID. Event IDs must also be unique within each sample.
+Do not arbitrarily choose one label from multiple errors to force a single-error format.
+
+### 9.2 Create my_benchmark.py
+
+```python
+import json
+from pathlib import Path
+from easyattrib import Case, Dataset, Event, Label
+
+
+def load_my_benchmark(path):
+    path = Path(path)
+    rows = json.loads(path.read_text(encoding="utf-8-sig"))
+    cases = []
+    labels = {}
+    for row in rows:
+        cases.append(Case(
+            id=row["id"],
+            question=row["question"],
+            events=tuple(Event(**event) for event in row["events"]),
+        ))
+        labels[row["id"]] = Label(**row["label"])
+    return Dataset(
+        name="my_benchmark",
+        version="1",
+        cases=tuple(cases),
+        labels=labels,
+        provenance={"source": str(path.resolve())},
+    )
+```
+
+Case and Event hold the trace visible to the method. Label stores evaluation answers separately and is not passed to the method.
+Dataset checks sample IDs, label coverage and event mapping. The data provider must still check semantic correctness.
+If your JSON fields differ, change this conversion layer.
+Update the data version and use a new experiment directory when data changes.
+
+### 9.3 Create run_benchmark.py
+
+```python
+from pathlib import Path
+from easyattrib import Experiment, MockModel
+from my_benchmark import load_my_benchmark
+
+if __name__ == "__main__":
+    root = Path(__file__).resolve().parent
+    dataset = load_my_benchmark(root / "benchmark.json")
+    dataset = dataset.subset([dataset.cases[0].id])
+    experiment = Experiment(
+        dataset,
+        method="all_at_once",
+        model=MockModel(),
+        seed=42,
+    )
+    experiment.run(root / "runs" / "my-benchmark", resume="auto")
+```
+
+Run python run_benchmark.py. This example evaluates one sample without a real API call.
+Remove the subset line to evaluate all loaded samples.
+Change method to select another built-in method. You can also import MyMethod from section 8 and pass `method=MyMethod()`.
+When passing a custom method object directly, prefer recovery through the original script. Recovery from only a run directory may require supplying the method object again.
+
+For a real model, replace MockModel() with an OpenAICompatibleModel object. For example:
+
+```python
+from easyattrib import OpenAICompatibleModel
+
+model = OpenAICompatibleModel(
+    model="YOUR_MODEL_ID",
+    base_url="https://YOUR_PROVIDER/v1",
+    api_key_env="EASYATTRIB_API_KEY",
+    parameters={"max_tokens": 20000},
+)
+```
+
+Fill in the service settings and pass this object as Experiment's model argument.
+The key can come from the named environment variable. If missing in an interactive terminal, the package prompts for it.
+Use a new output when switching from mock to a real model.
+See [Dataset](api-reference.md#easyattribschemadataset), [Case](api-reference.md#easyattribschemacase) and [Prediction](api-reference.md#easyattribschemaprediction) for details.
+
+## 10. Inspect progress and recover from interruption
 
 Create status.py:
 
@@ -225,7 +429,7 @@ Run python status.py to inspect saved progress without model calls.
 After Ctrl+C, keep configuration, prompts and the installed version unchanged.
 Run the original python run.py to resume automatically.
 
-## 9. Use resume for a specific experiment
+## 11. Use resume for a specific experiment
 
 For normal use, run(resume="auto") is sufficient. resume() is optional, not an additional required step.
 It directly selects an existing run directory, so you do not need to find its original launch script.
