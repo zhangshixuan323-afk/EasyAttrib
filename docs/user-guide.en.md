@@ -1,6 +1,6 @@
 # EasyAttrib user guide
 
-Version: 0.1.8. For users who have their own Python file but no experiment configuration or data yet.
+Version: 0.1.9. For users who have their own Python file but no experiment configuration or data yet.
 [中文](user-guide.zh.md) · [API and configuration reference](api-reference.md)
 
 ## 1. About EasyAttrib
@@ -14,22 +14,22 @@ You can modify baselines or integrate your own method in your project, then eval
 
 Python 3.11+ is required. This release was checked on Windows with Python 3.12.
 
-Download easyattrib-0.1.8-py3-none-any.whl from the [v0.1.8 download directory](https://github.com/zhangshixuan323-afk/EasyAttrib/tree/main/releases/v0.1.8).
+Download easyattrib-0.1.9-py3-none-any.whl from the [v0.1.9 download directory](https://github.com/zhangshixuan323-afk/EasyAttrib/tree/main/releases/v0.1.9).
 
 Choose your own working directory. This guide uses D:\my-research as an example.
 Create the directory, place the wheel there, then run:
 
 ```powershell
 cd D:\my-research
-python -m pip install .\easyattrib-0.1.8-py3-none-any.whl
+python -m pip install .\easyattrib-0.1.9-py3-none-any.whl
 python -c "import easyattrib, easyattrib_echo; print(easyattrib.__version__)"
 ```
 
-The version should be 0.1.8.
+The version should be 0.1.9.
 If an older version is installed, upgrade with the same interpreter:
 
 ```powershell
-python -m pip install --upgrade .\easyattrib-0.1.8-py3-none-any.whl
+python -m pip install --upgrade .\easyattrib-0.1.9-py3-none-any.whl
 ```
 
 Initial public-data preparation and model API calls require network access.
@@ -209,6 +209,27 @@ python -c "from easyattrib import list_options; list_options('method', method='e
 ```
 
 Common choices:
+
+Inspect the parameters and prompts for `all_at_once`:
+
+```powershell
+python -c "from easyattrib import list_options; list_options('method', method='all_at_once')"
+```
+
+`Method parameters: None` means there are no extra method parameters. It does not include model settings such as temperature. Set those in `model.parameters`.
+`Editable prompts` lists the prompts you can change. The system prompt is plain text. The user prompt supports these placeholders:
+
+| Placeholder | Content supplied by the toolkit |
+| --- | --- |
+| `{{problem}}` | The question or task description for the sample |
+| `{{chat_content}}` | The conversation or execution trace to analyze |
+| `{{ground_truth}}` | The original task reference answer, controlled by task.reveal_answer; not an attribution label |
+
+Use double braces for placeholders. Single braces are not replaced. Export the built-in prompts first. Then edit the instructions and keep the exported placeholders and required response format.
+Use `prompts` for inline text or `prompt_files` for file paths. Do not use both for the same prompt.
+Relative prompt file paths start from the folder containing the experiment YAML. Query each method to see its supported settings.
+
+Field choices:
 
 | Field | Choices |
 | --- | --- |

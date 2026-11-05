@@ -1,6 +1,6 @@
 # EasyAttrib 用户手册
 
-版本：0.1.8。适用于只有自己的 Python 文件、尚未准备实验配置或数据的用户。
+版本：0.1.9。适用于只有自己的 Python 文件、尚未准备实验配置或数据的用户。
 [English](user-guide.en.md) · [API 与配置参考](api-reference.md)
 
 ## 1. 关于EasyAttrib
@@ -13,22 +13,22 @@ EasyAttrib是面向failure attribution研究者的工具和实验平台。当前
 
 需要 Python 3.11+。本版本在 Windows / Python 3.12 上验证。
 
-从仓库 [v0.1.8 下载目录](https://github.com/zhangshixuan323-afk/EasyAttrib/tree/main/releases/v0.1.8)下载 `easyattrib-0.1.8-py3-none-any.whl`。
+从仓库 [v0.1.9 下载目录](https://github.com/zhangshixuan323-afk/EasyAttrib/tree/main/releases/v0.1.9)下载 `easyattrib-0.1.9-py3-none-any.whl`。
 
 选择自己的工作目录。下面以 `D:\my-research` 为例。路径可以更换。
 创建目录，将下载的 wheel 放入其中，然后执行：
 
 ```powershell
 cd D:\my-research
-python -m pip install .\easyattrib-0.1.8-py3-none-any.whl
+python -m pip install .\easyattrib-0.1.9-py3-none-any.whl
 python -c "import easyattrib, easyattrib_echo; print(easyattrib.__version__)"
 ```
 
-预期显示 0.1.8。
+预期显示 0.1.9。
 已安装旧版时，用同一解释器升级：
 
 ```powershell
-python -m pip install --upgrade .\easyattrib-0.1.8-py3-none-any.whl
+python -m pip install --upgrade .\easyattrib-0.1.9-py3-none-any.whl
 ```
 
 首次准备公开数据需要网络；模型 API 调用也需要网络。
@@ -208,6 +208,27 @@ python -c "from easyattrib import list_options; list_options('method', method='e
 ```
 
 常用选择：
+
+查看 `all_at_once` 的参数和 prompt：
+
+```powershell
+python -c "from easyattrib import list_options; list_options('method', method='all_at_once')"
+```
+
+`Method parameters: None` 表示没有额外的方法参数，不包含模型的 temperature。模型参数在 `model.parameters` 中设置。
+`Editable prompts` 列出可修改的 prompt。system 是普通文本；user 支持以下占位符：
+
+| 占位符 | 工具包填入的内容 |
+| --- | --- |
+| `{{problem}}` | 样本的问题或任务描述 |
+| `{{chat_content}}` | 待分析的对话或执行轨迹 |
+| `{{ground_truth}}` | 原任务的参考答案，由 task.reveal_answer 控制；不是归因标签 |
+
+占位符使用双花括号。单花括号不会被替换。先导出内置 prompt，再修改说明文字，保留原有占位符和输出格式要求。
+使用 `prompts` 直接填写文本，或使用 `prompt_files` 指定文件。同一个 prompt 不能同时使用这两种方式。
+prompt 文件的相对路径从实验 YAML 所在文件夹开始计算。其他方法的可修改项以查询结果为准。
+
+字段选项：
 
 | 字段 | 选项 |
 | --- | --- |

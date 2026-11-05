@@ -113,18 +113,47 @@ def list_options(section=None, *, method=None, display=True):
                     'required' if value['required'] else str(value['default']),
                     str(value['choices']) if value['choices'] is not None else 'See description',value['description'])
             console.print(table)
-            for key in ('parameters','prompts','prompt_files'):
-                for detail in ('fields','slots'):
-                    if key in items and detail in items[key]:
-                        console.print(f'{key} {detail}:',markup=False)
-                        values=items[key][detail]
-                        if detail=='fields':
-                            for parameter,definition in values.items():
-                                console.print(f"  {parameter}: default={definition['default']}; "
-                                              f"choices={definition['choices']}; {definition['description']}",markup=False)
-                        elif isinstance(values,dict):
-                            for slot,variables in values.items():
-                                console.print(f"  {slot}: variables={', '.join(variables) or '(literal text)'}",markup=False)
-                        else:
-                            console.print('  '+', '.join(values),markup=False)
+            if name == 'method' and method is not None:
+                parameters = items['parameters']['fields']
+                console.print(f'Method parameters for {method}:', markup=False)
+                if not parameters:
+                    console.print('  None. This method exposes no extra method parameters.')
+                for parameter, definition in parameters.items():
+                    choices = definition['choices']
+                    console.print(f"  {parameter}: default={definition['default']}; "
+                                  f"choices={choices if choices is not None else 'see description'}; "
+                                  f"{definition['description']}", markup=False)
+                console.print('Model settings, such as temperature, are separate. See model.parameters.')
+                slots = items['prompts']['slots']
+                console.print('Editable prompts:')
+                if not slots:
+                    console.print('  None. This method uses no editable prompts.')
+                for slot, variables in slots.items():
+                    description = ('Supported placeholders: ' + ', '.join('{{' + v + '}}' for v in variables)
+                                   if variables else 'Plain text. No template variables are replaced.')
+                    console.print(f'  {slot}: {description}', markup=False)
+                meanings = {
+                    'problem': 'The question or task description for this sample.',
+                    'chat_content': 'The conversation or execution trace to analyze.',
+                    'ground_truth': 'The reference answer to the original task, controlled by task.reveal_answer. '
+                                    'It is not an attribution label.',
+                }
+                used = {v for variables in slots.values() for v in variables}
+                for variable, meaning in meanings.items():
+                    if variable in used:
+                        console.print('  {{' + variable + '}}: ' + meaning, markup=False)
+                console.print('Prompts that can be loaded from files: ' +
+                              (', '.join(items['prompt_files']['slots']) or 'None.'), markup=False)
+                if slots:
+                    console.print('Use prompts for inline text, or prompt_files for file paths. '
+                                  'Do not use both for the same prompt.')
+                    console.print('Relative prompt file paths start from the folder containing the experiment config.')
+                    console.print('Export the built-in prompts first, then edit the instructions. '
+                                  'Keep the exported placeholders and required response format.')
+                    if used:
+                        console.print('Placeholders use double braces, for example {{' + sorted(used)[0] + '}}. '
+                                      'The toolkit fills them for each sample. Single braces are not replaced.', markup=False)
+                    console.print('Export command:', markup=False)
+                    console.print('  python -c "from easyattrib import export_prompts; export_prompts(' +
+                                  repr(method) + ', ' + repr('prompts/' + method) + ')"', markup=False)
     return result
