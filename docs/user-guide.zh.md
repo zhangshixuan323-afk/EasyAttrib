@@ -31,11 +31,6 @@ python -c "import easyattrib, easyattrib_echo; print(easyattrib.__version__)"
 python -m pip install --upgrade .\easyattrib-0.1.6-py3-none-any.whl
 ```
 
-0.1.6 修复了已明确失败的 API 请求无法显式重试的问题，见第 11 节。
-实验目录记录工具包版本和代码指纹，不能用 0.1.6 直接恢复 0.1.5 创建的实验。
-升级后请使用新的 output；旧目录仍可查看结果，需要按原版本继续时请保留原环境。
-
-始终用同一个 python 安装和运行。否则可能出现 ModuleNotFoundError。
 首次准备公开数据需要网络；模型 API 调用也需要网络。
 
 ## 3. 手动创建最少文件
@@ -67,8 +62,7 @@ parameters:
   max_tokens: 20000
 ```
 
-把 YOUR_API_KEY 替换为你的密钥。不要把此私有文件上传到公共仓库。
-工具包不会把密钥复制到实验快照和报告中。
+把 YOUR_API_KEY 替换为你的密钥。
 也可以省略 api_key，使用 EASYATTRIB_API_KEY 环境变量。
 
 thinking 支持 auto、enabled、disabled。
@@ -169,34 +163,22 @@ prompts/all_at_once/user.txt
 ```
 用户可按需修改prompt。
 
-## 6. 使用修改后的 prompt，并换数据集
+## 6. 使用修改后的 prompt
 
-将 config.yaml 替换为下面的完整配置。先按第 5 节导出并修改 prompt，保留第 3 节的 backbone.yaml：
+在 config.yaml 中修改prompt相关的配置（注意同时修改output路径）。先按第 5 节导出并修改 prompt，保留第 3 节的 backbone.yaml：
 
 ```yaml
-dataset:
-  name: tracertraj
-  limit: 1
 
 method:
   name: all_at_once
   prompt_files:
     user: ./prompts/all_at_once/user.txt
 
-model: ./backbone.yaml
-
-task:
-  reveal_answer: false
-  step_tolerance: 0
-
-experiment:
-  seed: 42
-  repeats: 1
-
-output: ./runs/modified
 ```
 
 再执行 `python run.py`
+
+如果是要换一种内置baseline，或者换一种内置benchmark，直接修改yaml（或者新建一个对应的yaml，此时注意替换run里的路径），重新运行即可
 
 ## 7. 查询可修改配置
 
@@ -353,7 +335,7 @@ benchmark 的文件保存在本地。当前任务仍是静态文本日志上的�
 
 这是教学数据。使用自己的数据时，保留原始事件标识和真实标签含义。
 每条样本需要唯一 ID。每条样本内部的事件 ID 也必须唯一。
-不要从多个错误标签中任意取一个来满足单错误格式。
+这是单错误benchmark，不要从多个错误标签中任意取一个来满足单错误格式。
 
 ### 9.2 新建 my_benchmark.py
 
