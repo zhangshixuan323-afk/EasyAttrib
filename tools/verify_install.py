@@ -44,6 +44,22 @@ assert str(Path(easyattrib_echo.__file__).resolve()).startswith(str(Path(sys.arg
 root=Path(sys.argv[2])
 results=[Experiment(demo_dataset(),m).run(root/m,progress=False) for m in ['random','all_at_once','step_by_step','binary_search','a2p','echo']]
 assert all(r.predictions()[0]['status']=='ok' for r in results)
+from unittest.mock import patch
+from easyattrib import MockModel
+from easyattrib.models import ModelError
+retry_model = MockModel()
+retry_run = root/'known-failure-retry'
+with patch.object(retry_model, 'complete', side_effect=ModelError('Model HTTP 429', retryable=True)):
+    failed = Experiment(demo_dataset(), 'all_at_once', retry_model, retries=0).run(retry_run, progress=False)
+    assert failed.predictions()[0]['status'] == 'model_failed'
+with patch.object(retry_model, 'complete', wraps=retry_model.complete) as request:
+    opened = Experiment.open(retry_run)
+    opened.resume(model=retry_model, progress=False)
+    request.assert_not_called()
+    recovered = opened.resume(model=retry_model, retry_failed=True, progress=False)
+    assert recovered.predictions()[0]['status'] == 'ok'
+    assert request.call_count == 1
+    assert recovered.usage()['api_attempts'] == 2
 compare(results,root/'compare.md')
 exports=[]
 for name in ['random','all_at_once','step_by_step','binary_search','a2p','echo']:
@@ -83,7 +99,8 @@ assert len(list((root/'configured/reports').glob('*.md')))>=3
 print(json.dumps({'installed_core':easyattrib.__version__,'methods':6,'bundled_echo':True,
                   'single_easyattrib_wheel':True,'parquet_dependency':True,'data_catalog':True,
                   'exports':exports,'custom_template':True,'reopen_resume':True,'yaml_user_project':True,
-                  'user_project_generator':True,'public_status_resume':True,'list_options':True,'network_calls':0}))
+                  'user_project_generator':True,'public_status_resume':True,'list_options':True,
+                  'known_failure_retry':True,'network_calls':0}))
 '''
             completed=subprocess.run([sys.executable,'-B','-c',script,str(target),str(Path(folder)/'runs')],
                                      cwd=folder,capture_output=True,text=True,check=True)

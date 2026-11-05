@@ -1,5 +1,5 @@
 """EasyAttrib public API. No model credentials or network are needed at import."""
-__version__ = "0.1.5"
+__version__ = "0.1.6"
 from .schema import Case, Event, Label, Prediction, Dataset, Method
 from .task import SingleErrorTask
 from .experiment import Experiment

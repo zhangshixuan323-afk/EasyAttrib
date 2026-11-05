@@ -1,6 +1,6 @@
 # EasyAttrib API 参考 / API reference
 
-对应 0.1.5 源码。此页列出所有源码定义的类、构造函数、类方法和模块级函数。项目内继承的方法也在子类下列出。
+对应 0.1.6 源码。此页列出所有源码定义的类、构造函数、类方法和模块级函数。项目内继承的方法也在子类下列出。
 Covers all source-defined classes, constructors, methods and module-level functions, including inherited project methods.
 Python 自动生成的通用 repr/eq 等特殊方法不重复列出。下划线名称是实现细节，不是另一类用户接口；通常无需直接调用。
 Generic Python-generated repr/eq methods are not repeated. Underscore helpers are implementation details, not a separate user tier.

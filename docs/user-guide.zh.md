@@ -1,6 +1,6 @@
 # EasyAttrib 用户手册
 
-版本：0.1.5。适用于只有自己的 Python 文件、尚未准备实验配置或数据的用户。
+版本：0.1.6。适用于只有自己的 Python 文件、尚未准备实验配置或数据的用户。
 [English](user-guide.en.md) · [API 与配置参考](api-reference.md)
 
 ## 1. 关于EasyAttrib
@@ -13,18 +13,28 @@ EasyAttrib是面向failure attribution研究者的工具和实验平台。当前
 
 需要 Python 3.11+。本版本在 Windows / Python 3.12 上验证。
 
-从仓库 [v0.1.5 下载目录](https://github.com/zhangshixuan323-afk/EasyAttrib/tree/main/releases/v0.1.5)下载 `easyattrib-0.1.5-py3-none-any.whl`。
+从仓库 [v0.1.6 下载目录](https://github.com/zhangshixuan323-afk/EasyAttrib/tree/main/releases/v0.1.6)下载 `easyattrib-0.1.6-py3-none-any.whl`。
 
 选择自己的工作目录。下面以 `D:\my-research` 为例。路径可以更换。
 创建目录，将下载的 wheel 放入其中，然后执行：
 
 ```powershell
 cd D:\my-research
-python -m pip install .\easyattrib-0.1.5-py3-none-any.whl
+python -m pip install .\easyattrib-0.1.6-py3-none-any.whl
 python -c "import easyattrib, easyattrib_echo; print(easyattrib.__version__)"
 ```
 
-预期显示 0.1.5。
+预期显示 0.1.6。
+已安装旧版时，用同一解释器升级：
+
+```powershell
+python -m pip install --upgrade .\easyattrib-0.1.6-py3-none-any.whl
+```
+
+0.1.6 修复了已明确失败的 API 请求无法显式重试的问题，见第 11 节。
+实验目录记录工具包版本和代码指纹，不能用 0.1.6 直接恢复 0.1.5 创建的实验。
+升级后请使用新的 output；旧目录仍可查看结果，需要按原版本继续时请保留原环境。
+
 始终用同一个 python 安装和运行。否则可能出现 ModuleNotFoundError。
 首次准备公开数据需要网络；模型 API 调用也需要网络。
 
@@ -161,7 +171,7 @@ prompts/all_at_once/user.txt
 
 ## 6. 使用修改后的 prompt，并换数据集
 
-修改config.yaml
+将 config.yaml 替换为下面的完整配置。先按第 5 节导出并修改 prompt，保留第 3 节的 backbone.yaml：
 
 ```yaml
 dataset:
@@ -172,6 +182,16 @@ method:
   name: all_at_once
   prompt_files:
     user: ./prompts/all_at_once/user.txt
+
+model: ./backbone.yaml
+
+task:
+  reveal_answer: false
+  step_tolerance: 0
+
+experiment:
+  seed: 42
+  repeats: 1
 
 output: ./runs/modified
 ```
@@ -464,5 +484,20 @@ resume("baseline", root=Path(__file__).with_name("runs"),
 这两个开关不能修复任意失败。修改配置、prompt、方法或工具包版本后，使用新 output。
 关闭终端不保证后台继续运行。恢复也不能续接服务器未保存的半段答案。
 完整参数与返回值见 [resume API](api-reference.md#easyattribuser_apiresume)。
+
+## 12. 查看调用用量与成本
+
+新建 usage.py，使用已有运行目录即可查询，不调用模型：
+
+```python
+from pathlib import Path
+from easyattrib import Results
+
+result = Results(Path(__file__).parent / "runs" / "baseline")
+print(result.usage())
+```
+
+运行 `python usage.py`。返回调用尝试次数、完成响应数、不确定请求数、服务商返回的 token 用量和模型调用耗时。
+`cost` 未知时为 `None`；当前内置真实 API 接口不自动计算金额。token 统计也可能不包含未返回用量的失败请求，最终账单以服务商为准。
 
 

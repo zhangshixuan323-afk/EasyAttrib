@@ -1,6 +1,6 @@
 # EasyAttrib user guide
 
-Version: 0.1.5. For users who have their own Python file but no experiment configuration or data yet.
+Version: 0.1.6. For users who have their own Python file but no experiment configuration or data yet.
 [中文](user-guide.zh.md) · [API and configuration reference](api-reference.md)
 
 ## 1. About EasyAttrib
@@ -14,18 +14,28 @@ You can modify baselines or integrate your own method in your project, then eval
 
 Python 3.11+ is required. This release was checked on Windows with Python 3.12.
 
-Download easyattrib-0.1.5-py3-none-any.whl from the [v0.1.5 download directory](https://github.com/zhangshixuan323-afk/EasyAttrib/tree/main/releases/v0.1.5).
+Download easyattrib-0.1.6-py3-none-any.whl from the [v0.1.6 download directory](https://github.com/zhangshixuan323-afk/EasyAttrib/tree/main/releases/v0.1.6).
 
 Choose your own working directory. This guide uses D:\my-research as an example.
 Create the directory, place the wheel there, then run:
 
 ```powershell
 cd D:\my-research
-python -m pip install .\easyattrib-0.1.5-py3-none-any.whl
+python -m pip install .\easyattrib-0.1.6-py3-none-any.whl
 python -c "import easyattrib, easyattrib_echo; print(easyattrib.__version__)"
 ```
 
-The version should be 0.1.5.
+The version should be 0.1.6.
+If an older version is installed, upgrade with the same interpreter:
+
+```powershell
+python -m pip install --upgrade .\easyattrib-0.1.6-py3-none-any.whl
+```
+
+Version 0.1.6 fixes explicit retries of known failed API requests; see section 11.
+Run directories record the package version and code fingerprints, so 0.1.6 cannot directly resume runs created with 0.1.5.
+Use a new output after upgrading. Old results remain readable; keep the original environment if you need to continue with the original version.
+
 Use the same Python to install and run. Otherwise ModuleNotFoundError can occur.
 Initial public-data preparation and model API calls require network access.
 
@@ -162,7 +172,7 @@ Edit these prompts as needed.
 
 ## 6. Use the edited prompt and switch datasets
 
-Update these sections in config.yaml:
+Replace config.yaml with this complete configuration. First export and edit the prompt in section 5, and keep backbone.yaml from section 3:
 
 ```yaml
 dataset:
@@ -173,6 +183,16 @@ method:
   name: all_at_once
   prompt_files:
     user: ./prompts/all_at_once/user.txt
+
+model: ./backbone.yaml
+
+task:
+  reveal_answer: false
+  step_tolerance: 0
+
+experiment:
+  seed: 42
+  repeats: 1
 
 output: ./runs/modified
 ```
@@ -467,3 +487,18 @@ resume("baseline", root=Path(__file__).with_name("runs"),
 These flags do not repair every failure. Use a new output after changing configuration, prompts, method code or package version.
 Closing a terminal does not guarantee background execution. Recovery cannot continue half of an unsaved server response.
 See the [resume API](api-reference.md#easyattribuser_apiresume) for all parameters and the return value.
+
+## 12. Inspect usage and cost
+
+Create usage.py to inspect an existing run without calling a model:
+
+```python
+from pathlib import Path
+from easyattrib import Results
+
+result = Results(Path(__file__).parent / "runs" / "baseline")
+print(result.usage())
+```
+
+Run `python usage.py`. It returns request attempts, completed responses, uncertain requests, provider-reported token usage and model-call time.
+Unknown `cost` is `None`; the built-in real API transport does not calculate monetary cost automatically. Token totals may also omit failed requests without reported usage. The provider's bill is authoritative.

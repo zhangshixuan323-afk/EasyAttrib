@@ -170,7 +170,7 @@ class Experiment:
                     "model": self.model.configuration(), "seed": self.seed, "repeats": self.repeats,
                     "missing_policy": "count_wrong", "input_policy": "paper_method_no_extra_truncation"}
         from .lifecycle import method_recipe
-        spec = {"format_version": 1, "easyattrib_version": "0.1.5", "python": platform.python_version(),
+        spec = {"format_version": 1, "easyattrib_version": "0.1.6", "python": platform.python_version(),
                 "protocol": protocol, "protocol_id": digest(protocol),
                 "method": implementation_identity(self.method), "model_implementation": implementation_identity(self.model),
                 "engine_hashes": {p.name: file_hash(p) for p in sorted(Path(__file__).parent.glob("*.py"))},
