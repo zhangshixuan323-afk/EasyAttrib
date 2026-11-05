@@ -2,7 +2,6 @@
   "dataset": {
     "name": "whowhen",
     "path": "../data/Who&When",
-    "on_error": "raise",
     "limit": 5
   },
   "method": "a2p",
@@ -17,7 +16,6 @@
     "timeout": 120
   },
   "task": {
-    "profile": "paper-reproduction",
     "reveal_answer": true,
     "step_tolerance": 0
   },

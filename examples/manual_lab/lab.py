@@ -49,7 +49,7 @@ def prepare(root):
     create_method_template(root / "my_method.py")
     base = {"dataset": {"name": "whowhen", "path": "../data/whowhen", "limit": 1},
             "method": "random", "model": {"backend": "mock"},
-            "task": {"profile": "unified", "reveal_answer": False, "step_tolerance": 0},
+            "task": {"reveal_answer": False, "step_tolerance": 0},
             "experiment": {"seed": 42, "repeats": 1, "retries": 2},
             "output": "../runs/random", "resume": False,
             "retry_failed": False, "replay_uncertain": False}
@@ -62,7 +62,7 @@ def prepare(root):
         "entry": "../my_method.py:MyMethod", "parameters": {"offset": 1}}, "output": "../runs/custom"})
     for name in ("tracertraj", "traceelephant"):
         save(root / f"configs/{name}.json", {**base,
-            "dataset": {"name": name, "path": f"../data/{name}.zip", "on_error": "raise"},
+            "dataset": {"name": name, "path": f"../data/{name}.zip"},
             "output": f"../runs/{name}"})
     save(root / "configs/real.json", {**base, "method": "all_at_once",
         "model": {"backend": "openai-compatible", "model": "YOUR_MODEL_ID",

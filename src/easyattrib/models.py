@@ -3,6 +3,9 @@ from dataclasses import dataclass, field
 import json
 import os
 import re
+import sys
+from pathlib import Path
+from getpass import getpass
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
@@ -37,7 +40,8 @@ class OpenAICompatibleModel:
     The env name, not the credential value, is persisted. No automatic provider
     fallback, truncation, hidden prompt repair, or reasoning parameter mapping.
     """
-    def __init__(self, *, model, base_url, api_key_env, parameters=None, timeout=120):
+    def __init__(self, *, model, base_url, api_key_env='EASYATTRIB_API_KEY', parameters=None,
+                 timeout=120, thinking='auto', provider='auto', api_key=None, credential_file=None):
         parsed = urlsplit(base_url)
         if parsed.scheme not in {"http", "https"} or not parsed.netloc:
             raise ValueError("base_url must be an HTTP(S) URL")
@@ -47,6 +51,23 @@ class OpenAICompatibleModel:
             raise ValueError("model, api_key_env and positive timeout are required")
         self.model, self.base_url, self.api_key_env = model, base_url.rstrip("/"), api_key_env
         self.parameters, self.timeout = dict(parameters or {}), timeout
+        self._api_key = api_key
+        self.credential_file = credential_file
+        self.thinking, self.provider = thinking, provider
+        if api_key is not None and not isinstance(api_key, str):
+            raise ValueError('api_key must be a string')
+        if thinking not in {'auto','enabled','disabled'}:
+            raise ValueError('thinking must be auto, enabled or disabled')
+        if provider not in {'auto','deepseek'}:
+            raise ValueError('provider must be auto or deepseek; other services use native parameters')
+        if thinking != 'auto':
+            if 'thinking' in self.parameters or 'reasoning_effort' in self.parameters:
+                raise ValueError('Use the thinking setting or native reasoning parameters, not both')
+            if provider != 'deepseek' and parsed.hostname != 'api.deepseek.com':
+                raise ValueError('Explicit thinking mapping is not registered for this provider; use auto and documented native parameters')
+            self.parameters['thinking'] = {'type':thinking}
+        if not {'max_tokens','max_completion_tokens'} & set(self.parameters):
+            self.parameters['max_tokens'] = 20000
         self._validate_parameters(self.parameters)
 
     @staticmethod
@@ -59,10 +80,28 @@ class OpenAICompatibleModel:
     def configuration(self):
         return {"transport": "openai-compatible-chat-v1", "model": self.model,
                 "base_url": self.base_url, "api_key_env": self.api_key_env,
-                "parameters": self.parameters, "timeout": self.timeout}
+                "parameters": self.parameters, "timeout": self.timeout,
+                'credential_file':self.credential_file}
+
+    def credential(self):
+        value = os.environ.get(self.api_key_env) or self._api_key
+        if not value and self.credential_file:
+            import yaml
+            saved = yaml.safe_load(Path(self.credential_file).read_text(encoding='utf-8-sig'))
+            value = saved.get('api_key') if isinstance(saved, dict) else None
+            self._api_key = value  # Cache only in memory; never persist a credential snapshot.
+        return value if isinstance(value, str) and not value.startswith('YOUR_') else ''
+
+    def ensure_credentials(self):
+        if not self.credential():
+            if not sys.stdin.isatty():
+                raise ModelError(f'Set {self.api_key_env} or api_key in your private backbone YAML')
+            self._api_key = getpass('API key: ')
+            if not self.credential():
+                raise ModelError('An API key is required')
 
     def redact(self, value):
-        key = os.environ.get(self.api_key_env, "")
+        key = self.credential()
         if isinstance(value, str):
             return value.replace(key, "[REDACTED]") if key else value
         if isinstance(value, list):
@@ -73,7 +112,7 @@ class OpenAICompatibleModel:
 
     def complete(self, messages, **overrides):
         self._validate_parameters(overrides)
-        key = os.environ.get(self.api_key_env)
+        key = self.credential()
         if not key:
             raise ModelError(f"Set the {self.api_key_env} environment variable")
         payload = {"model": self.model, "messages": messages, "stream": False,

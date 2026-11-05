@@ -55,6 +55,11 @@ def load_method(entry, *, parameters=None, base_dir=None):
     factory = getattr(module, attribute)
     method = factory(**(parameters or {}))
     check_method(method)
+    try:
+        object.__setattr__(method, '_easyattrib_loader', {'entry':entry, 'parameters':parameters or {},
+                                                       'base_dir':str(Path(base_dir or '.').resolve())})
+    except (AttributeError, TypeError):
+        pass  # Slot-only custom objects remain usable; configured runs save the recipe separately.
     return method
 
 
@@ -213,9 +218,17 @@ def export_baseline(method, destination, *, name=None):
     if echo:
         notice = root.parents[1]/'NOTICE.md'
         if not notice.exists():
-            from importlib.metadata import distribution
-            dist = distribution('easyattrib-echo')
-            notice = next((Path(dist.locate_file(f)) for f in dist.files or [] if str(f).endswith('/NOTICE.md')), None)
+            from importlib.metadata import distribution, PackageNotFoundError
+            notice = None
+            for package in ('easyattrib', 'easyattrib-echo'):
+                try:
+                    dist = distribution(package)
+                except PackageNotFoundError:
+                    continue
+                notice = next((Path(dist.locate_file(f)) for f in dist.files or []
+                               if str(f).replace('\\', '/').endswith('/NOTICE.md')), None)
+                if notice is not None:
+                    break
         if notice is None or not notice.exists():
             raise FileNotFoundError('ECHO distribution is missing its attribution notice')
         shutil.copyfile(notice, target/'ECHO-NOTICE.md')

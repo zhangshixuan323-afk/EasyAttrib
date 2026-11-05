@@ -10,11 +10,7 @@ if __name__ == "__main__":
             raise SystemExit("Usage: python examples/configured_run.py configs/experiment.json")
         config = sys.argv[1]
         job = configure_experiment(config)
-        print(f"Output: {job.output}", flush=True)
         result = job.run()
-        print(json.dumps(result.rescore(), ensure_ascii=False, indent=2))
-        result.save_report(job.output / "report.csv")
-        result.save_report(job.output / "report.md")
         if any(r["status"] not in {"ok", "abstained"} for r in result.predictions()):
             raise SystemExit(2)
     except KeyboardInterrupt:

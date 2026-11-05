@@ -11,6 +11,19 @@ from .task import SingleErrorTask
 from .development import load_method
 
 
+def read_config(path):
+    path = Path(path).resolve()
+    text = path.read_text(encoding='utf-8-sig')
+    if path.suffix.lower() in {'.yaml','.yml'}:
+        import yaml
+        value = yaml.safe_load(text)
+    else:
+        value = json.loads(text)
+    if not isinstance(value, dict):
+        raise ValueError(f'Configuration must be an object: {path}')
+    return value
+
+
 @dataclass
 class ConfiguredExperiment:
     experiment: Experiment
@@ -67,7 +80,7 @@ def configure_experiment(config, *, base_dir=None):
         if base_dir is not None:
             raise ValueError("base_dir is only used with a mapping")
         base = path.parent
-        config = json.loads(path.read_text(encoding="utf-8-sig"))
+        config = read_config(path)
     else:
         if base_dir is None:
             raise ValueError("Mapping configuration requires base_dir")
@@ -82,19 +95,25 @@ def configure_experiment(config, *, base_dir=None):
         if key not in config:
             raise ValueError(f"Missing configuration field: {key}")
     flags = {k: config.get(k, False) for k in ("resume", "retry_failed", "replay_uncertain")}
-    if any(type(v) is not bool for v in flags.values()):
-        raise ValueError("Resume options must be JSON booleans")
+    if (any(type(flags[k]) is not bool for k in ('retry_failed','replay_uncertain'))
+            or (type(flags['resume']) is not bool and flags['resume'] != 'auto')):
+        raise ValueError('Resume options must be booleans; resume also accepts "auto"')
     source = config["dataset"]
-    if not isinstance(source, dict) or not {"name", "path"} <= set(source):
-        raise ValueError("dataset needs name and path")
-    if set(source)-{"name", "path", "on_error", "limit", "sample_ids"}:
+    if not isinstance(source, dict) or 'name' not in source:
+        raise ValueError('dataset needs a name; path is optional for automatic preparation')
+    if 'on_error' in source:
+        raise ValueError('dataset.on_error has been removed; dataset handling is automatic')
+    if set(source)-{"name", "path", "limit", "sample_ids", "subset", "cache_dir"}:
         raise ValueError("Unknown dataset configuration field")
     loaders = {"whowhen": load_whowhen, "tracertraj": load_tracertraj, "traceelephant": load_traceelephant}
     if source["name"] not in loaders:
         raise ValueError("Unknown dataset.name")
-    limit, ids = source.get("limit"), source.get("sample_ids")
+    automatic = 'path' not in source
+    limit, ids = source.get('limit', 'full'), source.get("sample_ids")
+    if limit == 'full':
+        limit = None
     if limit is not None and (type(limit) is not int or limit < 1):
-        raise ValueError("dataset.limit must be a positive integer or null")
+        raise ValueError('dataset.limit must be a positive integer or "full"')
     if ids is not None and (not isinstance(ids, list) or not ids or any(not isinstance(i, str) for i in ids)):
         raise ValueError("dataset.sample_ids must be a nonempty list of strings")
     if limit is not None and ids is not None:
@@ -102,13 +121,24 @@ def configure_experiment(config, *, base_dir=None):
     if not isinstance(config["output"], str) or not config["output"].strip():
         raise ValueError("output must be a nonempty path")
     method = configure_method(config['method'], base_dir=base)
-    task = SingleErrorTask(**config.get("task", {}))
+    task_config = config.get('task', {})
+    if not isinstance(task_config, dict):
+        raise ValueError('task must be an object')
+    if 'profile' in task_config:
+        raise ValueError('task.profile has been removed; remove it from the configuration')
+    if set(task_config)-{'reveal_answer','step_tolerance'}:
+        raise ValueError('Unknown task configuration field')
+    task = SingleErrorTask(**task_config)
     if type(task.reveal_answer) is not bool:
         raise ValueError("task.reveal_answer must be a JSON boolean")
     model = None
     from .methods import Random
     if type(method) is not Random or 'model' in config:
         m = config.get("model")
+        credential_file = None
+        if isinstance(m, str):
+            credential_file = str((base/m).resolve())
+            m = read_config(credential_file)
         if not isinstance(m, dict):
             raise ValueError("A model configuration is required for this method")
         backend = m.pop("backend", None)
@@ -117,17 +147,46 @@ def configure_experiment(config, *, base_dir=None):
                 raise ValueError("Mock does not accept provider settings")
             model = MockModel()
         elif backend == "openai-compatible":
+            if credential_file:
+                m['credential_file'] = credential_file
             if "YOUR_" in m.get("model", "") or "YOUR_" in m.get("base_url", ""):
                 raise ValueError("Fill in your model ID and Base URL in the configuration")
             model = OpenAICompatibleModel(**m)
         else:
             raise ValueError("model.backend must be openai-compatible or explicit mock")
-    dataset = loaders[source["name"]](base/source["path"], on_error=source.get("on_error", "raise"))
+    output = (base/config['output']).resolve()
+    if automatic:
+        from .data_preparation import prepare_dataset
+        if (output/'run.json').is_file():
+            saved = json.loads((output/'run.json').read_text(encoding='utf-8'))
+            if saved.get('dataset_request') != source:
+                raise ValueError('Dataset selection changed; use a new output directory')
+            from .lifecycle import saved_dataset
+            dataset = saved_dataset(output)
+        else:
+            cache = base/source['cache_dir'] if 'cache_dir' in source else None
+            dataset = prepare_dataset(source['name'], limit=limit, subset=source.get('subset'),
+                                      cache_dir=cache)
+    else:
+        if 'subset' in source or 'cache_dir' in source:
+            raise ValueError('subset/cache_dir apply only to automatically prepared datasets')
+        dataset = loaders[source["name"]](base/source["path"],
+                   on_error='exclude' if source['name']=='traceelephant' else 'raise')
     if ids is not None:
         dataset = dataset.subset(ids)
     elif limit is not None:
+        if limit > len(dataset.cases):
+            raise ValueError(f'Requested {limit} samples; only {len(dataset.cases)} available')
         dataset = dataset.subset([c.id for c in dataset.cases[:limit]])
     experiment = Experiment(dataset, method, model, task=task, **config.get("experiment", {}))
+    experiment._dataset_request = source if automatic else None
+    # Freeze external template contents so reopening needs neither the config nor prompt files.
+    if isinstance(config['method'], dict) and 'entry' in config['method']:
+        saved = deepcopy(config['method'])
+        if saved.get('prompt_files'):
+            saved.setdefault('prompts', {}).update({slot:(base/filename).read_text(encoding='utf-8-sig')
+                                                   for slot,filename in saved.pop('prompt_files').items()})
+        experiment._reconstruction = {'method':{'configured':saved, 'base_dir':str(base)}}
     return ConfiguredExperiment(experiment, (base/config["output"]).resolve(), **flags)
 
 

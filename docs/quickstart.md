@@ -1,13 +1,23 @@
 # Quick start
 
-Install the core package and the ECHO companion from the repository root:
+Install the complete wheel. ECHO is included:
 
 ```sh
-python -m pip install -r requirements.txt
-python examples/quickstart.py
+python -m pip install easyattrib-0.1.5-py3-none-any.whl
 ```
 
-The example runs all six methods with a deterministic mock on a synthetic trace.
+Create your own quickstart.py:
+
+```python
+from easyattrib import Experiment, MockModel, demo_dataset
+
+Experiment(demo_dataset(), "all_at_once", MockModel()).run("runs/demo", resume="auto")
+```
+
+Run `python quickstart.py`. No key or dataset download is needed.
+For the complete workflow, read the [English](user-guide.en.md) or [Chinese](user-guide.zh.md) manual.
+
+If you have a source checkout, `python examples/quickstart.py` additionally runs all six methods with a deterministic mock on a synthetic trace.
 It writes one run per method and CSV/Markdown comparison tables. This checks
 execution, not model quality. The synthetic trace is not a fourth benchmark.
 

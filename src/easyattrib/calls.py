@@ -35,6 +35,8 @@ class CallContext:
                 raise UncertainCall("Previous request completion is unknown; explicitly allow a new attempt", uncertain=True)
             if not uncertain:
                 raise ModelError(last.get("error", "Saved model failure"))
+        if hasattr(self.model, 'ensure_credentials'):
+            self.model.ensure_credentials()
         for attempt in range(self.retries + 1):
             base = {"call_id": call_id, "request_hash": fingerprint, "sample_id": self.sample_id,
                     "call_index": index, "attempt": len(records) + attempt,
@@ -67,7 +69,7 @@ class CallContext:
     def _text(response):
         choices = response.raw.get("choices") or []
         if choices and choices[0].get("finish_reason") not in (None, "stop"):
-            raise ParseError("Incomplete model completion; raw response retained")
+            raise ParseError(f"Incomplete model completion (finish_reason={choices[0].get('finish_reason')}); raw response retained")
         if not isinstance(response.text, str) or not response.text.strip():
             raise ParseError("Empty or non-text completion; raw response retained")
         return response.text

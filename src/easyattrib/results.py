@@ -1,6 +1,8 @@
 """Offline scoring, inspection and comparison; never calls a model."""
 import csv
 import json
+from datetime import datetime, timezone
+from uuid import uuid4
 from pathlib import Path
 from .schema import Case, Event, Label
 from .task import SingleErrorTask
@@ -28,7 +30,7 @@ class Results:
         cases = tuple(Case(**{**c, "events": tuple(Event(**e) for e in c["events"])}) for c in raw)
         labels = {k: Label(**v) for k, v in json.loads((self.directory / "labels.json").read_text(encoding="utf-8")).items()}
         protocol = self.run["protocol"]
-        task = SingleErrorTask(**protocol["task"])
+        task = SingleErrorTask.from_record(protocol["task"])
         rows = self.predictions()
         value = {"format_version": 1, "protocol_id": self.run["protocol_id"],
                  "repeats": [task.score(cases, labels, [r for r in rows if r["repeat"] == rep], protocol["actor_aliases"])
@@ -63,7 +65,9 @@ class Results:
                          "method_id": digest(self.run['method'])[:16],
                          "method_version": self.run['method']['version'],
                          "repeat": repeat, "n": values["n"],
-                         **{k: values[k] for k in ("agent_accuracy", "step_accuracy", "joint_accuracy", "valid_prediction_rate")},
+                         **{k: values[k] for k in ("agent_accuracy", "step_accuracy", "joint_accuracy", "valid_prediction_rate",
+                            'step_mae','step_mae_n','step_within_1_accuracy','step_within_3_accuracy','step_within_5_accuracy',
+                            'step_tolerance','step_within_k_accuracy')},
                          "protocol_id": self.run["protocol_id"]})
         return rows
 
@@ -76,6 +80,24 @@ class Results:
 
     def save_report(self, path):
         export(self.table(), path)
+
+    def save_attempt_report(self):
+        """A unique readable report for each successful run/resume invocation."""
+        stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ')
+        path = self.directory/'reports'/f'{stamp}-{uuid4().hex[:8]}.md'
+        self.save_report(path)  # Metrics first, including denominators and MAE coverage.
+        expected = [(repeat,sid) for repeat in range(self.run['protocol']['repeats'])
+                    for sid in self.run['protocol']['sample_ids']]
+        actual = {(row['repeat'],row['sample_id']):row for row in self.predictions()}
+        with path.open('a',encoding='utf-8') as stream:
+            stream.write('\nStep distances use original event order. MAE uses valid predictions only; '
+                         'MAE N reports its denominator. Accuracy and tolerance metrics use all samples.\n')
+            for repeat,sid in expected:
+                row = actual.get((repeat,sid),{'sample_id':sid,'repeat':repeat,'status':'unfinished'})
+                # Indent JSON rather than interpreting model output as Markdown/HTML.
+                stream.write(f'\n## Sample / repeat {repeat+1}\n\n')
+                stream.write('\n'.join('    '+line for line in json.dumps(row,ensure_ascii=False,indent=2).splitlines())+'\n')
+        return path
 
 
 def compare(results, output=None):

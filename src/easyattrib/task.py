@@ -8,14 +8,18 @@ from .schema import Prediction
 class SingleErrorTask:
     reveal_answer: bool = False
     step_tolerance: int = 0
-    profile: str = "unified"
-    version: str = "single-error-1"
+    version: str = "single-error-2"
 
     def __post_init__(self):
         if type(self.step_tolerance) is not int or self.step_tolerance < 0:
             raise ValueError("step_tolerance must be a nonnegative integer")
-        if self.profile not in {"unified", "paper-reproduction"}:
-            raise ValueError("profile must be unified or paper-reproduction")
+
+    @classmethod
+    def from_record(cls, values):
+        """Read historical task records; the removed profile label has no scoring effect."""
+        values = dict(values)
+        values.pop('profile', None)
+        return cls(**values)
 
     def input(self, case):
         if self.reveal_answer and case.reference_answer is None:
@@ -47,6 +51,7 @@ class SingleErrorTask:
             raise ValueError("Duplicate or unknown predictions")
         counts = Counter()
         agent = step = joint = tolerant = 0
+        distances = []
         for case in cases:
             row = by_id.get(case.id, {"status": "unfinished"})
             counts[row["status"]] += 1
@@ -62,12 +67,17 @@ class SingleErrorTask:
             agent += a
             step += s
             joint += a and s
-            tolerant += abs(positions[p.event_id] - positions[gold.event_id]) <= self.step_tolerance
+            distance = abs(positions[p.event_id] - positions[gold.event_id])
+            distances.append(distance)
+            tolerant += distance <= self.step_tolerance
         n = len(cases)
         return {"n": n, "status_counts": dict(counts), "agent_correct": agent,
                 "step_correct": step, "joint_correct": joint,
                 "agent_accuracy": agent/n, "step_accuracy": step/n, "joint_accuracy": joint/n,
                 "valid_prediction_rate": counts["ok"]/n,
+                'step_mae':sum(distances)/len(distances) if distances else None,
+                'step_mae_n':len(distances),
+                **{f'step_within_{k}_accuracy':sum(d<=k for d in distances)/n for k in (1,3,5)},
                 "step_tolerance": self.step_tolerance, "step_tolerance_unit": "event ordinal distance",
                 "step_within_k_accuracy": tolerant/n, "scorer": self.version}
 

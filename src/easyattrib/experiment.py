@@ -49,21 +49,110 @@ class Experiment:
         self.model = model if model is not None else MockModel()
         self.task = task or SingleErrorTask()
         self.seed, self.repeats, self.retries = seed, repeats, retries
+        self.output = None
+        self._opened = False
 
-    def run(self, output, *, resume=False, retry_failed=False, replay_uncertain=False):
+    @classmethod
+    def from_config(cls, config, *, base_dir=None):
+        from .configuration import configure_experiment
+        job = configure_experiment(config, base_dir=base_dir)
+        job.experiment.output = job.output
+        return job.experiment
+
+    @classmethod
+    def open(cls, output):
+        """Open saved metadata for inspection. Custom code is loaded only on resume."""
+        output = Path(output).resolve()
+        if not (output/'run.json').is_file():
+            raise ValueError('Cannot open a directory without run.json')
+        instance = cls.__new__(cls)
+        instance.output, instance._opened = output, True
+        return instance
+
+    def status(self, *, display=True):
+        from .lifecycle import status
+        if self.output is None:
+            state = {'state':'not_started', 'output':None}
+        else:
+            state = status(self.output)
+        if display:
+            from .presentation import show_status
+            show_status(state)
+        return state
+
+    def resume(self, *, retry_failed=False, replay_uncertain=False, progress=True, method=None, model=None):
+        if self.output is None:
+            raise ValueError('No output directory; use from_config or open first')
+        if self._opened:
+            from .lifecycle import restore
+            experiment = restore(self.output, method=method, model=model)
+        else:
+            if method is not None or model is not None:
+                raise ValueError('Component overrides are only supported for Experiment.open(...).resume(...)')
+            experiment = self
+        return experiment.run(self.output, resume=True, retry_failed=retry_failed,
+                              replay_uncertain=replay_uncertain, progress=progress)
+
+    def _report_progress(self):
+        if not self._progress:
+            return
+        state = self.status(display=False)
+        if callable(self._progress):
+            self._progress(state)
+        else:
+            from .presentation import RunProgress
+            if self._display is None:
+                self._display = RunProgress()
+            self._display.update(state)
+
+    def run(self, output=None, *, resume=False, retry_failed=False, replay_uncertain=False, progress=True):
         """Use a new directory for an independent experiment; resume replays saved calls.
 
         retry_failed re-executes failed methods using existing call records. An
         uncertain request is never sent again without replay_uncertain=True.
         """
-        output = Path(output)
+        if self._opened:
+            if output is not None and Path(output).resolve() != self.output:
+                raise ValueError('Opened experiments cannot be redirected to another directory')
+            if resume not in (True, 'auto'):
+                raise ValueError('Use resume() or run(resume="auto") for an opened experiment')
+            return self.resume(retry_failed=retry_failed, replay_uncertain=replay_uncertain, progress=progress)
+        output = self.output if output is None else Path(output).resolve()
+        if output is None:
+            raise ValueError('Provide output or create the experiment with from_config')
+        if type(resume) is not bool and resume != 'auto':
+            raise ValueError('resume must be a boolean or "auto"')
+        self.output, self._progress = output, progress
+        self._display = None
+        if resume == 'auto':
+            resume = (output/'run.json').exists()
         if output.exists() and not resume:
             raise FileExistsError("Output exists; use resume=True or a new directory")
         if resume and not (output / "run.json").exists():
             raise ValueError("Cannot resume without a saved run.json")
         output.mkdir(parents=True, exist_ok=True)
-        with run_lock(output):
-            result = self._run(output, resume, retry_failed, replay_uncertain)
+        try:
+            with run_lock(output):
+                if not resume and (output/'run.json').exists():
+                    raise FileExistsError('Output was created by another run; reopen explicitly')
+                result = self._run(output, resume, retry_failed, replay_uncertain)
+        except KeyboardInterrupt:
+            if self._display is not None:
+                self._display.close()
+                self._display = None
+            if (output/'run.json').exists() and progress is True:
+                from .presentation import console
+                console.print('Interrupted. Keep the configuration unchanged and run again to resume.')
+                self.status()
+            raise
+        finally:
+            if self._display is not None:
+                self._display.close()
+        if callable(progress):
+            progress(self.status(display=False))
+        elif progress:
+            from .presentation import show_result
+            show_result(result, self.status(display=False), self._last_report)
         return result
 
     def _run(self, output, resume, retry_failed, replay_uncertain):
@@ -79,11 +168,14 @@ class Experiment:
                     "actor_aliases": self.dataset.actor_aliases, "task": asdict(self.task),
                     "model": self.model.configuration(), "seed": self.seed, "repeats": self.repeats,
                     "missing_policy": "count_wrong", "input_policy": "paper_method_no_extra_truncation"}
-        spec = {"format_version": 1, "easyattrib_version": "0.1.1", "python": platform.python_version(),
+        from .lifecycle import method_recipe
+        spec = {"format_version": 1, "easyattrib_version": "0.1.5", "python": platform.python_version(),
                 "protocol": protocol, "protocol_id": digest(protocol),
                 "method": implementation_identity(self.method), "model_implementation": implementation_identity(self.model),
                 "engine_hashes": {p.name: file_hash(p) for p in sorted(Path(__file__).parent.glob("*.py"))},
-                "dataset_provenance": self.dataset.provenance, "retries": self.retries}
+                "dataset_provenance": self.dataset.provenance, "retries": self.retries,
+                'dataset_request':getattr(self, '_dataset_request', None),
+                "reconstruction": getattr(self, '_reconstruction', {'method':method_recipe(self.method)})}
         if self.model.redact(spec) != spec:
             raise ValueError('Active credential appears in method configuration; remove it before recording')
         fingerprint = digest(spec)
@@ -103,6 +195,7 @@ class Experiment:
             atomic_json(output / "run.json", self.model.redact(spec))
         rows = read_jsonl(output / "predictions.jsonl", repair=True)
         known = {(r["repeat"], r["sample_id"]): r for r in rows}
+        self._report_progress()
         for repeat in range(self.repeats):
             for case in visible:
                 key = repeat, case.id
@@ -131,11 +224,16 @@ class Experiment:
                 known[key] = row
                 # Checkpoint metrics retain unfinished cases in the denominator.
                 self._metrics(output, known)
+                self._report_progress()
         # Even random-only runs have a complete, empty call ledger.
         (output / "calls.jsonl").touch(exist_ok=True)
         self._metrics(output, known)
         from .results import Results
-        return Results(output)
+        result = Results(output)
+        result.save_report(output/'report.md')
+        result.save_report(output/'report.csv')
+        self._last_report = result.save_attempt_report()
+        return result
 
     def _metrics(self, output, known):
         metrics = [self.task.score(self.dataset.cases, self.dataset.labels,

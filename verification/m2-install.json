@@ -1,1 +1,0 @@
-{"installed_core": "0.1.1", "methods": 6, "independent_echo": true, "exports": ["random", "all_at_once", "step_by_step", "binary_search", "a2p", "echo"], "custom_template": true, "network_calls": 0}

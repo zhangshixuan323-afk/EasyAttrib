@@ -11,16 +11,16 @@
 ```python
 from easyattrib import Experiment, SingleErrorTask, compare
 
-task = SingleErrorTask(profile="unified", reveal_answer=False, step_tolerance=0)
+task = SingleErrorTask(reveal_answer=False, step_tolerance=0)
 a = Experiment(dataset, "all_at_once", model, task=task, seed=42).run("runs/a")
 b = Experiment(dataset, "a2p", model, task=task, seed=42).run("runs/b")
 compare([a, b], "runs/comparison.csv")
 ```
 
-`unified` means shared comparison conditions. `paper-reproduction` identifies
-an intended original-experiment configuration; it does not certify matching
-published numbers. The latter is a separate protocol and cannot be directly
-mixed with unified runs. See the two example configs in `configs/`.
+Reproduction requires matching the actual dataset, visible information, model
+and generation settings. There is no profile switch that certifies reproduction.
+Different comparison conditions receive different protocol identities.
+See the two example configs in `configs/`.
 
 For the original A2P experiment, consult arXiv:2509.10401v2 for the gpt-oss-120b
 backbone and 20,000 output-token limit. For ECHO, consult arXiv:2510.04886v2 for

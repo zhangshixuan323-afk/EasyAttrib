@@ -216,7 +216,7 @@ def get_method(name, **parameters):
         try:
             from easyattrib_echo import Echo
         except ImportError:
-            raise ImportError('Install the companion package: pip install ./plugins/echo') from None
+            raise ImportError('ECHO is bundled with EasyAttrib; reinstall the complete easyattrib wheel') from None
         return Echo(**parameters)
     if name not in classes:
         raise ValueError(f'Unknown method {name!r}')

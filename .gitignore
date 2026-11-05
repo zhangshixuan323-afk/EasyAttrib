@@ -8,6 +8,8 @@ dist/
 runs/
 data/
 .env
+backbone.yaml
+*.private.yaml
 .env.*
 !.env.example
 configs/experiment.json
@@ -20,4 +22,13 @@ verification/public-data.json
 verification/source-manifest.json
 verification/build.log
 .pytest_cache/
+
+# Private planning and local validation records stay on the developer machine.
+/EasyAttrib*.md
+/反馈*.md
+/verification/
+/delivery/
+/docs/manual-acceptance*.md
+/tools/package_delivery.py
+/tools/verify_delivery.py
 

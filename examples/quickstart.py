@@ -1,4 +1,4 @@
-"""Run after installing easyattrib and the companion echo package."""
+"""Run after installing the complete EasyAttrib package (ECHO is included)."""
 from datetime import datetime
 from pathlib import Path
 from easyattrib import Experiment, demo_dataset, compare

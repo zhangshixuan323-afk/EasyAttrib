@@ -34,8 +34,8 @@ event IDs in predictions. Preserve richer native output in `details` and documen
 any top-1 conversion. Do not infer an agent from a predicted step just to improve
 an independently predicted agent result.
 
-The ECHO package in `plugins/echo` is a real independent extension. Install it,
-then use `from easyattrib_echo import Echo`. It imports public EasyAttrib classes
+The ECHO module in `plugins/echo` is included in the complete wheel.
+Use `from easyattrib_echo import Echo` without a second package installation. It imports public EasyAttrib classes
 and never imports the Runner. Its paper-specific extraction and consensus remain
 inside the extension. Inspect it as a complete example.
 

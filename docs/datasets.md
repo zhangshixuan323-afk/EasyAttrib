@@ -1,5 +1,22 @@
 # Dataset support
 
+The complete 0.1.3 wheel supports automatic preparation:
+
+```python
+from easyattrib import prepare_dataset
+dataset = prepare_dataset("whowhen", limit=1)
+```
+
+In an experiment config, use `dataset: {name: whowhen, limit: 1}` with no path.
+Choose tracertraj or traceelephant the same way. Who&When fetches selected JSON
+files from the pinned revision; the other datasets cache their original ZIP once.
+TraceElephant defaults to the explicitly recorded text-only subset. Requested
+counts must be available; the package never silently returns fewer valid samples.
+Data is downloaded from the publisher, checksum-verified, and cached under
+~/.cache/easyattrib/datasets (override with cache_dir). No raw data is redistributed
+in the package. Offline reuse verifies cached checksums. Fixed-config resume uses
+the run's saved sample snapshots, even if the data cache is no longer available.
+
 | Dataset | Adapter input | Numbering and scope |
 | --- | --- | --- |
 | Who&When | Native JSON tree, JSONL, or optional Parquet. | Labels use zero-based history ordinals. Native JSON is preferred for the verified release; Parquet can lag JSON corrections. |
