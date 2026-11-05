@@ -25,7 +25,7 @@ note('Experiment._metrics', '用 known 中的最新记录逐 repeat 评分，写
 note('Results.predictions', '读取每个 repeat/sample 最后一条预测。 / Read the latest prediction for each repeat/sample.', 'list[dict]；每项含 sample_id、repeat、status、prediction、error、elapsed_seconds。 / Latest result rows.')
 note('Results.rescore', '校验输入与标签快照并离线重算。 / Verify snapshots and rescore offline.', 'dict：format_version、protocol_id、repeats；同时写 metrics.json。 / Metric record; also writes metrics.json.')
 note('Results.usage', '汇总调用账本；不调用模型。 / Summarize the call ledger without model calls.', 'dict：调用次数、完成响应、不确定调用、token、耗时、费用；未知值为 None。 / Usage dictionary; unknown values are None.')
-note('Results.table', '重算后生成每个 repeat 的指标行。 / Rescore and create one metric row per repeat.', 'list[dict]：数据/方法身份、准确率、MAE、有效数量、容差指标及协议 ID。 / Metric rows with identities, accuracy, MAE, coverage and tolerances.')
+note('Results.table', '校验快照并复用指标；预测变化时重算，不写文件。 / Verify snapshots and reuse metrics; recompute on prediction changes without writing files.', 'list[dict]：数据/方法身份、准确率、MAE、有效数量、容差指标及协议 ID。 / Metric rows with identities, accuracy, MAE, coverage and tolerances.')
 note('Results.inspect', '读取一个 sample/repeat 的预测和对应调用。 / Inspect a sample/repeat and its calls.', 'dict：prediction、calls；不存在时 KeyError。 / Dictionary; missing sample raises KeyError.')
 note('Results.save_report', '按扩展名输出当前指标表。 / Export the current metric table according to extension.', 'None；写 .csv 或 .md，不包含长预测。 / None; writes CSV/Markdown metrics, not detailed predictions.')
 note('Results.save_attempt_report', '创建唯一文件名的完整报告，先指标后逐样本预测。 / Create a uniquely named report with metrics before predictions.', 'Path：新报告路径；写入 reports/。 / New report path under reports/.')
@@ -183,8 +183,8 @@ PARAMS = {
  'method':'内置名称或方法对象 / method name or object', 'model':'模型对象或服务模型 ID，见所属类 / transport or model ID',
  'task':'SingleErrorTask，可省略 / optional task', 'seed':'整数随机种子 / integer local seed',
  'repeats':'正整数重复次数 / positive repeat count', 'retries':'非负重试次数 / nonnegative retry bound',
- 'resume':'bool 或 auto（run）；已有实验恢复控制 / recovery policy', 'retry_failed':'是否重处理失败样本 / reprocess failed samples',
- 'replay_uncertain':'是否明确允许重发未知结果请求 / explicitly allow uncertain replay',
+ 'resume':'None 继承配置，否则 bool 或 auto / None inherits config; otherwise bool or auto', 'retry_failed':'None 继承配置；是否重处理失败样本 / None inherits config; retry failed samples',
+ 'replay_uncertain':'是否明确允许重发未知结果请求；Experiment 中 None 继承配置 / allow uncertain replay; None inherits config on Experiment',
  'progress':'bool 或 run 的状态回调；prepare_dataset 使用 bool / display or run callback', 'display':'是否打印；仍返回结构化值 / print toggle',
  'parameters':'生成参数或方法参数字典 / parameter dictionary', 'overrides':'本次调用的生成参数覆盖 / per-call generation overrides',
  'prompts':'槽名到模板文本的映射 / slot-to-template mapping', 'slot':'模板槽名 / prompt slot', 'values':'模板变量或记录字段字典 / template values or saved fields',
@@ -302,10 +302,36 @@ def build():
         for node in tree.body:
             if isinstance(node,ast.ClassDef):classes.append(getattr(module,node.name))
             elif isinstance(node,ast.FunctionDef):functions.append((module,node.name,getattr(module,node.name)))
+    # Compact implementation reference: own definitions only, never inherited duplicates.
+    internal = ['# 开发者参考 / Developer reference', '',
+                '这些是实现细节或兼容入口；新用户请先看 [公共 API](api-reference.md)。',
+                'Implementation details and compatibility APIs; prefer the public reference.', '']
+    for cls in classes:
+        internal += [f'## {cls.__module__}.{cls.__name__}', '',
+                     f'`{cls.__name__}{signature(cls)[0]}`', '']
+        for name, obj in cls.__dict__.items():
+            function = obj.__func__ if isinstance(obj, (classmethod, staticmethod)) else obj
+            if inspect.isfunction(function):
+                try:
+                    source = Path(inspect.getfile(function)).resolve().relative_to(ROOT).as_posix()
+                    line = inspect.getsourcelines(function)[1]
+                except (OSError, TypeError, ValueError):
+                    continue  # Dataclass-generated methods have no source definition.
+                internal += [f'- [`{name}{signature(function)[0]}`](../{source}#L{line})']
+        internal += ['']
+    for module, name, obj in functions:
+        internal += [f'## {module.__name__}.{name}', '', f'`{name}{signature(obj)[0]}`', '',
+                     inspect.getdoc(obj) or '内部辅助函数 / Internal helper.', '',
+                     f'[源码 / Source](../{Path(inspect.getfile(inspect.unwrap(obj))).resolve().relative_to(ROOT).as_posix()}#L{inspect.getsourcelines(inspect.unwrap(obj))[1]})', '']
+    (ROOT/'docs/developer-reference.md').write_text('\n'.join(internal), encoding='utf-8')
+    import easyattrib
+    public = {getattr(easyattrib, name) for names in easyattrib._PUBLIC_API.values() for name in names}
+    classes = [cls for cls in classes if cls in public]
+    functions = [(module, name, obj) for module, name, obj in functions if obj in public]
     class_names={c.__module__+'.'+c.__name__ for c in classes}
     lines=['# EasyAttrib API 参考 / API reference','',
-        '对应 0.1.6 源码。此页列出所有源码定义的类、构造函数、类方法和模块级函数。项目内继承的方法也在子类下列出。',
-        'Covers all source-defined classes, constructors, methods and module-level functions, including inherited project methods.',
+        '对应 0.1.7 源码。此页只列推荐公共 API；内部函数及兼容入口见 [开发者参考](developer-reference.md)。',
+        'Recommended public APIs only. See the developer reference for implementation details and compatibility APIs.',
         'Python 自动生成的通用 repr/eq 等特殊方法不重复列出。下划线名称是实现细节，不是另一类用户接口；通常无需直接调用。',
         'Generic Python-generated repr/eq methods are not repeated. Underscore helpers are implementation details, not a separate user tier.',
         '签名由代码提取。实例方法通过对象调用；类方法通过类调用。方法详情中的输入不重复列 self/cls。',
@@ -335,11 +361,13 @@ def build():
         for base in reversed(cls.__mro__):
             if base.__module__+'.'+base.__name__ not in class_names:continue
             for name,obj in base.__dict__.items():
-                if name=='__init__' or (name.startswith('__') and name!='__post_init__'):continue
+                if name.startswith('_'):continue
                 function=obj.__func__ if isinstance(obj,(classmethod,staticmethod)) else obj
                 if inspect.isfunction(function):members[name]=(getattr(cls,name),base)
         for name,(obj,base) in members.items():
-            if base is not cls:lines += [f'继承自 / Inherited from: `{base.__module__}.{base.__name__}`','']
+            if base is not cls:
+                lines += [f'继承方法 / Inherited: `{name}` — [{base.__name__}](#{anchor(base.__module__+"."+base.__name__)})', '']
+                continue
             lines += document_callable(cls.__name__+'.'+name,obj,base,name)
             count+=1
     lines += ['## Module functions','']
@@ -376,7 +404,7 @@ def build():
         'Inputs, calls, predictions and metrics are saved separately. Methods must not read labels. Offline checks do not establish model quality.','']
     output=ROOT/'docs/api-reference.md'
     output.write_text('\n'.join(line.rstrip() for line in lines),encoding='utf-8')
-    print(f'Documented {len(classes)} classes, {count} methods (including inherited), {len(functions)} module functions.')
+    print(f'Documented {len(classes)} public classes, {count} methods, {len(functions)} functions; wrote developer reference.')
 
 
 if __name__=='__main__':build()

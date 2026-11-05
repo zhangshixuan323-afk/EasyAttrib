@@ -98,3 +98,30 @@ def run_lock(directory):
             else:
                 fcntl.flock(f.fileno(), fcntl.LOCK_UN)
 
+
+
+def _load_run(directory):
+    spec = json.loads((Path(directory)/'run.json').read_text(encoding='utf-8'))
+    if spec['format_version'] != 1:
+        raise ValueError('Unsupported run format')
+    return spec
+
+
+def _verify_snapshot(directory, spec):
+    for filename, expected in spec['evaluation_hashes'].items():
+        if file_hash(Path(directory)/filename) != expected:
+            raise ValueError(f'Evaluation snapshot changed: {filename}')
+
+
+def _load_dataset(directory, spec=None):
+    from .schema import Case, Event, Label, Dataset
+    directory = Path(directory)
+    spec = _load_run(directory) if spec is None else spec
+    _verify_snapshot(directory, spec)
+    cases = tuple(Case(**{**row, 'events': tuple(Event(**event) for event in row['events'])})
+                  for row in json.loads((directory/'cases.json').read_text(encoding='utf-8')))
+    labels = {key: Label(**value) for key, value in
+              json.loads((directory/'labels.json').read_text(encoding='utf-8')).items()}
+    protocol = spec['protocol']
+    return Dataset(protocol['dataset'], protocol['dataset_version'], cases, labels,
+                   spec['dataset_provenance'], protocol['actor_aliases'])

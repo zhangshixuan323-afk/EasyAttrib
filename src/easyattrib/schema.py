@@ -59,6 +59,8 @@ class Method(Protocol):
     name: str
     version: str
 
+    def configuration(self) -> dict: ...
+
     def predict(self, case: Case, ctx) -> Prediction: ...
 
 

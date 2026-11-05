@@ -21,7 +21,7 @@ if __name__=='__main__':
     shutil.copyfile(source,wheel)
     bundle=target/f'easyattrib-{version}-delivery.zip'
     documents=[ROOT/'README.md',ROOT/'THIRD_PARTY_NOTICES.txt']
-    documents += [ROOT/'docs'/name for name in ('user-guide.zh.md','user-guide.en.md','api-reference.md')]
+    documents += [ROOT/'docs'/name for name in ('user-guide.zh.md','user-guide.en.md','api-reference.md','developer-reference.md','extensions.md')]
     documents += sorted((ROOT/'licenses').glob('*.txt'))
     documents += [ROOT/'plugins/echo/NOTICE.txt']
     with zipfile.ZipFile(bundle,'w',zipfile.ZIP_DEFLATED) as archive:

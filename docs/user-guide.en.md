@@ -1,6 +1,6 @@
 # EasyAttrib user guide
 
-Version: 0.1.6. For users who have their own Python file but no experiment configuration or data yet.
+Version: 0.1.7. For users who have their own Python file but no experiment configuration or data yet.
 [中文](user-guide.zh.md) · [API and configuration reference](api-reference.md)
 
 ## 1. About EasyAttrib
@@ -14,22 +14,22 @@ You can modify baselines or integrate your own method in your project, then eval
 
 Python 3.11+ is required. This release was checked on Windows with Python 3.12.
 
-Download easyattrib-0.1.6-py3-none-any.whl from the [v0.1.6 download directory](https://github.com/zhangshixuan323-afk/EasyAttrib/tree/main/releases/v0.1.6).
+Download easyattrib-0.1.7-py3-none-any.whl from the [v0.1.7 download directory](https://github.com/zhangshixuan323-afk/EasyAttrib/tree/main/releases/v0.1.7).
 
 Choose your own working directory. This guide uses D:\my-research as an example.
 Create the directory, place the wheel there, then run:
 
 ```powershell
 cd D:\my-research
-python -m pip install .\easyattrib-0.1.6-py3-none-any.whl
+python -m pip install .\easyattrib-0.1.7-py3-none-any.whl
 python -c "import easyattrib, easyattrib_echo; print(easyattrib.__version__)"
 ```
 
-The version should be 0.1.6.
+The version should be 0.1.7.
 If an older version is installed, upgrade with the same interpreter:
 
 ```powershell
-python -m pip install --upgrade .\easyattrib-0.1.6-py3-none-any.whl
+python -m pip install --upgrade .\easyattrib-0.1.7-py3-none-any.whl
 ```
 
 Initial public-data preparation and model API calls require network access.
@@ -124,6 +124,10 @@ if __name__ == "__main__":
     )
     experiment.run(resume="auto")
 ```
+
+Prefer `Experiment.from_config(...).run(...)`. The configuration fields `resume`, `retry_failed` and `replay_uncertain` supply run defaults. Explicit `run()` arguments take precedence, including `False`. Omitted arguments or `None` inherit the configuration; without configuration the defaults are `False`.
+
+See [Extension development](extensions.md) for custom methods and datasets, and [Developer reference](developer-reference.md) for internals and compatibility APIs.
 
 ## 4. Run and inspect results
 

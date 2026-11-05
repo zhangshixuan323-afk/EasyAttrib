@@ -78,6 +78,32 @@ class Tests(unittest.TestCase):
         ctx=Context([attribution()]);A2P().predict(SingleErrorTask(reveal_answer=True).input(self.case),ctx)
         self.assertIn('CORRECT ANSWER: 4',ctx.requests[0][0][1]['content'])
 
+    def test_reports_reuse_metrics_and_invalidate_on_prediction_changes(self):
+        output = self.root/'reports-cache'
+        result = Experiment(self.data, A2P(), ScriptedModel([attribution()])).run(output, progress=False)
+        metrics_before = (output/'metrics.json').read_bytes()
+        with patch.object(SingleErrorTask, 'score', side_effect=AssertionError('Unexpected rescore')):
+            result.table()
+            result.save_report(output/'extra.csv')
+            result.save_attempt_report()
+        self.assertEqual((output/'metrics.json').read_bytes(), metrics_before)
+        row = result.predictions()[0]
+        append_jsonl(output/'predictions.jsonl', {**row, 'status': 'abstained', 'prediction': None})
+        self.assertEqual(result.table()[0]['joint_accuracy'], 0)
+        # Reading tables does not persist newly computed metrics; rescore is explicit.
+        self.assertEqual((output/'metrics.json').read_bytes(), metrics_before)
+        rescored = result.rescore()
+        self.assertEqual(rescored['repeats'][0]['joint_accuracy'], 0)
+        self.assertEqual(json.loads((output/'metrics.json').read_text()), rescored)
+        (output/'labels.json').write_text('{}')
+        with self.assertRaises(ValueError):
+            result.table()
+
+    def test_checkpoint_and_offline_metrics_share_scoring(self):
+        result = Experiment(self.data, repeats=2).run(self.root/'score', progress=False)
+        checkpoint = json.loads((result.directory/'metrics.json').read_text())
+        self.assertEqual(result.rescore(), checkpoint)
+
     def test_missing_answer_rejected(self):
         from dataclasses import replace
         with self.assertRaises(ValueError):SingleErrorTask(reveal_answer=True).input(replace(self.case,reference_answer=None))

@@ -81,3 +81,12 @@ class SingleErrorTask:
                 "step_tolerance": self.step_tolerance, "step_tolerance_unit": "event ordinal distance",
                 "step_within_k_accuracy": tolerant/n, "scorer": self.version}
 
+
+
+def _score_repeats(dataset, task, rows, repeats, protocol_id):
+    groups = [[] for _ in range(repeats)]
+    for row in rows:
+        groups[row['repeat']].append(row)
+    return {'format_version': 1, 'protocol_id': protocol_id,
+            'repeats': [task.score(dataset.cases, dataset.labels, group, dataset.actor_aliases)
+                        for group in groups]}

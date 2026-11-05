@@ -3,7 +3,7 @@ from collections import Counter
 from dataclasses import asdict
 import json
 from pathlib import Path
-from .storage import file_hash, run_lock
+from .storage import run_lock, _load_run, _load_dataset
 
 
 def ledger_snapshot(path):
@@ -24,9 +24,7 @@ def status(output):
     output = Path(output)
     if not (output/'run.json').exists():
         return {'state':'not_started', 'output':str(output)}
-    spec = json.loads((output/'run.json').read_text(encoding='utf-8'))
-    if spec['format_version'] != 1:
-        raise ValueError('Unsupported run format')
+    spec = _load_run(output)
     running = False
     if (output/'.lock').exists():
         try:
@@ -62,52 +60,35 @@ def status(output):
 
 
 def method_recipe(method):
-    from .methods import Random, AllAtOnce, StepByStep, BinarySearch, A2P
-    for cls in (Random, AllAtOnce, StepByStep, BinarySearch, A2P):
-        if type(method) is cls:
-            return {'builtin':cls.name, 'parameters':asdict(method)}
-    if type(method).__module__ == 'easyattrib_echo' and type(method).__name__ == 'Echo':
-        return {'builtin':'echo', 'parameters':asdict(method)}
+    from .methods import _builtin_name
+    name = _builtin_name(method)
+    if name is not None:
+        return {'builtin': name, 'parameters': asdict(method)}
     return getattr(method, '_easyattrib_loader', None)
 
 
 def saved_dataset(output):
-    from .schema import Case, Event, Label, Dataset
-    output = Path(output)
-    spec = json.loads((output/'run.json').read_text(encoding='utf-8'))
-    for filename, expected in spec['evaluation_hashes'].items():
-        if file_hash(output/filename) != expected:
-            raise ValueError(f'Evaluation snapshot changed: {filename}')
-    cases = tuple(Case(**{**c,'events':tuple(Event(**e) for e in c['events'])})
-                  for c in json.loads((output/'cases.json').read_text(encoding='utf-8')))
-    labels = {k:Label(**v) for k,v in json.loads((output/'labels.json').read_text(encoding='utf-8')).items()}
-    p = spec['protocol']
-    return Dataset(p['dataset'],p['dataset_version'],cases,labels,
-                   spec['dataset_provenance'],p['actor_aliases'])
+    from .storage import _load_dataset
+    return _load_dataset(output)
 
 
 def restore(output, *, method=None, model=None):
     from .experiment import Experiment
-    from .schema import Case, Event, Label, Dataset
     from .task import SingleErrorTask
-    from .methods import get_method
+    from .methods import _method_class
     from .configuration import configure_method
     from .development import load_method
     from .models import MockModel, ScriptedModel, OpenAICompatibleModel
     output = Path(output)
-    spec = json.loads((output/'run.json').read_text(encoding='utf-8'))
-    if spec['format_version'] != 1:
-        raise ValueError('Unsupported run format')
-    for filename, expected in spec['evaluation_hashes'].items():
-        if file_hash(output/filename) != expected:
-            raise ValueError(f'Evaluation snapshot changed: {filename}')
+    spec = _load_run(output)
+    dataset = _load_dataset(output, spec)
     recipe = spec.get('reconstruction', {})
     if method is None:
         m = recipe.get('method')
         if not m:
             raise ValueError('No method reconstruction recipe; supply resume(method=your_method)')
         if 'builtin' in m:
-            method = type(get_method(m['builtin']))(**m['parameters'])
+            method = _method_class(m['builtin'])(**m['parameters'])
         elif 'configured' in m:
             method = configure_method(m['configured'], base_dir=m['base_dir'])
         else:
@@ -126,7 +107,6 @@ def restore(output, *, method=None, model=None):
         else:
             raise ValueError('Custom transport requires resume(model=your_model)')
     p = spec['protocol']
-    dataset = saved_dataset(output)
     experiment = Experiment(dataset,method,model,task=SingleErrorTask.from_record(p['task']),
                             seed=p['seed'],repeats=p['repeats'],retries=spec['retries'])
     experiment.output = output

@@ -210,14 +210,28 @@ class A2P(EditableMethod):
         return self.parse(ctx.chat(self.build_messages(case)), case)
 
 
-def get_method(name, **parameters):
-    classes = {c.name: c for c in (Random, AllAtOnce, StepByStep, BinarySearch, A2P)}
-    if name == 'echo':
-        try:
-            from easyattrib_echo import Echo
-        except ImportError:
-            raise ImportError('ECHO is bundled with EasyAttrib; reinstall the complete easyattrib wheel') from None
-        return Echo(**parameters)
-    if name not in classes:
+# Internal registry: import lazily so importing EasyAttrib does not require ECHO.
+_BUILTINS = {
+    cls.name: (__name__, cls.__name__) for cls in (Random, AllAtOnce, StepByStep, BinarySearch, A2P)
+}
+_BUILTINS['echo'] = ('easyattrib_echo', 'Echo')
+
+
+def _method_class(name):
+    from importlib import import_module
+    if name not in _BUILTINS:
         raise ValueError(f'Unknown method {name!r}')
-    return classes[name](**parameters)
+    module, attribute = _BUILTINS[name]
+    return getattr(import_module(module), attribute)
+
+
+def _builtin_name(method):
+    identity = (type(method).__module__, type(method).__name__)
+    for name, target in _BUILTINS.items():
+        if identity == target and type(method) is _method_class(name):
+            return name
+    return None
+
+
+def get_method(name, **parameters):
+    return _method_class(name)(**parameters)

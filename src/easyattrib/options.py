@@ -18,7 +18,8 @@ def list_options(section=None, *, method=None, display=True):
     method: optional built-in method name, to inspect its parameters/prompt slots.
     Provider model IDs and native generation parameters are not a closed registry.
     """
-    methods=['random','all_at_once','step_by_step','binary_search','a2p','echo']
+    from .methods import _BUILTINS
+    methods = list(_BUILTINS)
     groups={
         'experiment_config':{
             'dataset':option('Dataset configuration.',required=True),
@@ -27,7 +28,7 @@ def list_options(section=None, *, method=None, display=True):
             'task':option('Optional evaluation settings.',default={}),
             'experiment':option('Optional execution settings.',default={}),
             'output':option('Run directory, relative to the experiment config.',required=True),
-            'resume':option('For run_config; run() arguments take precedence.',default=False,choices=[False,True,'auto']),
+            'resume':option('Default for run(); explicit run() arguments take precedence.',default=False,choices=[False,True,'auto']),
             'retry_failed':option('Reprocess recorded failed samples.',default=False),
             'replay_uncertain':option('Explicitly permit resending uncertain requests.',default=False)},
         'dataset':{

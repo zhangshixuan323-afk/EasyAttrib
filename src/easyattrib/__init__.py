@@ -1,5 +1,5 @@
 """EasyAttrib public API. No model credentials or network are needed at import."""
-__version__ = "0.1.6"
+__version__ = "0.1.7"
 from .schema import Case, Event, Label, Prediction, Dataset, Method
 from .task import SingleErrorTask
 from .experiment import Experiment
@@ -16,3 +16,16 @@ from .user_api import status, resume, export_prompts, create_project
 from .presentation import banner
 from .options import list_options
 
+
+# Recommended public surface. Existing top-level imports remain compatible.
+_PUBLIC_API = {
+    'experiments': ('Experiment', 'Results', 'compare', 'status', 'resume', 'list_options',
+                    'export_prompts', 'create_project'),
+    'extensions': ('Case', 'Event', 'Label', 'Prediction', 'Dataset', 'Method',
+                   'SingleErrorTask', 'OpenAICompatibleModel', 'MockModel',
+                   'EditableMethod', 'ValidationReport', 'prepare_dataset', 'demo_dataset',
+                   'get_method', 'load_method', 'validate_method', 'export_baseline',
+                   'create_method_template'),
+}
+# Compatibility exports intentionally include the historical names used by star imports.
+__all__ = ['Case', 'Event', 'Label', 'Prediction', 'Dataset', 'Method', 'SingleErrorTask', 'Experiment', 'Results', 'compare', 'OpenAICompatibleModel', 'MockModel', 'ScriptedModel', 'Random', 'AllAtOnce', 'StepByStep', 'BinarySearch', 'A2P', 'get_method', 'load_whowhen', 'load_tracertraj', 'load_traceelephant', 'demo_dataset', 'prepare_dataset', 'ConfiguredExperiment', 'configure_experiment', 'run_config', 'configure_method', 'EditableMethod', 'fill_template', 'load_method', 'create_method_template', 'export_baseline', 'validate_method', 'ValidationReport', 'status', 'resume', 'export_prompts', 'create_project', 'banner', 'list_options']

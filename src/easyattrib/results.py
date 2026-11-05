@@ -4,17 +4,16 @@ import json
 from datetime import datetime, timezone
 from uuid import uuid4
 from pathlib import Path
-from .schema import Case, Event, Label
-from .task import SingleErrorTask
-from .storage import atomic_json, read_jsonl, file_hash, digest
+from .task import SingleErrorTask, _score_repeats
+from .storage import atomic_json, read_jsonl, file_hash, digest, _load_run, _load_dataset, _verify_snapshot
 
 
 class Results:
     def __init__(self, directory):
         self.directory = Path(directory)
-        self.run = json.loads((self.directory / "run.json").read_text(encoding="utf-8"))
-        if self.run["format_version"] != 1:
-            raise ValueError("Unsupported result format")
+        self.run = _load_run(self.directory)
+        self._metrics_cache = None
+        self._prediction_hash = None
 
     def predictions(self):
         latest = {}
@@ -22,21 +21,31 @@ class Results:
             latest[row["repeat"], row["sample_id"]] = row
         return list(latest.values())
 
-    def rescore(self):
-        for name, expected in self.run["evaluation_hashes"].items():
-            if file_hash(self.directory/name) != expected:
-                raise ValueError(f"Evaluation snapshot changed: {name}")
-        raw = json.loads((self.directory / "cases.json").read_text(encoding="utf-8"))
-        cases = tuple(Case(**{**c, "events": tuple(Event(**e) for e in c["events"])}) for c in raw)
-        labels = {k: Label(**v) for k, v in json.loads((self.directory / "labels.json").read_text(encoding="utf-8")).items()}
-        protocol = self.run["protocol"]
-        task = SingleErrorTask.from_record(protocol["task"])
-        rows = self.predictions()
-        value = {"format_version": 1, "protocol_id": self.run["protocol_id"],
-                 "repeats": [task.score(cases, labels, [r for r in rows if r["repeat"] == rep], protocol["actor_aliases"])
-                             for rep in range(protocol["repeats"])]}
-        atomic_json(self.directory / "metrics.json", value)
+    def _cache_metrics(self, value):
+        self._metrics_cache = value
+        path = self.directory/'predictions.jsonl'
+        self._prediction_hash = file_hash(path) if path.exists() else None
         return value
+
+    def _current_metrics(self, *, force=False):
+        _verify_snapshot(self.directory, self.run)
+        path = self.directory/'predictions.jsonl'
+        fingerprint = file_hash(path) if path.exists() else None
+        if not force and self._metrics_cache is not None and fingerprint == self._prediction_hash:
+            return self._metrics_cache
+        dataset = _load_dataset(self.directory, self.run)
+        protocol = self.run['protocol']
+        value = _score_repeats(dataset, SingleErrorTask.from_record(protocol['task']),
+                               self.predictions(), protocol['repeats'], self.run['protocol_id'])
+        # Retain the pre-read fingerprint so a concurrent append invalidates this cache.
+        self._metrics_cache, self._prediction_hash = value, fingerprint
+        return value
+
+    def rescore(self):
+        value = self._current_metrics(force=True)
+        atomic_json(self.directory / 'metrics.json', value)
+        from copy import deepcopy
+        return deepcopy(value)
 
     def usage(self):
         ledger = read_jsonl(self.directory / "calls.jsonl")
@@ -58,7 +67,7 @@ class Results:
         return value
 
     def table(self):
-        metrics = self.rescore()["repeats"]
+        metrics = self._current_metrics()["repeats"]
         rows = []
         for repeat, values in enumerate(metrics):
             rows.append({"dataset": self.run["protocol"]["dataset"], "method": self.run["method"]["name"],

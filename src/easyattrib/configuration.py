@@ -26,6 +26,7 @@ def read_config(path):
 
 @dataclass
 class ConfiguredExperiment:
+    """Compatibility wrapper; prefer Experiment.from_config(...).run()."""
     experiment: Experiment
     output: Path
     resume: bool = False
@@ -71,7 +72,7 @@ def configure_method(spec, *, base_dir):
     return method
 
 
-def configure_experiment(config, *, base_dir=None):
+def _experiment_from_config(config, *, base_dir=None):
     """JSON paths resolve relative to their file; mappings require base_dir.
     Model-based methods require an explicit transport, including for mock runs.
     """
@@ -187,8 +188,17 @@ def configure_experiment(config, *, base_dir=None):
             saved.setdefault('prompts', {}).update({slot:(base/filename).read_text(encoding='utf-8-sig')
                                                    for slot,filename in saved.pop('prompt_files').items()})
         experiment._reconstruction = {'method':{'configured':saved, 'base_dir':str(base)}}
-    return ConfiguredExperiment(experiment, (base/config["output"]).resolve(), **flags)
+    experiment.output = output
+    experiment._run_defaults = flags
+    return experiment
+
+
+def configure_experiment(config, *, base_dir=None):
+    """Compatibility adapter for callers using the mutable job wrapper."""
+    experiment = Experiment.from_config(config, base_dir=base_dir)
+    return ConfiguredExperiment(experiment, experiment.output, **experiment._run_defaults)
 
 
 def run_config(config, *, base_dir=None):
-    return configure_experiment(config, base_dir=base_dir).run()
+    """Compatibility shortcut for Experiment.from_config(...).run()."""
+    return Experiment.from_config(config, base_dir=base_dir).run()

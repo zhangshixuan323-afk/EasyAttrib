@@ -195,10 +195,10 @@ def export_baseline(method, destination, *, name=None):
     from .methods import get_method
     from .experiment import implementation_identity
     method = get_method(method) if isinstance(method, str) else method
-    from .methods import Random, AllAtOnce, StepByStep, BinarySearch, A2P
-    known = (Random, AllAtOnce, StepByStep, BinarySearch, A2P)
-    echo = type(method).__module__ == 'easyattrib_echo' and type(method).__name__ == 'Echo'
-    if type(method) not in known and not echo:
+    from .methods import _builtin_name
+    builtin = _builtin_name(method)
+    echo = builtin == 'echo'
+    if builtin is None:
         raise ValueError('Export supports shipped baselines; distribute custom methods from their own source')
     target = Path(destination)
     identity = implementation_identity(method)

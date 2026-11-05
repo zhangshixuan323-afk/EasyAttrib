@@ -78,10 +78,11 @@ for result in results:
     'mistake_agent':'A','mistake_step':0}),encoding='utf-8')
 import yaml
 config={'dataset':{'name':'whowhen','path':'sample.json','limit':1},'method':'all_at_once',
-        'model':{'backend':'mock'},'output':'configured'}
+        'model':{'backend':'mock'},'output':'configured','resume':'auto'}
 (root/'experiment.yaml').write_text(yaml.safe_dump(config),encoding='utf-8')
 experiment=Experiment.from_config(root/'experiment.yaml')
-experiment.run(resume='auto',progress=False)
+experiment.run(progress=False)
+assert experiment.run(progress=False).usage()['api_attempts'] == 1
 (root/'sample.json').unlink()
 (root/'experiment.yaml').unlink()
 Experiment.open(root/'configured').resume(progress=False)

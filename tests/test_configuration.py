@@ -2,7 +2,9 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from easyattrib import configure_experiment, run_config
+from unittest.mock import patch
+from easyattrib import Experiment, MockModel, configure_experiment, run_config
+from easyattrib.models import ModelError
 
 
 class ConfigurationTests(unittest.TestCase):
@@ -48,3 +50,39 @@ class ConfigurationTests(unittest.TestCase):
         run_config(self.path)
         self.config.update(resume=True,experiment={'seed':99});self.save()
         with self.assertRaises(ValueError):run_config(self.path)
+
+    def test_all_entry_points_honor_configured_recovery_flags(self):
+        entries = [lambda c: Experiment.from_config(c, base_dir=self.path.parent).run(progress=False),
+                   lambda c: configure_experiment(c, base_dir=self.path.parent).run(),
+                   lambda c: run_config(c, base_dir=self.path.parent)]
+        for index, run in enumerate(entries):
+            with self.subTest(entry=index):
+                config = {**self.config, 'output': f'../runs/entry-{index}',
+                          'method': 'all_at_once', 'model': {'backend': 'mock'},
+                          'experiment': {'retries': 0}, 'resume': 'auto',
+                          'retry_failed': True, 'replay_uncertain': True}
+                with patch.object(MockModel, 'complete', side_effect=ModelError('timeout', uncertain=True)):
+                    self.assertEqual(run(config).predictions()[0]['status'], 'uncertain')
+                self.assertEqual(run(config).predictions()[0]['status'], 'ok')
+                self.assertEqual(run(config).usage()['api_attempts'], 2)
+
+    def test_explicit_false_overrides_config_defaults(self):
+        config = {**self.config, 'method': 'all_at_once', 'model': {'backend': 'mock'},
+                  'experiment': {'retries': 0}, 'resume': 'auto',
+                  'retry_failed': True, 'replay_uncertain': True}
+        experiment = Experiment.from_config(config, base_dir=self.path.parent)
+        with patch.object(MockModel, 'complete', side_effect=ModelError('timeout', uncertain=True)):
+            experiment.run(progress=False)
+        with self.assertRaises(FileExistsError):
+            experiment.run(resume=False, progress=False)
+        with patch.object(MockModel, 'complete') as request:
+            experiment.run(retry_failed=False, progress=False)
+            experiment.run(replay_uncertain=False, progress=False)
+            request.assert_not_called()
+        self.assertEqual(experiment.resume(progress=False).predictions()[0]['status'], 'ok')
+
+    def test_compatibility_job_still_allows_mutable_flags(self):
+        job = configure_experiment(self.path)
+        job.run()
+        job.resume = True
+        self.assertEqual(len(job.run().predictions()), 1)

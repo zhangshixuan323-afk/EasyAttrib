@@ -10,7 +10,8 @@ from .models import MockModel, ModelError, ParseError
 from .methods import get_method
 from .schema import Prediction
 from .storage import atomic_json, append_jsonl, read_jsonl, run_lock, digest, file_hash
-from .task import SingleErrorTask
+from .task import SingleErrorTask, _score_repeats
+from .storage import _verify_snapshot
 
 
 def implementation_identity(obj):
@@ -51,13 +52,12 @@ class Experiment:
         self.seed, self.repeats, self.retries = seed, repeats, retries
         self.output = None
         self._opened = False
+        self._run_defaults = {}
 
     @classmethod
     def from_config(cls, config, *, base_dir=None):
-        from .configuration import configure_experiment
-        job = configure_experiment(config, base_dir=base_dir)
-        job.experiment.output = job.output
-        return job.experiment
+        from .configuration import _experiment_from_config
+        return _experiment_from_config(config, base_dir=base_dir)
 
     @classmethod
     def open(cls, output):
@@ -67,6 +67,7 @@ class Experiment:
             raise ValueError('Cannot open a directory without run.json')
         instance = cls.__new__(cls)
         instance.output, instance._opened = output, True
+        instance._run_defaults = {}
         return instance
 
     def status(self, *, display=True):
@@ -80,7 +81,7 @@ class Experiment:
             show_status(state)
         return state
 
-    def resume(self, *, retry_failed=False, replay_uncertain=False, progress=True, method=None, model=None):
+    def resume(self, *, retry_failed=None, replay_uncertain=None, progress=True, method=None, model=None):
         if self.output is None:
             raise ValueError('No output directory; use from_config or open first')
         if self._opened:
@@ -105,13 +106,21 @@ class Experiment:
                 self._display = RunProgress()
             self._display.update(state)
 
-    def run(self, output=None, *, resume=False, retry_failed=False, replay_uncertain=False, progress=True):
+    def run(self, output=None, *, resume=None, retry_failed=None, replay_uncertain=None, progress=True):
         """Use a new directory for an independent experiment; resume replays saved calls.
 
+        None inherits configuration defaults (False without a config); explicit
+        arguments, including False, override them.
         retry_failed re-executes failed methods, reuses completed responses and
         permits a new attempt for recorded known failures. An
         uncertain request is never sent again without replay_uncertain=True.
         """
+        defaults = self._run_defaults
+        resume = defaults.get('resume', False) if resume is None else resume
+        retry_failed = defaults.get('retry_failed', False) if retry_failed is None else retry_failed
+        replay_uncertain = defaults.get('replay_uncertain', False) if replay_uncertain is None else replay_uncertain
+        if type(retry_failed) is not bool or type(replay_uncertain) is not bool:
+            raise ValueError('retry_failed and replay_uncertain must be booleans or None')
         if self._opened:
             if output is not None and Path(output).resolve() != self.output:
                 raise ValueError('Opened experiments cannot be redirected to another directory')
@@ -170,7 +179,7 @@ class Experiment:
                     "model": self.model.configuration(), "seed": self.seed, "repeats": self.repeats,
                     "missing_policy": "count_wrong", "input_policy": "paper_method_no_extra_truncation"}
         from .lifecycle import method_recipe
-        spec = {"format_version": 1, "easyattrib_version": "0.1.6", "python": platform.python_version(),
+        spec = {"format_version": 1, "easyattrib_version": "0.1.7", "python": platform.python_version(),
                 "protocol": protocol, "protocol_id": digest(protocol),
                 "method": implementation_identity(self.method), "model_implementation": implementation_identity(self.model),
                 "engine_hashes": {p.name: file_hash(p) for p in sorted(Path(__file__).parent.glob("*.py"))},
@@ -184,9 +193,7 @@ class Experiment:
             existing = json.loads((output / "run.json").read_text(encoding="utf-8"))
             if existing["fingerprint"] != fingerprint:
                 raise ValueError("Configuration, code, dataset, or model changed; use a new run directory")
-            for name, expected in existing["evaluation_hashes"].items():
-                if file_hash(output / name) != expected:
-                    raise ValueError(f"Evaluation snapshot changed: {name}")
+            _verify_snapshot(output, existing)
         else:
             # These are evaluation-only files. They are never passed to methods.
             atomic_json(output / "cases.json", snapshots["cases"])
@@ -197,6 +204,7 @@ class Experiment:
         rows = read_jsonl(output / "predictions.jsonl", repair=True)
         known = {(r["repeat"], r["sample_id"]): r for r in rows}
         self._report_progress()
+        metrics = None
         for repeat in range(self.repeats):
             for case in visible:
                 key = repeat, case.id
@@ -225,22 +233,22 @@ class Experiment:
                 append_jsonl(output / "predictions.jsonl", row)
                 known[key] = row
                 # Checkpoint metrics retain unfinished cases in the denominator.
-                self._metrics(output, known)
+                metrics = self._metrics(output, known)
                 self._report_progress()
         # Even random-only runs have a complete, empty call ledger.
         (output / "calls.jsonl").touch(exist_ok=True)
-        self._metrics(output, known)
+        if metrics is None:
+            metrics = self._metrics(output, known)
         from .results import Results
         result = Results(output)
+        result._cache_metrics(metrics)
         result.save_report(output/'report.md')
         result.save_report(output/'report.csv')
         self._last_report = result.save_attempt_report()
         return result
 
     def _metrics(self, output, known):
-        metrics = [self.task.score(self.dataset.cases, self.dataset.labels,
-                                  [r for (rep, _), r in known.items() if rep == repeat], self.dataset.actor_aliases)
-                   for repeat in range(self.repeats)]
-        spec = json.loads((output / "run.json").read_text(encoding="utf-8"))
-        atomic_json(output / "metrics.json", {"format_version": 1, "protocol_id": spec["protocol_id"], "repeats": metrics})
-
+        spec = json.loads((output / 'run.json').read_text(encoding='utf-8'))
+        metrics = _score_repeats(self.dataset, self.task, known.values(), self.repeats, spec['protocol_id'])
+        atomic_json(output / 'metrics.json', metrics)
+        return metrics
