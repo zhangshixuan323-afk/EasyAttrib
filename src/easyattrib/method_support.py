@@ -1,17 +1,18 @@
 """Shared editing and snapshot helpers; algorithms remain in their method classes."""
+
 from copy import deepcopy
 from dataclasses import dataclass, field, fields, replace
 import re
 from .storage import digest
 
-_FIELD = re.compile(r'\{\{([a-zA-Z_][a-zA-Z_0-9]*)\}\}')
+_FIELD = re.compile(r"\{\{([a-zA-Z_][a-zA-Z_0-9]*)\}\}")
 
 
 def fill_template(template, values):
     """One-pass replacement: trace text is never interpreted as template syntax."""
     missing = set(_FIELD.findall(template)) - set(values)
     if missing:
-        raise ValueError(f'Unknown template variables: {sorted(missing)}')
+        raise ValueError(f"Unknown template variables: {sorted(missing)}")
     return _FIELD.sub(lambda match: str(values[match[1]]), template)
 
 
@@ -31,18 +32,18 @@ class EditableMethod:
 
     def __post_init__(self):
         if not isinstance(self.prompts, dict) or not isinstance(self.origin, dict):
-            raise ValueError('prompts and origin must be mappings')
-        object.__setattr__(self, 'prompts', deepcopy(self.prompts))
-        object.__setattr__(self, 'origin', deepcopy(self.origin))
+            raise ValueError("prompts and origin must be mappings")
+        object.__setattr__(self, "prompts", deepcopy(self.prompts))
+        object.__setattr__(self, "origin", deepcopy(self.origin))
         unknown = set(self.prompts) - set(self.default_prompts())
         if unknown:
-            raise ValueError(f'Unknown prompt slots: {sorted(unknown)}')
+            raise ValueError(f"Unknown prompt slots: {sorted(unknown)}")
         for key, value in self.prompt_templates().items():
             if not isinstance(value, str) or not value.strip():
-                raise ValueError(f'Prompt {key} must be a nonempty string')
+                raise ValueError(f"Prompt {key} must be a nonempty string")
             missing = set(_FIELD.findall(value)) - self.prompt_variables_for(key)
             if missing:
-                raise ValueError(f'Prompt {key}: unknown variables {sorted(missing)}')
+                raise ValueError(f"Prompt {key}: unknown variables {sorted(missing)}")
 
     def prompt_templates(self):
         return {**self.default_prompts(), **self.prompts}
@@ -51,14 +52,29 @@ class EditableMethod:
         return fill_template(self.prompt_templates()[slot], values)
 
     def configuration(self):
-        parameters = {f.name: deepcopy(getattr(self, f.name)) for f in fields(self)
-                      if f.name not in {'name', 'version', 'prompts', 'origin'}}
+        parameters = {
+            f.name: deepcopy(getattr(self, f.name))
+            for f in fields(self)
+            if f.name not in {"name", "version", "prompts", "origin"}
+        }
         prompts = self.prompt_templates()
-        return {'parameters': parameters, 'prompts': prompts,
-                'prompt_hash': digest(prompts), 'origin': deepcopy(self.origin)}
+        return {
+            "parameters": parameters,
+            "prompts": prompts,
+            "prompt_hash": digest(prompts),
+            "origin": deepcopy(self.origin),
+        }
 
     def with_overrides(self, *, name=None, prompts=None, **parameters):
-        origin = {'name': self.name, 'version': self.version,
-                  'configuration_hash': digest(self.configuration())}
-        return replace(self, name=name or self.name+'-variant', origin=origin,
-                       prompts={**self.prompts, **(prompts or {})}, **parameters)
+        origin = {
+            "name": self.name,
+            "version": self.version,
+            "configuration_hash": digest(self.configuration()),
+        }
+        return replace(
+            self,
+            name=name or self.name + "-variant",
+            origin=origin,
+            prompts={**self.prompts, **(prompts or {})},
+            **parameters,
+        )

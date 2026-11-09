@@ -14,11 +14,11 @@ retain their original code fingerprint requirements.
 
 ## Batch 2: maintainability and scale (items 6-10)
 
-- [ ] 6. Centralize reconstruction and configuration phases.
-- [ ] 7. Bound method source identity.
-- [ ] 8. Index ledger and avoid per-sample full reads/scoring.
-- [ ] 9. Public types and method tracebacks.
-- [ ] 10. Formatting, static checks and isolated wheel CI.
+- [x] 6. Centralize reconstruction and configuration phases.
+- [x] 7. Bound method source identity.
+- [x] 8. Index ledger and avoid per-sample full reads/scoring.
+- [x] 9. Public types and method tracebacks.
+- [x] 10. Formatting, static checks and isolated wheel CI.
 
 ## Batch 3: research workflow (items 11-13)
 
@@ -27,3 +27,5 @@ retain their original code fingerprint requirements.
 - [ ] 13. Pinned recipe and quickstart documentation.
 
 Batch 1 validation: 89 offline tests passed; git diff --check passed.
+
+Batch 2 validation: 92 offline tests passed; Ruff format/check passed; mypy public contract checks passed; freshly built wheel installed in isolation and passed all six method, export, resume and configuration smoke checks with no model network calls.

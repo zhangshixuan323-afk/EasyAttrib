@@ -1,6 +1,27 @@
 """Public, immutable inference inputs. Attribution labels are separate objects."""
+
 from dataclasses import dataclass, field, asdict, replace
-from typing import Protocol
+from typing import Protocol, TypeAlias, TYPE_CHECKING, Any
+import random
+
+if TYPE_CHECKING:
+    from .models import ModelResponse
+
+JSONValue: TypeAlias = str | int | float | bool | None | list["JSONValue"] | dict[str, "JSONValue"]
+
+
+class Context(Protocol):
+    rng: random.Random
+
+    def chat(self, messages: list[dict[str, str]], **parameters: Any) -> str: ...
+
+
+class Model(Protocol):
+    def configuration(self) -> dict: ...
+
+    def redact(self, value: Any) -> Any: ...
+
+    def complete(self, messages: list[dict[str, str]], **parameters: Any) -> "ModelResponse": ...
 
 
 @dataclass(frozen=True)
@@ -48,7 +69,7 @@ class Prediction:
     event_id: str | None = None
     reason: str = ""
     status: str = "ok"
-    details: dict = field(default_factory=dict)
+    details: dict[str, JSONValue] = field(default_factory=dict)
 
     @classmethod
     def abstain(cls, reason="No decisive error found"):
@@ -61,7 +82,7 @@ class Method(Protocol):
 
     def configuration(self) -> dict: ...
 
-    def predict(self, case: Case, ctx) -> Prediction: ...
+    def predict(self, case: Case, ctx: Context) -> Prediction: ...
 
 
 @dataclass
@@ -82,10 +103,14 @@ class Dataset:
         if set(ids) != set(self.labels):
             raise ValueError("Every case must have exactly one label")
         from .task import SingleErrorTask
+
         task = SingleErrorTask()
         for case in self.cases:
             label = self.labels[case.id]
-            if task.validate(Prediction(label.actor, label.event_id), case, self.actor_aliases) != "ok":
+            if (
+                task.validate(Prediction(label.actor, label.event_id), case, self.actor_aliases)
+                != "ok"
+            ):
                 raise ValueError(f"Invalid label mapping for {case.id}")
 
     def subset(self, ids):
@@ -93,6 +118,11 @@ class Dataset:
         if not ids or len(set(ids)) != len(ids) or not set(ids) <= set(self.labels):
             raise ValueError("Subset IDs must be nonempty, unique and present")
         cases = {c.id: c for c in self.cases}
-        return Dataset(self.name, self.version, tuple(cases[i] for i in ids),
-                       {i: self.labels[i] for i in ids}, self.provenance, self.actor_aliases)
-
+        return Dataset(
+            self.name,
+            self.version,
+            tuple(cases[i] for i in ids),
+            {i: self.labels[i] for i in ids},
+            self.provenance,
+            self.actor_aliases,
+        )

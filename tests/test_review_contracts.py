@@ -1,12 +1,22 @@
 """Regression coverage for public entry points and persisted run semantics."""
+
 import json
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from easyattrib import (Dataset, Experiment, Label, MockModel, Prediction, Results,
-                        SingleErrorTask, demo_dataset, validate_method)
+from easyattrib import (
+    Dataset,
+    Experiment,
+    Label,
+    MockModel,
+    Prediction,
+    Results,
+    SingleErrorTask,
+    demo_dataset,
+    validate_method,
+)
 from easyattrib.storage import read_jsonl, run_lock
 
 
@@ -38,26 +48,35 @@ class ContractTests(unittest.TestCase):
         class CustomTask(SingleErrorTask):
             def score(self, *args, **kwargs):
                 return {}
+
         with self.assertRaisesRegex(ValueError, "built-in SingleErrorTask"):
             Experiment(self.data, task=CustomTask())
         result = Experiment(self.data).run(self.root / "run", progress=False)
         metrics = result.rescore()
         self.assertEqual(metrics, Results(result.directory).rescore())
-        self.assertEqual(metrics, Experiment.open(result.directory).resume(progress=False).rescore())
+        self.assertEqual(
+            metrics, Experiment.open(result.directory).resume(progress=False).rescore()
+        )
 
     def test_explicit_model_and_method_metadata(self):
         with self.assertRaisesRegex(ValueError, "model is required"):
             Experiment(self.data, "a2p")
+
         class MissingMetadata:
             def predict(self, case, ctx):
                 return Prediction("Solver", "e20")
+
         with self.assertRaisesRegex(ValueError, "name"):
             Experiment(self.data, MissingMetadata(), MockModel())
         self.assertFalse(validate_method(MissingMetadata()).ok)
 
     def test_invalid_options_fail_before_data_preparation(self):
-        config = {"dataset": {"name": "whowhen"}, "method": "random",
-                  "experiment": {"repeats": 0}, "output": "run"}
+        config = {
+            "dataset": {"name": "whowhen"},
+            "method": "random",
+            "experiment": {"repeats": 0},
+            "output": "run",
+        }
         with patch("easyattrib.data_preparation.prepare_dataset") as prepare:
             with self.assertRaises(ValueError):
                 Experiment.from_config(config, base_dir=self.root)
@@ -72,6 +91,7 @@ class ContractTests(unittest.TestCase):
         # Agent and event are deliberately independent axes.
         Dataset("x", "1", self.data.cases, {"demo-1": Label("Planner", "e20")})
         from dataclasses import replace
+
         case = self.data.cases[0]
         events = tuple(replace(e, attributable=False) if e.id == "e20" else e for e in case.events)
         with self.assertRaises(ValueError):
@@ -79,20 +99,28 @@ class ContractTests(unittest.TestCase):
 
     def test_invalid_output_recorded_and_next_sample_continues(self):
         from dataclasses import replace
-        data = Dataset("two", "1", (self.data.cases[0], replace(self.data.cases[0], id="second")),
-                       {"demo-1": self.data.labels["demo-1"], "second": self.data.labels["demo-1"]})
+
+        data = Dataset(
+            "two",
+            "1",
+            (self.data.cases[0], replace(self.data.cases[0], id="second")),
+            {"demo-1": self.data.labels["demo-1"], "second": self.data.labels["demo-1"]},
+        )
         for index, details in enumerate(({"x": {1, 2}}, {"x": float("nan")}, {"x": float("inf")})):
             method = ExampleMethod(details)
             self.assertFalse(validate_method(method, data).ok)
-            result = Experiment(data, method, MockModel()).run(self.root / str(index), progress=False)
+            result = Experiment(data, method, MockModel()).run(
+                self.root / str(index), progress=False
+            )
             rows = result.predictions()
             self.assertEqual(len(rows), 2)
             self.assertTrue(all(row["status"] == "method_failed" for row in rows))
             self.assertTrue(all(row["prediction"] is None for row in rows))
 
     def test_aliases_share_validation_and_execution(self):
-        data = Dataset("aliases", "1", self.data.cases, self.data.labels,
-                       actor_aliases={"Alias": "Solver"})
+        data = Dataset(
+            "aliases", "1", self.data.cases, self.data.labels, actor_aliases={"Alias": "Solver"}
+        )
         method = ExampleMethod(actor="Alias")
         self.assertTrue(validate_method(method, data).ok)
         self.assertTrue(validate_method(method, data.cases, actor_aliases=data.actor_aliases).ok)

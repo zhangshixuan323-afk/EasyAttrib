@@ -1,4 +1,5 @@
 """Single-decisive-error protocol, validation and deterministic scoring."""
+
 from collections import Counter
 from dataclasses import dataclass, asdict
 import json
@@ -21,7 +22,7 @@ class SingleErrorTask:
     def from_record(cls, values):
         """Read historical task records; the removed profile label has no scoring effect."""
         values = dict(values)
-        values.pop('profile', None)
+        values.pop("profile", None)
         return cls(**values)
 
     def input(self, case):
@@ -39,7 +40,10 @@ class SingleErrorTask:
             raise ValueError("Methods must return Prediction")
         if not isinstance(prediction.reason, str) or not isinstance(prediction.details, dict):
             raise ValueError("Prediction reason must be text and details must be a dictionary")
-        if any(value is not None and not isinstance(value, str) for value in (prediction.actor, prediction.event_id)):
+        if any(
+            value is not None and not isinstance(value, str)
+            for value in (prediction.actor, prediction.event_id)
+        ):
             raise ValueError("Prediction actor and event_id must be strings or None")
         json.dumps(asdict(prediction), allow_nan=False)
         if prediction.status == "abstained":
@@ -47,8 +51,10 @@ class SingleErrorTask:
         if prediction.status != "ok":
             raise ValueError("Method status must be ok or abstained")
         actors = {self.normalize(e.actor, aliases) for e in case.events if e.attributable}
-        if (prediction.event_id not in {e.id for e in case.events if e.attributable}
-                or self.normalize(prediction.actor, aliases) not in actors):
+        if (
+            prediction.event_id not in {e.id for e in case.events if e.attributable}
+            or self.normalize(prediction.actor, aliases) not in actors
+        ):
             return "invalid_prediction"
         return "ok"
 
@@ -79,22 +85,35 @@ class SingleErrorTask:
             distances.append(distance)
             tolerant += distance <= self.step_tolerance
         n = len(cases)
-        return {"n": n, "status_counts": dict(counts), "agent_correct": agent,
-                "step_correct": step, "joint_correct": joint,
-                "agent_accuracy": agent/n, "step_accuracy": step/n, "joint_accuracy": joint/n,
-                "valid_prediction_rate": counts["ok"]/n,
-                'step_mae':sum(distances)/len(distances) if distances else None,
-                'step_mae_n':len(distances),
-                **{f'step_within_{k}_accuracy':sum(d<=k for d in distances)/n for k in (1,3,5)},
-                "step_tolerance": self.step_tolerance, "step_tolerance_unit": "event ordinal distance",
-                "step_within_k_accuracy": tolerant/n, "scorer": self.version}
-
+        return {
+            "n": n,
+            "status_counts": dict(counts),
+            "agent_correct": agent,
+            "step_correct": step,
+            "joint_correct": joint,
+            "agent_accuracy": agent / n,
+            "step_accuracy": step / n,
+            "joint_accuracy": joint / n,
+            "valid_prediction_rate": counts["ok"] / n,
+            "step_mae": sum(distances) / len(distances) if distances else None,
+            "step_mae_n": len(distances),
+            **{f"step_within_{k}_accuracy": sum(d <= k for d in distances) / n for k in (1, 3, 5)},
+            "step_tolerance": self.step_tolerance,
+            "step_tolerance_unit": "event ordinal distance",
+            "step_within_k_accuracy": tolerant / n,
+            "scorer": self.version,
+        }
 
 
 def _score_repeats(dataset, task, rows, repeats, protocol_id):
     groups = [[] for _ in range(repeats)]
     for row in rows:
-        groups[row['repeat']].append(row)
-    return {'format_version': 1, 'protocol_id': protocol_id,
-            'repeats': [task.score(dataset.cases, dataset.labels, group, dataset.actor_aliases)
-                        for group in groups]}
+        groups[row["repeat"]].append(row)
+    return {
+        "format_version": 1,
+        "protocol_id": protocol_id,
+        "repeats": [
+            task.score(dataset.cases, dataset.labels, group, dataset.actor_aliases)
+            for group in groups
+        ],
+    }

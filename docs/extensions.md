@@ -66,3 +66,21 @@ with finite numbers. Invalid outputs become sample failures; storage failures st
 execution. Gold actor and event each belong to the attributable output space, but
 may refer to different events. `reveal_answer` accepts actual booleans only.
 Rescoring and report writes reject an active writer through the same run lock.
+
+
+## Source identity and diagnostics
+
+Standalone methods hash their defining modules, including inherited implementations.
+Package methods hash their package tree. To define a narrower dependency boundary,
+implement `source_files()` returning an ordered list of helper/prompt/resource paths;
+defining class modules are always included. Unrelated sibling scripts beside a
+standalone method are excluded. Framework hashes are recorded separately.
+
+`Context` exposes `rng` and `chat`; `Model` exposes `configuration`, `redact` and
+`complete`. See `tests/typing_contract.py` for a statically checked method example.
+Method failures include a redacted traceback without local variable values.
+
+Active runs load the call ledger once and update its index and progress counters
+incrementally. Metrics checkpoints occur at geometrically increasing sample counts;
+all predictions are durable after each sample, and final/offline metrics are exact.
+A metrics checkpoint may lag the prediction log during an interrupted run.

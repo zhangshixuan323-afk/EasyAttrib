@@ -1,21 +1,31 @@
 """Offline scoring, inspection and comparison; never calls a model."""
+
 import csv
 import json
 from datetime import datetime, timezone
 from uuid import uuid4
 from pathlib import Path
 from .task import SingleErrorTask, _score_repeats
-from .storage import run_lock, atomic_json, read_jsonl, file_hash, digest, _load_run, _load_dataset, _verify_snapshot
+from .storage import (
+    run_lock,
+    atomic_json,
+    read_jsonl,
+    file_hash,
+    digest,
+    _load_run,
+    _load_dataset,
+    _verify_snapshot,
+)
 
 
 class Results:
-    def __init__(self, directory):
+    def __init__(self, directory: str | Path) -> None:
         self.directory = Path(directory)
         self.run = _load_run(self.directory)
         self._metrics_cache = None
         self._prediction_hash = None
 
-    def predictions(self):
+    def predictions(self) -> list[dict]:
         latest = {}
         for row in read_jsonl(self.directory / "predictions.jsonl"):
             latest[row["repeat"], row["sample_id"]] = row
@@ -23,70 +33,115 @@ class Results:
 
     def _cache_metrics(self, value):
         self._metrics_cache = value
-        path = self.directory/'predictions.jsonl'
+        path = self.directory / "predictions.jsonl"
         self._prediction_hash = file_hash(path) if path.exists() else None
         return value
 
     def _current_metrics(self, *, force=False):
         _verify_snapshot(self.directory, self.run)
-        path = self.directory/'predictions.jsonl'
+        path = self.directory / "predictions.jsonl"
         fingerprint = file_hash(path) if path.exists() else None
         if not force and self._metrics_cache is not None and fingerprint == self._prediction_hash:
             return self._metrics_cache
         dataset = _load_dataset(self.directory, self.run)
-        protocol = self.run['protocol']
-        value = _score_repeats(dataset, SingleErrorTask.from_record(protocol['task']),
-                               self.predictions(), protocol['repeats'], self.run['protocol_id'])
+        protocol = self.run["protocol"]
+        value = _score_repeats(
+            dataset,
+            SingleErrorTask.from_record(protocol["task"]),
+            self.predictions(),
+            protocol["repeats"],
+            self.run["protocol_id"],
+        )
         # Retain the pre-read fingerprint so a concurrent append invalidates this cache.
         self._metrics_cache, self._prediction_hash = value, fingerprint
         return value
 
-    def rescore(self):
+    def rescore(self) -> dict:
         with run_lock(self.directory):
             value = self._current_metrics(force=True)
-            atomic_json(self.directory / 'metrics.json', value)
+            atomic_json(self.directory / "metrics.json", value)
         from copy import deepcopy
+
         return deepcopy(value)
 
-    def usage(self):
+    def usage(self) -> dict:
         ledger = read_jsonl(self.directory / "calls.jsonl")
         completions = [r for r in ledger if r["state"] == "completed"]
         latest = {}
         for r in ledger:
             latest[r["call_id"]] = r
         token_keys = ("prompt_tokens", "completion_tokens", "total_tokens")
-        value = {"api_attempts": sum(r["state"] == "started" for r in ledger),
-                 "completed_responses": len(completions),
-                 "uncertain_calls": sum(r["state"] == "started" or r.get("uncertain", False) for r in latest.values()),
-                 "cost": 0.0 if not ledger else None,
-                 "elapsed_model_seconds": sum(r.get("elapsed_seconds", 0) for r in ledger if r["state"] != "started")}
+        value = {
+            "api_attempts": sum(r["state"] == "started" for r in ledger),
+            "completed_responses": len(completions),
+            "uncertain_calls": sum(
+                r["state"] == "started" or r.get("uncertain", False) for r in latest.values()
+            ),
+            "cost": 0.0 if not ledger else None,
+            "elapsed_model_seconds": sum(
+                r.get("elapsed_seconds", 0) for r in ledger if r["state"] != "started"
+            ),
+        }
         for key in token_keys:
             reported = [r["response"]["usage"].get(key) for r in completions]
-            value[key] = sum(reported) if all(isinstance(v, (int, float)) for v in reported) else None
-        if completions and all(r["response"]["cost"] is not None for r in completions) and not value["uncertain_calls"]:
+            value[key] = (
+                sum(reported) if all(isinstance(v, (int, float)) for v in reported) else None
+            )
+        if (
+            completions
+            and all(r["response"]["cost"] is not None for r in completions)
+            and not value["uncertain_calls"]
+        ):
             value["cost"] = sum(r["response"]["cost"] for r in completions)
         return value
 
-    def table(self):
+    def table(self) -> list[dict]:
         metrics = self._current_metrics()["repeats"]
         rows = []
         for repeat, values in enumerate(metrics):
-            rows.append({"dataset": self.run["protocol"]["dataset"], "method": self.run["method"]["name"],
-                         "method_id": digest(self.run['method'])[:16],
-                         "method_version": self.run['method']['version'],
-                         "repeat": repeat, "n": values["n"],
-                         **{k: values[k] for k in ("agent_accuracy", "step_accuracy", "joint_accuracy", "valid_prediction_rate",
-                            'step_mae','step_mae_n','step_within_1_accuracy','step_within_3_accuracy','step_within_5_accuracy',
-                            'step_tolerance','step_within_k_accuracy')},
-                         "protocol_id": self.run["protocol_id"]})
+            rows.append(
+                {
+                    "dataset": self.run["protocol"]["dataset"],
+                    "method": self.run["method"]["name"],
+                    "method_id": digest(self.run["method"])[:16],
+                    "method_version": self.run["method"]["version"],
+                    "repeat": repeat,
+                    "n": values["n"],
+                    **{
+                        k: values[k]
+                        for k in (
+                            "agent_accuracy",
+                            "step_accuracy",
+                            "joint_accuracy",
+                            "valid_prediction_rate",
+                            "step_mae",
+                            "step_mae_n",
+                            "step_within_1_accuracy",
+                            "step_within_3_accuracy",
+                            "step_within_5_accuracy",
+                            "step_tolerance",
+                            "step_within_k_accuracy",
+                        )
+                    },
+                    "protocol_id": self.run["protocol_id"],
+                }
+            )
         return rows
 
-    def inspect(self, sample_id, repeat=0):
-        rows = [r for r in self.predictions() if r["sample_id"] == sample_id and r["repeat"] == repeat]
+    def inspect(self, sample_id: str, repeat: int = 0) -> dict:
+        rows = [
+            r for r in self.predictions() if r["sample_id"] == sample_id and r["repeat"] == repeat
+        ]
         if not rows:
             raise KeyError(sample_id)
-        return {"prediction": rows[0], "calls": [r for r in read_jsonl(self.directory / "calls.jsonl")
-                                                  if r["sample_id"] == f"repeat-{repeat}/{sample_id}"]}
+        return {
+            "prediction": rows[0],
+            "calls": [
+                r
+                for r in read_jsonl(self.directory / "calls.jsonl")
+                if r["sample_id"] == f"repeat-{repeat}/{sample_id}"
+            ],
+        }
 
     def save_report(self, path):
         with run_lock(self.directory):
@@ -101,27 +156,42 @@ class Results:
 
     def _save_attempt_report(self):
         """A unique readable report for each successful run/resume invocation."""
-        stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ')
-        path = self.directory/'reports'/f'{stamp}-{uuid4().hex[:8]}.md'
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
+        path = self.directory / "reports" / f"{stamp}-{uuid4().hex[:8]}.md"
         self._save_report(path)  # Metrics first, including denominators and MAE coverage.
-        expected = [(repeat,sid) for repeat in range(self.run['protocol']['repeats'])
-                    for sid in self.run['protocol']['sample_ids']]
-        actual = {(row['repeat'],row['sample_id']):row for row in self.predictions()}
-        with path.open('a',encoding='utf-8') as stream:
-            stream.write('\nStep distances use original event order. MAE uses valid predictions only; '
-                         'MAE N reports its denominator. Accuracy and tolerance metrics use all samples.\n')
-            for repeat,sid in expected:
-                row = actual.get((repeat,sid),{'sample_id':sid,'repeat':repeat,'status':'unfinished'})
+        expected = [
+            (repeat, sid)
+            for repeat in range(self.run["protocol"]["repeats"])
+            for sid in self.run["protocol"]["sample_ids"]
+        ]
+        actual = {(row["repeat"], row["sample_id"]): row for row in self.predictions()}
+        with path.open("a", encoding="utf-8") as stream:
+            stream.write(
+                "\nStep distances use original event order. MAE uses valid predictions only; "
+                "MAE N reports its denominator. Accuracy and tolerance metrics use all samples.\n"
+            )
+            for repeat, sid in expected:
+                row = actual.get(
+                    (repeat, sid), {"sample_id": sid, "repeat": repeat, "status": "unfinished"}
+                )
                 # Indent JSON rather than interpreting model output as Markdown/HTML.
-                stream.write(f'\n## Sample / repeat {repeat+1}\n\n')
-                stream.write('\n'.join('    '+line for line in json.dumps(row,ensure_ascii=False,indent=2).splitlines())+'\n')
+                stream.write(f"\n## Sample / repeat {repeat + 1}\n\n")
+                stream.write(
+                    "\n".join(
+                        "    " + line
+                        for line in json.dumps(row, ensure_ascii=False, indent=2).splitlines()
+                    )
+                    + "\n"
+                )
         return path
 
 
 def compare(results, output=None):
     results = [r if isinstance(r, Results) else Results(r) for r in results]
     if not results or len({r.run["protocol_id"] for r in results}) != 1:
-        raise ValueError("Compare only identical protocols; group different datasets or settings separately")
+        raise ValueError(
+            "Compare only identical protocols; group different datasets or settings separately"
+        )
     rows = [row for r in results for row in r.table()]
     if output:
         export(rows, output)
@@ -138,11 +208,12 @@ def export(rows, path):
             writer.writeheader()
             writer.writerows(rows)
         elif path.suffix.lower() == ".md":
+
             def cell(value):
                 return str(value).replace("|", "\\|").replace("\n", " ")
+
             f.write("| " + " | ".join(keys) + " |\n| " + " | ".join("---" for _ in keys) + " |\n")
             for row in rows:
                 f.write("| " + " | ".join(cell(row[k]) for k in keys) + " |\n")
         else:
             raise ValueError("Report extension must be .csv or .md")
-

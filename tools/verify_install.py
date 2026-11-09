@@ -17,18 +17,21 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--output',default='verification/install.json')
     parser.add_argument('--wheel',help='Explicit wheel path for an isolated packaging check')
+    parser.add_argument('--allow-index', action='store_true', help='Allow dependency downloads in CI')
     args=parser.parse_args()
     version=tomllib.loads((ROOT/'pyproject.toml').read_text())['project']['version']
     with patch('os.mkdir',inherited):
         with tempfile.TemporaryDirectory(prefix='easyattrib-install-',dir=ROOT) as folder:
             target=Path(folder)/'site'
             from pip._internal.cli.main import main
-            status=main(['install','--no-index','--find-links',str(ROOT/'.tools/wheels'),
+            status=main(['install', *([] if args.allow_index else ['--no-index','--find-links',str(ROOT/'.tools/wheels')]),
                          '--no-compile','--disable-pip-version-check',
                          '--target',str(target),args.wheel or str(ROOT/'dist'/f'easyattrib-{version}-py3-none-any.whl')])
             if status:raise SystemExit(status)
             script='''
 import sys, json
+from unittest.mock import patch
+patch("socket.socket.connect", side_effect=AssertionError("Wheel smoke test is offline")).start()
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 import easyattrib, easyattrib_echo

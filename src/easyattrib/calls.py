@@ -1,28 +1,69 @@
 """Run-scoped request ledger. Separate repeats and repeated identical prompts stay independent."""
+
 from dataclasses import asdict
+from collections import defaultdict
 import random
 import time
 from .models import ModelError, ModelResponse, ParseError, UncertainCall
 from .storage import append_jsonl, digest, read_jsonl
 
 
+class CallLedger:
+    """One in-memory index per active run; the append-only file remains authoritative."""
+
+    def __init__(self, path):
+        self.path = path
+        self.by_call = defaultdict(list)
+        self.completed_responses = 0
+        self.unconfirmed_requests = 0
+        for record in read_jsonl(path, repair=True):
+            self.remember(record)
+
+    @staticmethod
+    def uncertain(record):
+        return record["state"] == "started" or record.get("uncertain", False)
+
+    def remember(self, record):
+        history = self.by_call[record["call_id"]]
+        if history:
+            self.unconfirmed_requests -= int(self.uncertain(history[-1]))
+        history.append(record)
+        self.completed_responses += int(record["state"] == "completed")
+        self.unconfirmed_requests += int(self.uncertain(record))
+
+    def append(self, record):
+        append_jsonl(self.path, record)
+        self.remember(record)
+
+
 class CallContext:
-    def __init__(self, model, path, sample_id, seed, *, retries=2, retry_failed=False, replay_uncertain=False):
+    def __init__(
+        self,
+        model,
+        path,
+        sample_id,
+        seed,
+        *,
+        retries=2,
+        retry_failed=False,
+        replay_uncertain=False,
+        ledger=None,
+    ):
         self.model, self.path, self.sample_id = model, path, sample_id
         self.rng = random.Random(seed)
         self.index = 0
         self.retries, self.replay_uncertain = retries, replay_uncertain
         self.retry_failed = retry_failed
-        self.ledger = read_jsonl(path, repair=True)
+        self.ledger = ledger if ledger is not None else CallLedger(path)
 
     def chat(self, messages, **parameters):
         index = self.index
         self.index += 1
         call_id = f"{self.sample_id}:{index}"
         request = {"messages": messages, "parameters": parameters}
-        model_parameters = self.model.configuration().get('parameters', {})
+        model_parameters = self.model.configuration().get("parameters", {})
         fingerprint = digest(request)
-        records = [r for r in self.ledger if r["call_id"] == call_id]
+        records = self.ledger.by_call.get(call_id, [])
         if records:
             if any(r["request_hash"] != fingerprint for r in records):
                 raise ValueError("Resumed method produced a different request")
@@ -33,45 +74,80 @@ class CallContext:
             last = records[-1]
             uncertain = last["state"] == "started" or last.get("uncertain", False)
             if uncertain and not self.replay_uncertain:
-                raise UncertainCall("Previous request completion is unknown; explicitly allow a new attempt", uncertain=True)
+                raise UncertainCall(
+                    "Previous request completion is unknown; explicitly allow a new attempt",
+                    uncertain=True,
+                )
             if not uncertain and not self.retry_failed:
                 raise ModelError(last.get("error", "Saved model failure"))
-        if hasattr(self.model, 'ensure_credentials'):
+        if hasattr(self.model, "ensure_credentials"):
             self.model.ensure_credentials()
+        previous_attempts = len(records)
         for attempt in range(self.retries + 1):
-            base = {"call_id": call_id, "request_hash": fingerprint, "sample_id": self.sample_id,
-                    "call_index": index, "attempt": len(records) + attempt,
-                    "time": time.time()}
-            self._write({**base, "state": "started", "request": request,
-                         "submitted_parameters": {**model_parameters, **parameters}})
+            base = {
+                "call_id": call_id,
+                "request_hash": fingerprint,
+                "sample_id": self.sample_id,
+                "call_index": index,
+                "attempt": previous_attempts + attempt,
+                "time": time.time(),
+            }
+            self._write(
+                {
+                    **base,
+                    "state": "started",
+                    "request": request,
+                    "submitted_parameters": {**model_parameters, **parameters},
+                }
+            )
             started = time.monotonic()
             try:
                 response = self.model.complete(messages, **parameters)
             except ModelError as exc:
-                self._write({**base, "state": "failed", "error": str(exc),
-                             "uncertain": exc.uncertain, "elapsed_seconds": time.monotonic()-started})
+                self._write(
+                    {
+                        **base,
+                        "state": "failed",
+                        "error": str(exc),
+                        "uncertain": exc.uncertain,
+                        "elapsed_seconds": time.monotonic() - started,
+                    }
+                )
                 if exc.retryable and not exc.uncertain and attempt < self.retries:
                     time.sleep(min(2**attempt, 4))
                     continue
                 raise
             except Exception:
-                self._write({**base, "state": "failed", "error": "Model exception; completion unknown", "uncertain": True})
+                self._write(
+                    {
+                        **base,
+                        "state": "failed",
+                        "error": "Model exception; completion unknown",
+                        "uncertain": True,
+                    }
+                )
                 raise ModelError("Model exception; completion unknown", uncertain=True) from None
-            self._write({**base, "state": "completed", "response": asdict(response),
-                         "elapsed_seconds": time.monotonic()-started})
+            self._write(
+                {
+                    **base,
+                    "state": "completed",
+                    "response": asdict(response),
+                    "elapsed_seconds": time.monotonic() - started,
+                }
+            )
             return self._text(response)
 
     def _write(self, record):
         record = self.model.redact(record)
-        append_jsonl(self.path, record)
         self.ledger.append(record)
 
     @staticmethod
     def _text(response):
         choices = response.raw.get("choices") or []
         if choices and choices[0].get("finish_reason") not in (None, "stop"):
-            raise ParseError(f"Incomplete model completion (finish_reason={choices[0].get('finish_reason')}); raw response retained")
+            raise ParseError(
+                f"Incomplete model completion (finish_reason={choices[0].get('finish_reason')}); raw response retained"
+            )
         if not isinstance(response.text, str) or not response.text.strip():
             raise ParseError("Empty or non-text completion; raw response retained")
         return response.text
-

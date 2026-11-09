@@ -1,4 +1,5 @@
 """Durable JSON records and one-writer run locks, on Windows and POSIX."""
+
 from contextlib import contextmanager
 from dataclasses import asdict, is_dataclass
 import hashlib
@@ -59,7 +60,7 @@ def read_jsonl(path, repair=False):
                 raise ValueError("Incomplete final record")
         except (ValueError, UnicodeError):
             if not repair or i != len(lines) - 1:
-                raise ValueError(f"Corrupt JSONL record in {path.name}, line {i+1}") from None
+                raise ValueError(f"Corrupt JSONL record in {path.name}, line {i + 1}") from None
             tail = path.with_suffix(path.suffix + ".interrupted")
             if tail.exists():
                 raise ValueError("An interrupted tail already exists; inspect the run")
@@ -83,9 +84,11 @@ def run_lock(directory):
         try:
             if os.name == "nt":
                 import msvcrt
+
                 msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
             else:
                 import fcntl
+
                 fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
             raise RuntimeError("Another process is writing this run") from None
@@ -99,29 +102,41 @@ def run_lock(directory):
                 fcntl.flock(f.fileno(), fcntl.LOCK_UN)
 
 
-
 def _load_run(directory):
-    spec = json.loads((Path(directory)/'run.json').read_text(encoding='utf-8'))
-    if spec['format_version'] != 1:
-        raise ValueError('Unsupported run format')
+    spec = json.loads((Path(directory) / "run.json").read_text(encoding="utf-8"))
+    if spec["format_version"] != 1:
+        raise ValueError("Unsupported run format")
     return spec
 
 
 def _verify_snapshot(directory, spec):
-    for filename, expected in spec['evaluation_hashes'].items():
-        if file_hash(Path(directory)/filename) != expected:
-            raise ValueError(f'Evaluation snapshot changed: {filename}')
+    for filename, expected in spec["evaluation_hashes"].items():
+        if file_hash(Path(directory) / filename) != expected:
+            raise ValueError(f"Evaluation snapshot changed: {filename}")
 
 
 def _load_dataset(directory, spec=None):
     from .schema import Case, Event, Label, Dataset
+
     directory = Path(directory)
     spec = _load_run(directory) if spec is None else spec
     _verify_snapshot(directory, spec)
-    cases = tuple(Case(**{**row, 'events': tuple(Event(**event) for event in row['events'])})
-                  for row in json.loads((directory/'cases.json').read_text(encoding='utf-8')))
-    labels = {key: Label(**value) for key, value in
-              json.loads((directory/'labels.json').read_text(encoding='utf-8')).items()}
-    protocol = spec['protocol']
-    return Dataset(protocol['dataset'], protocol['dataset_version'], cases, labels,
-                   spec['dataset_provenance'], protocol['actor_aliases'])
+    cases = tuple(
+        Case(**{**row, "events": tuple(Event(**event) for event in row["events"])})
+        for row in json.loads((directory / "cases.json").read_text(encoding="utf-8"))
+    )
+    labels = {
+        key: Label(**value)
+        for key, value in json.loads(
+            (directory / "labels.json").read_text(encoding="utf-8")
+        ).items()
+    }
+    protocol = spec["protocol"]
+    return Dataset(
+        protocol["dataset"],
+        protocol["dataset_version"],
+        cases,
+        labels,
+        spec["dataset_provenance"],
+        protocol["actor_aliases"],
+    )

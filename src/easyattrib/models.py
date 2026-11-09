@@ -1,4 +1,5 @@
 """User-configured model transports. MockModel never consults labels."""
+
 from dataclasses import dataclass, field
 import json
 import os
@@ -40,8 +41,20 @@ class OpenAICompatibleModel:
     The env name, not the credential value, is persisted. No automatic provider
     fallback, truncation, hidden prompt repair, or reasoning parameter mapping.
     """
-    def __init__(self, *, model, base_url, api_key_env='EASYATTRIB_API_KEY', parameters=None,
-                 timeout=120, thinking='auto', provider='auto', api_key=None, credential_file=None):
+
+    def __init__(
+        self,
+        *,
+        model,
+        base_url,
+        api_key_env="EASYATTRIB_API_KEY",
+        parameters=None,
+        timeout=120,
+        thinking="auto",
+        provider="auto",
+        api_key=None,
+        credential_file=None,
+    ):
         parsed = urlsplit(base_url)
         if parsed.scheme not in {"http", "https"} or not parsed.netloc:
             raise ValueError("base_url must be an HTTP(S) URL")
@@ -55,50 +68,65 @@ class OpenAICompatibleModel:
         self.credential_file = credential_file
         self.thinking, self.provider = thinking, provider
         if api_key is not None and not isinstance(api_key, str):
-            raise ValueError('api_key must be a string')
-        if thinking not in {'auto','enabled','disabled'}:
-            raise ValueError('thinking must be auto, enabled or disabled')
-        if provider not in {'auto','deepseek'}:
-            raise ValueError('provider must be auto or deepseek; other services use native parameters')
-        if thinking != 'auto':
-            if 'thinking' in self.parameters or 'reasoning_effort' in self.parameters:
-                raise ValueError('Use the thinking setting or native reasoning parameters, not both')
-            if provider != 'deepseek' and parsed.hostname != 'api.deepseek.com':
-                raise ValueError('Explicit thinking mapping is not registered for this provider; use auto and documented native parameters')
-            self.parameters['thinking'] = {'type':thinking}
-        if not {'max_tokens','max_completion_tokens'} & set(self.parameters):
-            self.parameters['max_tokens'] = 20000
+            raise ValueError("api_key must be a string")
+        if thinking not in {"auto", "enabled", "disabled"}:
+            raise ValueError("thinking must be auto, enabled or disabled")
+        if provider not in {"auto", "deepseek"}:
+            raise ValueError(
+                "provider must be auto or deepseek; other services use native parameters"
+            )
+        if thinking != "auto":
+            if "thinking" in self.parameters or "reasoning_effort" in self.parameters:
+                raise ValueError(
+                    "Use the thinking setting or native reasoning parameters, not both"
+                )
+            if provider != "deepseek" and parsed.hostname != "api.deepseek.com":
+                raise ValueError(
+                    "Explicit thinking mapping is not registered for this provider; use auto and documented native parameters"
+                )
+            self.parameters["thinking"] = {"type": thinking}
+        if not {"max_tokens", "max_completion_tokens"} & set(self.parameters):
+            self.parameters["max_tokens"] = 20000
         self._validate_parameters(self.parameters)
 
     @staticmethod
     def _validate_parameters(parameters):
         blocked = {"messages", "model", "stream", "api_key", "authorization", "headers", "base_url"}
-        if any(k.lower() in blocked or "secret" in k.lower() or "api_key" in k.lower() for k in parameters):
+        if any(
+            k.lower() in blocked or "secret" in k.lower() or "api_key" in k.lower()
+            for k in parameters
+        ):
             raise ValueError("Credentials and transport fields are not generation parameters")
         json.dumps(parameters, allow_nan=False)
 
     def configuration(self):
-        return {"transport": "openai-compatible-chat-v1", "model": self.model,
-                "base_url": self.base_url, "api_key_env": self.api_key_env,
-                "parameters": self.parameters, "timeout": self.timeout,
-                'credential_file':self.credential_file}
+        return {
+            "transport": "openai-compatible-chat-v1",
+            "model": self.model,
+            "base_url": self.base_url,
+            "api_key_env": self.api_key_env,
+            "parameters": self.parameters,
+            "timeout": self.timeout,
+            "credential_file": self.credential_file,
+        }
 
     def credential(self):
         value = os.environ.get(self.api_key_env) or self._api_key
         if not value and self.credential_file:
             import yaml
-            saved = yaml.safe_load(Path(self.credential_file).read_text(encoding='utf-8-sig'))
-            value = saved.get('api_key') if isinstance(saved, dict) else None
+
+            saved = yaml.safe_load(Path(self.credential_file).read_text(encoding="utf-8-sig"))
+            value = saved.get("api_key") if isinstance(saved, dict) else None
             self._api_key = value  # Cache only in memory; never persist a credential snapshot.
-        return value if isinstance(value, str) and not value.startswith('YOUR_') else ''
+        return value if isinstance(value, str) and not value.startswith("YOUR_") else ""
 
     def ensure_credentials(self):
         if not self.credential():
             if not sys.stdin.isatty():
-                raise ModelError(f'Set {self.api_key_env} or api_key in your private backbone YAML')
-            self._api_key = getpass('API key: ')
+                raise ModelError(f"Set {self.api_key_env} or api_key in your private backbone YAML")
+            self._api_key = getpass("API key: ")
             if not self.credential():
-                raise ModelError('An API key is required')
+                raise ModelError("An API key is required")
 
     def redact(self, value):
         key = self.credential()
@@ -115,19 +143,32 @@ class OpenAICompatibleModel:
         key = self.credential()
         if not key:
             raise ModelError(f"Set the {self.api_key_env} environment variable")
-        payload = {"model": self.model, "messages": messages, "stream": False,
-                   **self.parameters, **overrides}
-        request = Request(self.base_url + "/chat/completions", data=json.dumps(payload).encode(),
-                          headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
+        payload = {
+            "model": self.model,
+            "messages": messages,
+            "stream": False,
+            **self.parameters,
+            **overrides,
+        }
+        request = Request(
+            self.base_url + "/chat/completions",
+            data=json.dumps(payload).encode(),
+            headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+        )
         try:
             with urlopen(request, timeout=self.timeout) as f:
                 raw = json.load(f)
         except HTTPError as exc:
             # Server error bodies may echo credentials or full requests. Persist status only.
-            raise ModelError(f"Model HTTP {exc.code}", retryable=exc.code == 429,
-                             uncertain=exc.code in {408, 500, 502, 503, 504}) from None
+            raise ModelError(
+                f"Model HTTP {exc.code}",
+                retryable=exc.code == 429,
+                uncertain=exc.code in {408, 500, 502, 503, 504},
+            ) from None
         except (URLError, TimeoutError, OSError, ValueError):
-            raise ModelError("Model transport failed; completion state unknown", uncertain=True) from None
+            raise ModelError(
+                "Model transport failed; completion state unknown", uncertain=True
+            ) from None
         choices = raw.get("choices") or []
         if not choices:
             text = ""
@@ -138,6 +179,7 @@ class OpenAICompatibleModel:
 
 class MockModel:
     """Offline protocol simulator, not a quality baseline. Responses use visible prompts only."""
+
     def configuration(self):
         return {"transport": "mock-v1", "model": "offline-mock"}
 
@@ -152,9 +194,17 @@ class MockModel:
         elif "precise step-by-step conversation evaluator" in system:
             answer = "1. Yes.\n2. Reason: Offline simulated decision."
         elif "objective analyst" in system.lower():
-            eligible = json.loads(text.split("Attributable original step IDs and their acting agents:\n", 1)[1].split("\n\n", 1)[0])
+            eligible = json.loads(
+                text.split("Attributable original step IDs and their acting agents:\n", 1)[1].split(
+                    "\n\n", 1
+                )[0]
+            )
             step, actor = next(iter(eligible.items()))
-            c = {"type": "single_agent", "confidence": 0.8, "reasoning": "Offline simulated analysis."}
+            c = {
+                "type": "single_agent",
+                "confidence": 0.8,
+                "reasoning": "Offline simulated analysis.",
+            }
             if "location independently" in system:
                 c["mistake_step"] = int(step)
             else:
@@ -172,11 +222,21 @@ class MockModel:
             else:
                 step, actor = match.groups()
             answer = f"Agent Name: {actor}\nStep Number: {step}\nReason for Mistake: Offline simulated decision."
-        return ModelResponse(answer, {"model": "offline-mock", "choices": [{"finish_reason": "stop", "message": {"content": answer}}]}, {}, 0.0, "offline-mock")
+        return ModelResponse(
+            answer,
+            {
+                "model": "offline-mock",
+                "choices": [{"finish_reason": "stop", "message": {"content": answer}}],
+            },
+            {},
+            0.0,
+            "offline-mock",
+        )
 
 
 class ScriptedModel:
     """Deterministic offline responses for experiments with known protocol outcomes."""
+
     def __init__(self, responses):
         self.responses, self.index = tuple(responses), 0
 
@@ -192,4 +252,3 @@ class ScriptedModel:
         value = self.responses[self.index]
         self.index += 1
         return ModelResponse(value, {"text": value}, {}, 0.0, "scripted")
-
