@@ -9,6 +9,7 @@ from .methods import get_method
 from .models import OpenAICompatibleModel, MockModel
 from .task import SingleErrorTask
 from .development import load_method
+from .contracts import check_execution_options, check_method
 
 
 def read_config(path):
@@ -99,6 +100,10 @@ def _experiment_from_config(config, *, base_dir=None):
     if (any(type(flags[k]) is not bool for k in ('retry_failed','replay_uncertain'))
             or (type(flags['resume']) is not bool and flags['resume'] != 'auto')):
         raise ValueError('Resume options must be booleans; resume also accepts "auto"')
+    execution = config.get("experiment", {})
+    if not isinstance(execution, dict) or set(execution) - {"seed", "repeats", "retries"}:
+        raise ValueError("experiment accepts only seed, repeats and retries")
+    check_execution_options(**execution)
     source = config["dataset"]
     if not isinstance(source, dict) or 'name' not in source:
         raise ValueError('dataset needs a name; path is optional for automatic preparation')
@@ -122,6 +127,7 @@ def _experiment_from_config(config, *, base_dir=None):
     if not isinstance(config["output"], str) or not config["output"].strip():
         raise ValueError("output must be a nonempty path")
     method = configure_method(config['method'], base_dir=base)
+    check_method(method)
     task_config = config.get('task', {})
     if not isinstance(task_config, dict):
         raise ValueError('task must be an object')

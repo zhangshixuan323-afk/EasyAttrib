@@ -1,3 +1,4 @@
+from easyattrib import MockModel
 """A user's own dataset and method, using only the public Python API."""
 import argparse
 from easyattrib import Case, Dataset, Event, Experiment, Label, Prediction
@@ -26,7 +27,7 @@ def main():
     data = Dataset("my-synthetic-data", "1", (case,),
                    {case.id: Label("Solver", "source-step-41", "Wrong addition")},
                    provenance={"synthetic": True})
-    result = Experiment(data, LastEvent(), seed=42).run(args.output)
+    result = Experiment(data, LastEvent(), seed=42, model=MockModel()).run(args.output)
     print(result.table())
     result.save_report(result.directory / "report.md")
 

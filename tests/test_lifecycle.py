@@ -54,7 +54,7 @@ class LifecycleTests(unittest.TestCase):
         path.write_text(yaml.safe_dump(config),encoding='utf-8')
         Experiment.from_config(path).run(progress=False)
         config['experiment']={'concurrency':4}
-        with self.assertRaises(TypeError):
+        with self.assertRaisesRegex(ValueError, 'experiment accepts'):
             Experiment.from_config(config,base_dir=self.root)
 
     def test_custom_method_and_frozen_prompt(self):

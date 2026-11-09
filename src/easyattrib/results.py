@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 from pathlib import Path
 from .task import SingleErrorTask, _score_repeats
-from .storage import atomic_json, read_jsonl, file_hash, digest, _load_run, _load_dataset, _verify_snapshot
+from .storage import run_lock, atomic_json, read_jsonl, file_hash, digest, _load_run, _load_dataset, _verify_snapshot
 
 
 class Results:
@@ -42,8 +42,9 @@ class Results:
         return value
 
     def rescore(self):
-        value = self._current_metrics(force=True)
-        atomic_json(self.directory / 'metrics.json', value)
+        with run_lock(self.directory):
+            value = self._current_metrics(force=True)
+            atomic_json(self.directory / 'metrics.json', value)
         from copy import deepcopy
         return deepcopy(value)
 
@@ -88,13 +89,21 @@ class Results:
                                                   if r["sample_id"] == f"repeat-{repeat}/{sample_id}"]}
 
     def save_report(self, path):
+        with run_lock(self.directory):
+            self._save_report(path)
+
+    def _save_report(self, path):
         export(self.table(), path)
 
     def save_attempt_report(self):
+        with run_lock(self.directory):
+            return self._save_attempt_report()
+
+    def _save_attempt_report(self):
         """A unique readable report for each successful run/resume invocation."""
         stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ')
         path = self.directory/'reports'/f'{stamp}-{uuid4().hex[:8]}.md'
-        self.save_report(path)  # Metrics first, including denominators and MAE coverage.
+        self._save_report(path)  # Metrics first, including denominators and MAE coverage.
         expected = [(repeat,sid) for repeat in range(self.run['protocol']['repeats'])
                     for sid in self.run['protocol']['sample_ids']]
         actual = {(row['repeat'],row['sample_id']):row for row in self.predictions()}

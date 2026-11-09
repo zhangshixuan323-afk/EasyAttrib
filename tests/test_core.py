@@ -33,6 +33,7 @@ def attribution(actor="Solver", step=1):
 
 class RepeatedCalls:
     name, version = "two_calls", "1"
+    def configuration(self): return {}
     def predict(self, case, ctx):
         for _ in range(2):
             ctx.chat([{"role": "user", "content": "same prompt"}])
@@ -41,6 +42,7 @@ class RepeatedCalls:
 
 class CrashThenRecover:
     name, version = "crash", "1"
+    def configuration(self): return {}
     interrupt = True
     def predict(self, case, ctx):
         ctx.chat([{"role": "user", "content": "same prompt"}])
@@ -70,7 +72,7 @@ class Tests(unittest.TestCase):
         self.assertIn('joint_accuracy',(self.root/'r/report.csv').read_text())
 
     def test_label_isolation_and_reference_switch(self):
-        private = Dataset('x','1',(self.case,),{self.case.id:Label('PRIVATE_AGENT','e20','PRIVATE_REASON')})
+        private = Dataset('x','1',(self.case,),{self.case.id:Label('Solver','e20','PRIVATE_REASON')})
         r = Experiment(private,A2P(),ScriptedModel([attribution()])).run(self.root/'r')
         prompt = read_jsonl(self.root/'r/calls.jsonl')[0]['request']['messages'][1]['content']
         self.assertNotIn('PRIVATE_',prompt)
@@ -325,7 +327,7 @@ class Tests(unittest.TestCase):
     def test_all_methods_on_mock_are_offline(self):
         with patch('socket.socket.connect',side_effect=AssertionError('No network')):
             for name in ['random','all_at_once','step_by_step','binary_search','a2p','echo']:
-                r=Experiment(self.data,name).run(self.root/name)
+                r=Experiment(self.data,name, model=MockModel()).run(self.root/name)
                 self.assertEqual(r.predictions()[0]['status'],'ok',name)
 
 

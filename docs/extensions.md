@@ -50,3 +50,19 @@ New source layouts still require checking export packaging and adding tests.
 快照读取在 `storage`，逐 repeat 指标组装在 `task`。`Results.table()` 可复用指标且不写文件；`rescore()` 显式重算并保存。
 Snapshot loading lives in `storage`, repeat scoring in `task`. `Results.table()` reuses metrics without writing files; `rescore()` explicitly recomputes and saves.
 内部签名和源码链接见 [开发者参考](developer-reference.md)。
+
+
+## Public contract checks
+
+Model-based and custom methods require an explicit model. Use `MockModel()` for
+an offline simulation; only the built-in `random` method may omit it. Methods
+must expose nonempty `name`, `version`, `configuration()` and `predict(case, ctx)`.
+Only the built-in `SingleErrorTask` is supported; subclasses are rejected because
+their behavior cannot be reconstructed from saved task fields.
+
+`validate_method(method, dataset)` uses dataset actor aliases. Case-list calls may
+supply `actor_aliases=dataset.actor_aliases`. Predictions must contain JSON details
+with finite numbers. Invalid outputs become sample failures; storage failures stop
+execution. Gold actor and event each belong to the attributable output space, but
+may refer to different events. `reveal_answer` accepts actual booleans only.
+Rescoring and report writes reject an active writer through the same run lock.

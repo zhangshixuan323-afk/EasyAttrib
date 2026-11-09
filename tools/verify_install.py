@@ -48,7 +48,7 @@ interrupt_code = '; '.join([
     'from unittest.mock import patch',
     'from easyattrib import Experiment, MockModel, demo_dataset',
     "patch.object(MockModel, 'complete', side_effect=lambda *a, **k: signal.raise_signal(signal.SIGINT)).start()",
-    "Experiment(demo_dataset(), 'all_at_once').run(sys.argv[2])",
+    "Experiment(demo_dataset(), 'all_at_once', MockModel()).run(sys.argv[2])",
     "print('CALLER_CONTINUED')",
 ])
 import subprocess
@@ -62,7 +62,8 @@ state = Experiment.open(root/'interrupted').status(display=False)
 assert state['unconfirmed_requests'] == 1 and state['recorded_samples'] == 0
 Experiment.open(root/'interrupted').resume(replay_uncertain=True, progress=False)
 assert Experiment.open(root/'interrupted').status(display=False)['state'] == 'completed'
-results=[Experiment(demo_dataset(),m).run(root/m,progress=False) for m in ['random','all_at_once','step_by_step','binary_search','a2p','echo']]
+from easyattrib import MockModel
+results=[Experiment(demo_dataset(),m,MockModel()).run(root/m,progress=False) for m in ['random','all_at_once','step_by_step','binary_search','a2p','echo']]
 assert all(r.predictions()[0]['status']=='ok' for r in results)
 from unittest.mock import patch
 from easyattrib import MockModel
@@ -85,7 +86,7 @@ exports=[]
 for name in ['random','all_at_once','step_by_step','binary_search','a2p','echo']:
     folder=export_baseline(name,root/'exports'/name)
     method=load_method(str(folder)+':Method')
-    result=Experiment(demo_dataset(),method).run(root/('export-'+name),progress=False)
+    result=Experiment(demo_dataset(),method,MockModel()).run(root/('export-'+name),progress=False)
     assert result.predictions()[0]['status']=='ok'
     exports.append(name)
 template=create_method_template(root/'custom.py')

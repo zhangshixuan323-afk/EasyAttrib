@@ -6,6 +6,7 @@ from pathlib import Path
 import platform
 import time
 from .calls import CallContext
+from .contracts import check_method, check_task, check_model, check_execution_options
 from .models import MockModel, ModelError, ParseError
 from .methods import get_method
 from .schema import Prediction
@@ -43,12 +44,12 @@ def implementation_identity(obj):
 
 class Experiment:
     def __init__(self, dataset, method="random", model=None, *, task=None, seed=0, repeats=1, retries=2):
-        if type(seed) is not int or type(repeats) is not int or repeats < 1 or type(retries) is not int or retries < 0:
-            raise ValueError("seed must be an integer; repeats positive; retries nonnegative")
+        check_execution_options(seed, repeats, retries)
         self.dataset = dataset
         self.method = get_method(method) if isinstance(method, str) else method
-        self.model = model if model is not None else MockModel()
-        self.task = task or SingleErrorTask()
+        check_method(self.method)
+        self.model = check_model(self.method, model)
+        self.task = check_task(task)
         self.seed, self.repeats, self.retries = seed, repeats, retries
         self.output = None
         self._opened = False
@@ -232,9 +233,11 @@ class Experiment:
                                   replay_uncertain=replay_uncertain)
                 started = time.monotonic()
                 prediction, error = None, None
+                serialized = None
                 try:
                     prediction = self.method.predict(case, ctx)
                     status = self.task.validate(prediction, case, self.dataset.actor_aliases)
+                    serialized = asdict(prediction)
                 except ParseError as exc:
                     status, error = "parse_failed", str(exc)
                 except ModelError as exc:
@@ -242,7 +245,7 @@ class Experiment:
                 except Exception as exc:
                     status, error = "method_failed", f"{type(exc).__name__}: {exc}"
                 row = {"sample_id": case.id, "repeat": repeat, "status": status,
-                       "prediction": asdict(prediction) if isinstance(prediction, Prediction) else None,
+                       "prediction": serialized,
                        "error": error, "elapsed_seconds": time.monotonic()-started}
                 row = self.model.redact(row)
                 append_jsonl(output / "predictions.jsonl", row)
@@ -257,9 +260,9 @@ class Experiment:
         from .results import Results
         result = Results(output)
         result._cache_metrics(metrics)
-        result.save_report(output/'report.md')
-        result.save_report(output/'report.csv')
-        self._last_report = result.save_attempt_report()
+        result._save_report(output/'report.md')
+        result._save_report(output/'report.csv')
+        self._last_report = result._save_attempt_report()
         return result
 
     def _metrics(self, output, known):

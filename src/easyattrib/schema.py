@@ -81,9 +81,11 @@ class Dataset:
             raise ValueError("Dataset must have unique cases and cannot be empty")
         if set(ids) != set(self.labels):
             raise ValueError("Every case must have exactly one label")
+        from .task import SingleErrorTask
+        task = SingleErrorTask()
         for case in self.cases:
             label = self.labels[case.id]
-            if label.event_id not in {e.id for e in case.events} or not label.actor:
+            if task.validate(Prediction(label.actor, label.event_id), case, self.actor_aliases) != "ok":
                 raise ValueError(f"Invalid label mapping for {case.id}")
 
     def subset(self, ids):

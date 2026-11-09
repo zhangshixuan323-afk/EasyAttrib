@@ -1,6 +1,7 @@
 """Single-decisive-error protocol, validation and deterministic scoring."""
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, asdict
+import json
 from .schema import Prediction
 
 
@@ -11,6 +12,8 @@ class SingleErrorTask:
     version: str = "single-error-2"
 
     def __post_init__(self):
+        if type(self.reveal_answer) is not bool:
+            raise ValueError("reveal_answer must be a boolean")
         if type(self.step_tolerance) is not int or self.step_tolerance < 0:
             raise ValueError("step_tolerance must be a nonnegative integer")
 
@@ -34,6 +37,11 @@ class SingleErrorTask:
     def validate(self, prediction, case, aliases):
         if not isinstance(prediction, Prediction):
             raise ValueError("Methods must return Prediction")
+        if not isinstance(prediction.reason, str) or not isinstance(prediction.details, dict):
+            raise ValueError("Prediction reason must be text and details must be a dictionary")
+        if any(value is not None and not isinstance(value, str) for value in (prediction.actor, prediction.event_id)):
+            raise ValueError("Prediction actor and event_id must be strings or None")
+        json.dumps(asdict(prediction), allow_nan=False)
         if prediction.status == "abstained":
             return "abstained"
         if prediction.status != "ok":

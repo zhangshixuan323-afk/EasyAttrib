@@ -11,6 +11,7 @@ import sys
 from .schema import Prediction
 from .storage import digest, file_hash
 from .task import SingleErrorTask
+from .contracts import check_method, check_task
 
 
 def load_method(entry, *, parameters=None, base_dir=None):
@@ -63,22 +64,6 @@ def load_method(entry, *, parameters=None, base_dir=None):
     return method
 
 
-def check_method(method):
-    for key in ('name', 'version'):
-        if not isinstance(getattr(method, key, None), str) or not getattr(method, key).strip():
-            raise ValueError(f'Method requires a nonempty {key}')
-    if not callable(getattr(method, 'predict', None)):
-        raise ValueError('Method must implement predict(case, ctx)')
-    inspect.signature(method.predict).bind(None, None)
-    if not callable(getattr(method, 'configuration', None)):
-        raise ValueError('Method must implement configuration() with all behavioral settings')
-    config = method.configuration()
-    if not isinstance(config, dict):
-        raise ValueError('configuration() must return a dictionary')
-    json.dumps(config, allow_nan=False)
-    return config
-
-
 @dataclass
 class ValidationReport:
     ok: bool
@@ -114,7 +99,7 @@ class _ValidationContext:
         return response
 
 
-def validate_method(method, cases=(), *, responses=None, task=None, seed=0, max_calls=1000):
+def validate_method(method, cases=(), *, responses=None, task=None, seed=0, max_calls=1000, actor_aliases=None):
     """Validate trusted code using caller-supplied responses; never creates an API model.
 
     responses maps case IDs to response lists. This is not a sandbox or a quality
@@ -123,11 +108,15 @@ def validate_method(method, cases=(), *, responses=None, task=None, seed=0, max_
     report = ValidationReport(True)
     try:
         check_method(method)
+        task = check_task(task)
         if type(max_calls) is not int or max_calls < 1:
             raise ValueError('max_calls must be positive')
     except Exception as exc:
         return ValidationReport(False, [f'{type(exc).__name__}: {exc}'])
-    task = task or SingleErrorTask()
+    from .schema import Dataset
+    if isinstance(cases, Dataset):
+        actor_aliases = cases.actor_aliases
+        cases = cases.cases
     for original in cases:
         ctx = _ValidationContext((responses or {}).get(original.id, []), seed, max_calls)
         try:
@@ -135,7 +124,7 @@ def validate_method(method, cases=(), *, responses=None, task=None, seed=0, max_
             prediction = method.predict(case, ctx)
             if not isinstance(prediction, Prediction):
                 raise ValueError('predict must return Prediction')
-            status = task.validate(prediction, case, {})
+            status = task.validate(prediction, case, actor_aliases or {})
             if status not in {'ok', 'abstained'}:
                 raise ValueError(f'Prediction failed task validation: {status}')
             report.samples.append({'sample_id': case.id, 'status': status})
