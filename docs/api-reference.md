@@ -1,6 +1,6 @@
 # EasyAttrib API 参考 / API reference
 
-对应 0.1.9 源码。此页只列推荐公共 API；内部函数及兼容入口见 [开发者参考](developer-reference.md)。
+对应 0.2.0 源码。此页只列推荐公共 API；内部函数及兼容入口见 [开发者参考](developer-reference.md)。
 Recommended public APIs only. See the developer reference for implementation details and compatibility APIs.
 Python 自动生成的通用 repr/eq 等特殊方法不重复列出。下划线名称是实现细节，不是另一类用户接口；通常无需直接调用。
 Generic Python-generated repr/eq methods are not repeated. Underscore helpers are implementation details, not a separate user tier.
@@ -114,7 +114,7 @@ Experiment(dataset: 'Dataset', method: 'str | Method' = 'random', model: 'Model 
 ### `Experiment.from_config`
 
 ```python
-Experiment.from_config(config, *, base_dir=None)
+Experiment.from_config(config: 'str | Path | dict[str, Any]', *, base_dir: 'str | Path | None' = None) -> 'Experiment'
 ```
 
 **功能 / Purpose：** 读取 JSON/YAML 或字典，校验并准备数据；不调用归因模型。 / Load configuration, validate and prepare data; no attribution model call.
@@ -128,12 +128,12 @@ Experiment.from_config(config, *, base_dir=None)
 
 **输出 / Output：** Experiment；已绑定 output。 / Experiment with output bound.
 
-[源码 / Source](../src/easyattrib/experiment.py#L90)
+[源码 / Source](../src/easyattrib/experiment.py#L94)
 
 ### `Experiment.open`
 
 ```python
-Experiment.open(output)
+Experiment.open(output: 'str | Path') -> 'Experiment'
 ```
 
 **功能 / Purpose：** 打开已有 run.json，不加载方法代码或调用模型。 / Open saved metadata without loading method code or calling a model.
@@ -146,12 +146,12 @@ Experiment.open(output)
 
 **输出 / Output：** Experiment；元数据句柄，resume 时重建组件。 / Metadata handle; resume reconstructs components.
 
-[源码 / Source](../src/easyattrib/experiment.py#L96)
+[源码 / Source](../src/easyattrib/experiment.py#L102)
 
 ### `Experiment.status`
 
 ```python
-Experiment.status(*, display=True)
+Experiment.status(*, display: 'bool' = True) -> 'dict[str, Any]'
 ```
 
 **功能 / Purpose：** 读取当前进度，按 display 决定是否输出。 / Read progress and optionally print it.
@@ -164,12 +164,12 @@ Experiment.status(*, display=True)
 
 **输出 / Output：** dict：state、样本计数、progress_percent、响应计数、partial_record、last_updated；未启动时只有 state/output。 / State dictionary; not_started has only state/output.
 
-[源码 / Source](../src/easyattrib/experiment.py#L109)
+[源码 / Source](../src/easyattrib/experiment.py#L115)
 
 ### `Experiment.resume`
 
 ```python
-Experiment.resume(*, retry_failed=None, replay_uncertain=None, progress=True, method=None, model=None)
+Experiment.resume(*, retry_failed: 'bool | None' = None, replay_uncertain: 'bool | None' = None, progress: 'bool | Callable[[dict[str, Any]], None]' = True, method: 'Method | None' = None, model: 'Model | None' = None) -> 'Results'
 ```
 
 **功能 / Purpose：** 执行或恢复实验，验证指纹，保存逐样本结果、模型账本与报告；可能调用 API。 / Execute or resume, verify fingerprints and save predictions, calls and reports; may call APIs.
@@ -186,12 +186,12 @@ Experiment.resume(*, retry_failed=None, replay_uncertain=None, progress=True, me
 
 **输出 / Output：** Results。错误配置、冲突写入或不兼容恢复会抛异常；样本错误写入记录。 / Results; setup conflicts raise; sample errors are recorded. Ctrl+C 时抛 SystemExit(130)，停止程序且不显示调用栈；保留断点。 / Ctrl+C raises SystemExit(130), stopping the program without a traceback and retaining checkpoints.
 
-[源码 / Source](../src/easyattrib/experiment.py#L122)
+[源码 / Source](../src/easyattrib/experiment.py#L128)
 
 ### `Experiment.run`
 
 ```python
-Experiment.run(output: 'str | Path | None' = None, *, resume: 'bool | str | None' = None, retry_failed: 'bool | None' = None, replay_uncertain: 'bool | None' = None, progress: 'bool | Callable[[dict], None]' = True) -> 'Results'
+Experiment.run(output: 'str | Path | None' = None, *, resume: "bool | Literal['auto'] | None" = None, retry_failed: 'bool | None' = None, replay_uncertain: 'bool | None' = None, progress: 'bool | Callable[[dict[str, Any]], None]' = True) -> 'Results'
 ```
 
 **功能 / Purpose：** 执行或恢复实验，验证指纹，保存逐样本结果、模型账本与报告；可能调用 API。 / Execute or resume, verify fingerprints and save predictions, calls and reports; may call APIs.
@@ -208,7 +208,7 @@ Experiment.run(output: 'str | Path | None' = None, *, resume: 'bool | str | None
 
 **输出 / Output：** Results。错误配置、冲突写入或不兼容恢复会抛异常；样本错误写入记录。 / Results; setup conflicts raise; sample errors are recorded. Ctrl+C 时抛 SystemExit(130)，停止程序且不显示调用栈；保留断点。 / Ctrl+C raises SystemExit(130), stopping the program without a traceback and retaining checkpoints.
 
-[源码 / Source](../src/easyattrib/experiment.py#L176)
+[源码 / Source](../src/easyattrib/experiment.py#L188)
 
 ## easyattrib.method_support.EditableMethod
 
@@ -563,7 +563,7 @@ MockModel.complete(messages, **parameters)
 ### `Results`
 
 ```python
-Results(directory: str | pathlib.Path) -> None
+Results(directory: 'str | Path') -> 'None'
 ```
 
 **功能 / Purpose：** 构造 保存结果的离线读取、评分与报告 / Offline result inspection and reporting。 / Construct this object.
@@ -579,7 +579,7 @@ Results(directory: str | pathlib.Path) -> None
 ### `Results.predictions`
 
 ```python
-Results.predictions() -> list[dict]
+Results.predictions() -> 'list[dict[str, Any]]'
 ```
 
 **功能 / Purpose：** 读取每个 repeat/sample 最后一条预测。 / Read the latest prediction for each repeat/sample.
@@ -592,12 +592,12 @@ Results.predictions() -> list[dict]
 
 **输出 / Output：** list[dict]；每项含 sample_id、repeat、status、prediction、error、elapsed_seconds。 / Latest result rows.
 
-[源码 / Source](../src/easyattrib/results.py#L28)
+[源码 / Source](../src/easyattrib/results.py#L30)
 
 ### `Results.rescore`
 
 ```python
-Results.rescore() -> dict
+Results.rescore() -> 'dict[str, Any]'
 ```
 
 **功能 / Purpose：** 校验输入与标签快照并离线重算。 / Verify snapshots and rescore offline.
@@ -610,12 +610,12 @@ Results.rescore() -> dict
 
 **输出 / Output：** dict：format_version、protocol_id、repeats；同时写 metrics.json。 / Metric record; also writes metrics.json.
 
-[源码 / Source](../src/easyattrib/results.py#L59)
+[源码 / Source](../src/easyattrib/results.py#L61)
 
 ### `Results.usage`
 
 ```python
-Results.usage() -> dict
+Results.usage() -> 'dict[str, Any]'
 ```
 
 **功能 / Purpose：** 汇总调用账本；不调用模型。 / Summarize the call ledger without model calls.
@@ -628,12 +628,12 @@ Results.usage() -> dict
 
 **输出 / Output：** dict：调用次数、完成响应、不确定调用、token、耗时、费用；未知值为 None。 / Usage dictionary; unknown values are None.
 
-[源码 / Source](../src/easyattrib/results.py#L67)
+[源码 / Source](../src/easyattrib/results.py#L69)
 
 ### `Results.table`
 
 ```python
-Results.table() -> list[dict]
+Results.table() -> 'list[dict[str, Any]]'
 ```
 
 **功能 / Purpose：** 校验快照并复用指标；预测变化时重算，不写文件。 / Verify snapshots and reuse metrics; recompute on prediction changes without writing files.
@@ -646,12 +646,12 @@ Results.table() -> list[dict]
 
 **输出 / Output：** list[dict]：数据/方法身份、准确率、MAE、有效数量、容差指标及协议 ID。 / Metric rows with identities, accuracy, MAE, coverage and tolerances.
 
-[源码 / Source](../src/easyattrib/results.py#L98)
+[源码 / Source](../src/easyattrib/results.py#L100)
 
 ### `Results.inspect`
 
 ```python
-Results.inspect(sample_id: str, repeat: int = 0) -> dict
+Results.inspect(sample_id: 'str', repeat: 'int' = 0) -> 'dict[str, Any]'
 ```
 
 **功能 / Purpose：** 关联一个 sample/repeat 的证据、标签和调用。 / Join a sample/repeat with evidence, labels and calls.
@@ -665,12 +665,12 @@ Results.inspect(sample_id: str, repeat: int = 0) -> dict
 
 **输出 / Output：** dict：case、gold、prediction、correct、calls；不存在时 KeyError。 / Joined record; missing sample raises KeyError.
 
-[源码 / Source](../src/easyattrib/results.py#L131)
+[源码 / Source](../src/easyattrib/results.py#L133)
 
 ### `Results.save_html`
 
 ```python
-Results.save_html(path: str | pathlib.Path, *, other=None) -> pathlib.Path
+Results.save_html(path: 'str | Path', *, other: 'Results | str | Path | None' = None) -> 'Path'
 ```
 
 **功能 / Purpose：** 生成独立离线 HTML，可与另一个 run 对照。 / Export self-contained HTML with an optional baseline comparison.
@@ -684,12 +684,12 @@ Results.save_html(path: str | pathlib.Path, *, other=None) -> pathlib.Path
 
 **输出 / Output：** Path；包含轨迹、标签、预测和调用；拒绝活动写入。 / Report path; includes evidence and calls; rejects active writers.
 
-[源码 / Source](../src/easyattrib/results.py#L140)
+[源码 / Source](../src/easyattrib/results.py#L142)
 
 ### `Results.save_report`
 
 ```python
-Results.save_report(path)
+Results.save_report(path: 'str | Path') -> 'None'
 ```
 
 **功能 / Purpose：** 按扩展名输出当前指标表。 / Export the current metric table according to extension.
@@ -702,12 +702,12 @@ Results.save_report(path)
 
 **输出 / Output：** None；写 .csv 或 .md，不包含长预测。 / None; writes CSV/Markdown metrics, not detailed predictions.
 
-[源码 / Source](../src/easyattrib/results.py#L146)
+[源码 / Source](../src/easyattrib/results.py#L148)
 
 ### `Results.save_attempt_report`
 
 ```python
-Results.save_attempt_report()
+Results.save_attempt_report() -> 'Path'
 ```
 
 **功能 / Purpose：** 创建唯一文件名的完整报告，先指标后逐样本预测。 / Create a uniquely named report with metrics before predictions.
@@ -720,7 +720,7 @@ Results.save_attempt_report()
 
 **输出 / Output：** Path：新报告路径；写入 reports/。 / New report path under reports/.
 
-[源码 / Source](../src/easyattrib/results.py#L153)
+[源码 / Source](../src/easyattrib/results.py#L155)
 
 ## easyattrib.schema.Event
 
@@ -898,7 +898,7 @@ Method.configuration() -> dict
 
 **输出 / Output：** dict；方法保存参数、有效 prompt、哈希和来源，模型保存服务配置。 / Configuration dictionary appropriate to the component.
 
-[源码 / Source](../src/easyattrib/schema.py#L83)
+[源码 / Source](../src/easyattrib/schema.py#L86)
 
 ### `Method.predict`
 
@@ -917,7 +917,7 @@ Method.predict(case: easyattrib.schema.Case, ctx: easyattrib.schema.Context) -> 
 
 **输出 / Output：** Prediction；可为有效归因或弃权。Method 本身只是接口约定。 / Prediction or abstention; Method is a protocol only.
 
-[源码 / Source](../src/easyattrib/schema.py#L85)
+[源码 / Source](../src/easyattrib/schema.py#L88)
 
 ## easyattrib.schema.Dataset
 
@@ -962,7 +962,7 @@ Dataset.subset(ids)
 
 **输出 / Output：** Dataset；空、重复或不存在的 ID 报错。 / Dataset; empty, duplicate or missing IDs raise.
 
-[源码 / Source](../src/easyattrib/schema.py#L116)
+[源码 / Source](../src/easyattrib/schema.py#L111)
 
 ## easyattrib.task.SingleErrorTask
 
@@ -1089,7 +1089,7 @@ SingleErrorTask.score(cases, labels, rows, aliases=None)
 ### `easyattrib.analysis.summarize`
 
 ```python
-easyattrib.analysis.summarize(results, *, varying, output=None)
+easyattrib.analysis.summarize(results: 'Iterable[Results | str | Path]', *, varying: 'Iterable[str]', output: 'str | Path | None' = None) -> 'list[dict[str, Any]]'
 ```
 
 **功能 / Purpose：** 按显式变化变量汇总实验，固定评测条件必须一致。 / Summarize explicit experimental variables while enforcing fixed evaluation conditions.
@@ -1104,7 +1104,7 @@ easyattrib.analysis.summarize(results, *, varying, output=None)
 
 **输出 / Output：** list[dict]：按条件分组的均值、样本标准差和状态计数。 / Conditions, means, sample standard deviations and status counts.
 
-[源码 / Source](../src/easyattrib/analysis.py#L30)
+[源码 / Source](../src/easyattrib/analysis.py#L37)
 
 ### `easyattrib.data_preparation.prepare_dataset`
 
@@ -1144,7 +1144,7 @@ easyattrib.datasets.demo_dataset()
 
 **输出 / Output：** Dataset；不是研究 benchmark。
 
-[源码 / Source](../src/easyattrib/datasets.py#L307)
+[源码 / Source](../src/easyattrib/datasets.py#L317)
 
 ### `easyattrib.development.load_method`
 
@@ -1271,7 +1271,7 @@ easyattrib.options.list_options(section=None, *, method=None, display=True)
 ### `easyattrib.results.compare`
 
 ```python
-easyattrib.results.compare(results, output=None)
+easyattrib.results.compare(results: 'Iterable[Results | str | Path]', output: 'str | Path | None' = None) -> 'list[dict[str, Any]]'
 ```
 
 **功能 / Purpose：** 仅比较相同 protocol_id 的实验；可导出表格。 / Compare runs with identical protocols and optionally export.
@@ -1285,7 +1285,7 @@ easyattrib.results.compare(results, output=None)
 
 **输出 / Output：** list[dict]；不同条件报 ValueError。
 
-[源码 / Source](../src/easyattrib/results.py#L189)
+[源码 / Source](../src/easyattrib/results.py#L191)
 
 ### `easyattrib.user_api.status`
 

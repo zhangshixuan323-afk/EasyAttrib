@@ -340,7 +340,7 @@ def build():
     functions = [(module, name, obj) for module, name, obj in functions if obj in public]
     class_names={c.__module__+'.'+c.__name__ for c in classes}
     lines=['# EasyAttrib API 参考 / API reference','',
-        '对应 0.1.9 源码。此页只列推荐公共 API；内部函数及兼容入口见 [开发者参考](developer-reference.md)。',
+        f'对应 {easyattrib.__version__} 源码。此页只列推荐公共 API；内部函数及兼容入口见 [开发者参考](developer-reference.md)。',
         'Recommended public APIs only. See the developer reference for implementation details and compatibility APIs.',
         'Python 自动生成的通用 repr/eq 等特殊方法不重复列出。下划线名称是实现细节，不是另一类用户接口；通常无需直接调用。',
         'Generic Python-generated repr/eq methods are not repeated. Underscore helpers are implementation details, not a separate user tier.',

@@ -266,7 +266,7 @@ def export_baseline(method, destination, *, name=None):
         f"    return {type(method).__name__}(**settings)\n",
         encoding="utf-8",
     )
-    (target / "requirements.txt").write_text("easyattrib>=0.1.1,<0.2\n", encoding="utf-8")
+    (target / "requirements.txt").write_text("easyattrib>=0.2,<0.3\n", encoding="utf-8")
     (target / "README.md").write_text(
         "# Editable method export\n\n"
         "Edit algorithm.py and its sibling modules for algorithm changes. Edit prompts.json for prompts; "

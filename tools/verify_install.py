@@ -20,6 +20,7 @@ if __name__=='__main__':
     parser.add_argument('--allow-index', action='store_true', help='Allow dependency downloads in CI')
     args=parser.parse_args()
     version=tomllib.loads((ROOT/'pyproject.toml').read_text())['project']['version']
+    quickstart = (ROOT/'README.md').read_text(encoding='utf-8').split('```python', 1)[1].split('```', 1)[0]
     with patch('os.mkdir',inherited):
         with tempfile.TemporaryDirectory(prefix='easyattrib-install-',dir=ROOT) as folder:
             target=Path(folder)/'site'
@@ -35,11 +36,14 @@ patch("socket.socket.connect", side_effect=AssertionError("Wheel smoke test is o
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 import easyattrib, easyattrib_echo
+assert easyattrib.__version__ == sys.argv[3]
+exec(compile(sys.argv[4], 'README quickstart', 'exec'))
 import pyarrow, yaml
 from importlib.metadata import distributions, distribution
 assert 'easyattrib-echo' not in {d.metadata['Name'] for d in distributions(path=[sys.argv[1]])}
 bundled_files = [str(f).replace(chr(92), '/') for f in distribution('easyattrib').files]
 assert 'easyattrib_echo/__init__.py' in bundled_files
+assert 'easyattrib/py.typed' in bundled_files and 'easyattrib_echo/py.typed' in bundled_files
 assert any(f.endswith('/licenses/ECHO-NOTICE.txt') for f in bundled_files)
 assert not any('/plugins/' in f for f in bundled_files)
 assert str(Path(pyarrow.__file__).resolve()).startswith(str(Path(sys.argv[1]).resolve()))
@@ -72,6 +76,7 @@ assert Experiment.open(root/'interrupted').status(display=False)['state'] == 'co
 from easyattrib import MockModel
 results=[Experiment(demo_dataset(),m,MockModel()).run(root/m,progress=False) for m in ['random','all_at_once','step_by_step','binary_search','a2p','echo']]
 assert all(r.predictions()[0]['status']=='ok' for r in results)
+assert results[0].run['easyattrib_version'] == easyattrib.__version__
 from unittest.mock import patch
 from easyattrib import MockModel
 from easyattrib.models import ModelError
@@ -136,9 +141,9 @@ print(json.dumps({'installed_core':easyattrib.__version__,'methods':6,'bundled_e
                   'single_easyattrib_wheel':True,'parquet_dependency':True,'data_catalog':True,
                   'exports':exports,'custom_template':True,'reopen_resume':True,'yaml_user_project':True,
                   'user_project_generator':True,'public_status_resume':True,'list_options':True,
-                  'known_failure_retry':True,'clean_interrupt_and_resume':True,'network_calls':0}))
+                  'known_failure_retry':True,'clean_interrupt_and_resume':True,'readme_quickstart':True,'typed_package_markers':True,'network_calls':0}))
 '''
-            completed=subprocess.run([sys.executable,'-B','-c',script,str(target),str(Path(folder)/'runs')],
+            completed=subprocess.run([sys.executable,'-B','-c',script,str(target),str(Path(folder)/'runs'),version,quickstart],
                                      cwd=folder,capture_output=True,text=True,check=True)
             print(completed.stdout)
             evidence=ROOT/args.output

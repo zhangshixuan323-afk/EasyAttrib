@@ -313,9 +313,11 @@ class Experiment:
         }
         from .lifecycle import method_recipe
 
+        from . import __version__
+
         spec = {
             "format_version": 1,
-            "easyattrib_version": "0.1.9",
+            "easyattrib_version": __version__,
             "python": platform.python_version(),
             "protocol": protocol,
             "protocol_id": digest(protocol),

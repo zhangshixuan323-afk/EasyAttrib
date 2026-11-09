@@ -27,10 +27,10 @@ require an explicit model, including `MockModel()` for offline experiments.
 - [English user guide](docs/user-guide.en.md)
 - [API 与配置参考 / API and configuration reference](docs/api-reference.md)
 - [扩展开发 / Extension development](docs/extensions.md)
-- [Download wheel / delivery ZIP 0.1.9](releases/v0.1.9/)
+- [Download wheel / delivery ZIP 0.2.0](releases/v0.2.0/)
 
 ```sh
-python -m pip install easyattrib-0.1.9-py3-none-any.whl
+python -m pip install easyattrib-0.2.0-py3-none-any.whl
 ```
 
 Use Python 3.11+ and the same interpreter for installation and execution.
@@ -55,8 +55,10 @@ fills them for each sample. Single braces are not replaced. Use `prompts` for
 inline text or `prompt_files` for file paths; choose one per prompt.
 Model settings such as temperature belong to `model.parameters`.
 
-Version 0.1.9 improves these English configuration explanations. It retains clean
-Ctrl+C exit handling; stopping during a blocking API read can still be delayed.
+Version 0.2.0 fixes validation, dataset exclusion and dependency tracking.
+It includes typed lifecycle APIs, ablation summaries and offline HTML reports.
+See [release notes and migration](docs/release-notes.md).
+Stopping during a blocking API read can still be delayed.
 Use a new output directory after upgrading. Existing runs require their original
 package version for resume.
 

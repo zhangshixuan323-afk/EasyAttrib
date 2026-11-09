@@ -1,0 +1,116 @@
+"""Verify the actual downloadable artifacts against current source and README."""
+
+import argparse
+import subprocess
+import sys
+from email.parser import BytesParser
+import hashlib
+from pathlib import Path
+import tomllib
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def verify_wheel(wheel: Path, version: str) -> None:
+    expected = {
+        path.relative_to(ROOT / "src").as_posix(): path.read_bytes()
+        for package in ("easyattrib", "easyattrib_echo")
+        for path in (ROOT / "src" / package).rglob("*")
+        if path.is_file() and path.suffix in {".py", ".json", ".typed"}
+    }
+    with zipfile.ZipFile(wheel) as archive:
+        actual = {
+            name
+            for name in archive.namelist()
+            if name.startswith(("easyattrib/", "easyattrib_echo/")) and not name.endswith("/")
+        }
+        if actual != set(expected):
+            raise ValueError(f"Wheel package contents differ: {actual ^ set(expected)}")
+        for name, content in expected.items():
+            if archive.read(name).replace(b"\r\n", b"\n") != content.replace(b"\r\n", b"\n"):
+                raise ValueError(f"Wheel has outdated source: {name}")
+        metadata = BytesParser().parsebytes(
+            archive.read(f"easyattrib-{version}.dist-info/METADATA")
+        )
+        if metadata["Version"] != version:
+            raise ValueError("Wheel metadata version mismatch")
+        for path in (ROOT / "licenses").glob("*.txt"):
+            name = f"easyattrib-{version}.dist-info/licenses/licenses/{path.name}"
+            if archive.read(name).replace(b"\r\n", b"\n") != path.read_bytes().replace(
+                b"\r\n", b"\n"
+            ):
+                raise ValueError(f"Missing or changed license: {path.name}")
+
+
+def verify_release() -> None:
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"][
+        "version"
+    ]
+    directory = ROOT / "releases" / f"v{version}"
+    wheel = directory / f"easyattrib-{version}-py3-none-any.whl"
+    bundle = directory / f"easyattrib-{version}-delivery.zip"
+    verify_wheel(wheel, version)
+    expected_names = {wheel.name, bundle.name}
+    recorded = {}
+    for line in (directory / "SHA256SUMS.txt").read_text().splitlines():
+        checksum, name = line.split("  ", 1)
+        recorded[name] = checksum
+    if set(recorded) != expected_names:
+        raise ValueError("Release checksums must cover exactly the wheel and delivery ZIP")
+    for name, checksum in recorded.items():
+        if hashlib.sha256((directory / name).read_bytes()).hexdigest() != checksum:
+            raise ValueError(f"Release checksum mismatch: {name}")
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    if f"(releases/v{version}/)" not in readme or wheel.name not in readme:
+        raise ValueError("README does not link to the current release")
+    with zipfile.ZipFile(bundle) as archive:
+        if archive.read(wheel.name) != wheel.read_bytes():
+            raise ValueError("Delivery ZIP contains a different wheel")
+        for name in (
+            "README.md",
+            "docs/research-workflow.md",
+            "docs/release-notes.md",
+            "configs/recipes/whowhen-hand-crafted.json",
+            "tools/run_benchmark.py",
+            "examples/quickstart.py",
+            "examples/research_workflow.py",
+        ):
+            if archive.read(name).replace(b"\r\n", b"\n") != (ROOT / name).read_bytes().replace(
+                b"\r\n", b"\n"
+            ):
+                raise ValueError(f"Delivery ZIP has outdated or missing file: {name}")
+    print(
+        f"Verified release {version}: exact source, metadata, licenses, checksums, ZIP and README links."
+    )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--install", action="store_true", help="Also install and test the exact downloadable wheel"
+    )
+    parser.add_argument(
+        "--allow-index",
+        action="store_true",
+        help="Allow dependency downloads for installation checks",
+    )
+    args = parser.parse_args()
+    verify_release()
+    if args.install:
+        version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"][
+            "version"
+        ]
+        wheel = ROOT / "releases" / f"v{version}" / f"easyattrib-{version}-py3-none-any.whl"
+        command = [
+            sys.executable,
+            "-B",
+            str(ROOT / "tools/verify_install.py"),
+            "--wheel",
+            str(wheel),
+            "--output",
+            "verification/release-install.json",
+        ]
+        if args.allow_index:
+            command.append("--allow-index")
+        subprocess.run(command, cwd=ROOT, check=True)

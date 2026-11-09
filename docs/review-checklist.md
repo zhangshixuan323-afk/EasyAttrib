@@ -61,3 +61,10 @@ release remains immutable. A new version must be built and checked before the
 README points users to the repaired package. Real-model benchmark results remain pending.
 
 Follow-up code validation: 104 offline tests passed. Ruff checks and mypy checks across six implementation/caller files passed, including rejected-argument checks.
+
+
+Follow-up release validation: version 0.2.0 has been built in releases/v0.2.0.
+The exact download wheel passed isolated installation and the README quickstart.
+All six methods, ECHO notices, exports, reports and resume checks passed. The
+release guard verified source contents, metadata, licenses, ZIP and checksums,
+and correctly rejected the outdated 0.1.9 artifact. Real-model measurements remain pending.

@@ -50,15 +50,15 @@ Implementation details and compatibility APIs; prefer the public reference.
 
 `Experiment(dataset: 'Dataset', method: 'str | Method' = 'random', model: 'Model | None' = None, *, task: 'SingleErrorTask | None' = None, seed: 'int' = 0, repeats: 'int' = 1, retries: 'int' = 2) -> 'None'`
 
-- [`__init__(dataset: 'Dataset', method: 'str | Method' = 'random', model: 'Model | None' = None, *, task: 'SingleErrorTask | None' = None, seed: 'int' = 0, repeats: 'int' = 1, retries: 'int' = 2) -> 'None'`](../src/easyattrib/experiment.py#L66)
-- [`from_config(config, *, base_dir=None)`](../src/easyattrib/experiment.py#L90)
-- [`open(output)`](../src/easyattrib/experiment.py#L96)
-- [`status(*, display=True)`](../src/easyattrib/experiment.py#L109)
-- [`resume(*, retry_failed=None, replay_uncertain=None, progress=True, method=None, model=None)`](../src/easyattrib/experiment.py#L122)
-- [`_report_progress()`](../src/easyattrib/experiment.py#L145)
-- [`run(output: 'str | Path | None' = None, *, resume: 'bool | str | None' = None, retry_failed: 'bool | None' = None, replay_uncertain: 'bool | None' = None, progress: 'bool | Callable[[dict], None]' = True) -> 'Results'`](../src/easyattrib/experiment.py#L176)
-- [`_run(output, resume, retry_failed, replay_uncertain)`](../src/easyattrib/experiment.py#L275)
-- [`_metrics(output, known)`](../src/easyattrib/experiment.py#L415)
+- [`__init__(dataset: 'Dataset', method: 'str | Method' = 'random', model: 'Model | None' = None, *, task: 'SingleErrorTask | None' = None, seed: 'int' = 0, repeats: 'int' = 1, retries: 'int' = 2) -> 'None'`](../src/easyattrib/experiment.py#L70)
+- [`from_config(config: 'str | Path | dict[str, Any]', *, base_dir: 'str | Path | None' = None) -> 'Experiment'`](../src/easyattrib/experiment.py#L94)
+- [`open(output: 'str | Path') -> 'Experiment'`](../src/easyattrib/experiment.py#L102)
+- [`status(*, display: 'bool' = True) -> 'dict[str, Any]'`](../src/easyattrib/experiment.py#L115)
+- [`resume(*, retry_failed: 'bool | None' = None, replay_uncertain: 'bool | None' = None, progress: 'bool | Callable[[dict[str, Any]], None]' = True, method: 'Method | None' = None, model: 'Model | None' = None) -> 'Results'`](../src/easyattrib/experiment.py#L128)
+- [`_report_progress() -> 'None'`](../src/easyattrib/experiment.py#L157)
+- [`run(output: 'str | Path | None' = None, *, resume: "bool | Literal['auto'] | None" = None, retry_failed: 'bool | None' = None, replay_uncertain: 'bool | None' = None, progress: 'bool | Callable[[dict[str, Any]], None]' = True) -> 'Results'`](../src/easyattrib/experiment.py#L188)
+- [`_run(output: 'Path', resume: 'bool', retry_failed: 'bool', replay_uncertain: 'bool') -> 'Results'`](../src/easyattrib/experiment.py#L287)
+- [`_metrics(output: 'Path', known: 'dict[tuple[int, str], dict[str, Any]]') -> 'dict[str, Any]'`](../src/easyattrib/experiment.py#L437)
 
 ## easyattrib.method_support.EditableMethod
 
@@ -187,21 +187,21 @@ Implementation details and compatibility APIs; prefer the public reference.
 
 ## easyattrib.results.Results
 
-`Results(directory: str | pathlib.Path) -> None`
+`Results(directory: 'str | Path') -> 'None'`
 
-- [`__init__(directory: str | pathlib.Path) -> None`](../src/easyattrib/results.py#L22)
-- [`predictions() -> list[dict]`](../src/easyattrib/results.py#L28)
-- [`_cache_metrics(value)`](../src/easyattrib/results.py#L34)
-- [`_current_metrics(*, force=False)`](../src/easyattrib/results.py#L40)
-- [`rescore() -> dict`](../src/easyattrib/results.py#L59)
-- [`usage() -> dict`](../src/easyattrib/results.py#L67)
-- [`table() -> list[dict]`](../src/easyattrib/results.py#L98)
-- [`inspect(sample_id: str, repeat: int = 0) -> dict`](../src/easyattrib/results.py#L131)
-- [`save_html(path: str | pathlib.Path, *, other=None) -> pathlib.Path`](../src/easyattrib/results.py#L140)
-- [`save_report(path)`](../src/easyattrib/results.py#L146)
-- [`_save_report(path)`](../src/easyattrib/results.py#L150)
-- [`save_attempt_report()`](../src/easyattrib/results.py#L153)
-- [`_save_attempt_report()`](../src/easyattrib/results.py#L157)
+- [`__init__(directory: 'str | Path') -> 'None'`](../src/easyattrib/results.py#L24)
+- [`predictions() -> 'list[dict[str, Any]]'`](../src/easyattrib/results.py#L30)
+- [`_cache_metrics(value: 'dict[str, Any]') -> 'dict[str, Any]'`](../src/easyattrib/results.py#L36)
+- [`_current_metrics(*, force: 'bool' = False) -> 'dict[str, Any]'`](../src/easyattrib/results.py#L42)
+- [`rescore() -> 'dict[str, Any]'`](../src/easyattrib/results.py#L61)
+- [`usage() -> 'dict[str, Any]'`](../src/easyattrib/results.py#L69)
+- [`table() -> 'list[dict[str, Any]]'`](../src/easyattrib/results.py#L100)
+- [`inspect(sample_id: 'str', repeat: 'int' = 0) -> 'dict[str, Any]'`](../src/easyattrib/results.py#L133)
+- [`save_html(path: 'str | Path', *, other: 'Results | str | Path | None' = None) -> 'Path'`](../src/easyattrib/results.py#L142)
+- [`save_report(path: 'str | Path') -> 'None'`](../src/easyattrib/results.py#L148)
+- [`_save_report(path: 'str | Path') -> 'None'`](../src/easyattrib/results.py#L152)
+- [`save_attempt_report() -> 'Path'`](../src/easyattrib/results.py#L155)
+- [`_save_attempt_report() -> 'Path'`](../src/easyattrib/results.py#L159)
 
 ## easyattrib.run_description.RunDescription
 
@@ -251,15 +251,15 @@ Implementation details and compatibility APIs; prefer the public reference.
 
 `Method(*args, **kwargs)`
 
-- [`configuration() -> dict`](../src/easyattrib/schema.py#L83)
-- [`predict(case: easyattrib.schema.Case, ctx: easyattrib.schema.Context) -> easyattrib.schema.Prediction`](../src/easyattrib/schema.py#L85)
+- [`configuration() -> dict`](../src/easyattrib/schema.py#L86)
+- [`predict(case: easyattrib.schema.Case, ctx: easyattrib.schema.Context) -> easyattrib.schema.Prediction`](../src/easyattrib/schema.py#L88)
 
 ## easyattrib.schema.Dataset
 
 `Dataset(name: str, version: str, cases: tuple[easyattrib.schema.Case, ...], labels: dict[str, easyattrib.schema.Label], provenance: dict = <factory>, actor_aliases: dict[str, str] = <factory>) -> None`
 
-- [`__post_init__()`](../src/easyattrib/schema.py#L98)
-- [`subset(ids)`](../src/easyattrib/schema.py#L116)
+- [`__post_init__()`](../src/easyattrib/schema.py#L101)
+- [`subset(ids)`](../src/easyattrib/schema.py#L111)
 
 ## easyattrib.task.SingleErrorTask
 
@@ -302,23 +302,23 @@ Keep the official reasoning and output instructions, without an answer.
 
 ## easyattrib.analysis.evaluation_identity
 
-`evaluation_identity(run)`
-
-内部辅助函数 / Internal helper.
-
-[源码 / Source](../src/easyattrib/analysis.py#L11)
-
-## easyattrib.analysis._variable
-
-`_variable(record, path, *, remove=False)`
+`evaluation_identity(run: 'dict[str, Any]') -> 'dict[str, Any]'`
 
 内部辅助函数 / Internal helper.
 
 [源码 / Source](../src/easyattrib/analysis.py#L18)
 
+## easyattrib.analysis._variable
+
+`_variable(record: 'dict[str, Any]', path: 'str', *, remove: 'bool' = False) -> 'Any'`
+
+内部辅助函数 / Internal helper.
+
+[源码 / Source](../src/easyattrib/analysis.py#L25)
+
 ## easyattrib.analysis.summarize
 
-`summarize(results, *, varying, output=None)`
+`summarize(results: 'Iterable[Results | str | Path]', *, varying: 'Iterable[str]', output: 'str | Path | None' = None) -> 'list[dict[str, Any]]'`
 
 Group conditions and summarize repeats; seed/repeats are replicate axes.
 
@@ -326,7 +326,7 @@ Example: summarize(runs, varying=("model.model", "seed")). All undeclared
 settings, evaluation snapshots, method identity and engine hashes must match.
 Standard deviations use the sample estimator and are None for one repeat.
 
-[源码 / Source](../src/easyattrib/analysis.py#L30)
+[源码 / Source](../src/easyattrib/analysis.py#L37)
 
 ## easyattrib.configuration.read_config
 
@@ -359,7 +359,7 @@ Model-based methods require an explicit transport, including for mock runs.
 
 Compatibility adapter for callers using the mutable job wrapper.
 
-[源码 / Source](../src/easyattrib/configuration.py#L187)
+[源码 / Source](../src/easyattrib/configuration.py#L194)
 
 ## easyattrib.configuration.run_config
 
@@ -367,7 +367,7 @@ Compatibility adapter for callers using the mutable job wrapper.
 
 Compatibility shortcut for Experiment.from_config(...).run().
 
-[源码 / Source](../src/easyattrib/configuration.py#L193)
+[源码 / Source](../src/easyattrib/configuration.py#L200)
 
 ## easyattrib.configuration._configure_model
 
@@ -375,7 +375,7 @@ Compatibility shortcut for Experiment.from_config(...).run().
 
 Construct a transport only after configuration validation.
 
-[源码 / Source](../src/easyattrib/configuration.py#L198)
+[源码 / Source](../src/easyattrib/configuration.py#L205)
 
 ## easyattrib.configuration._prepare_configured_dataset
 
@@ -383,7 +383,7 @@ Construct a transport only after configuration validation.
 
 The only data preparation stage; callers validate options first.
 
-[源码 / Source](../src/easyattrib/configuration.py#L227)
+[源码 / Source](../src/easyattrib/configuration.py#L234)
 
 ## easyattrib.contracts.check_method
 
@@ -514,7 +514,7 @@ Download, verify and prepare the selected samples, with optional terminal progre
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/datasets.py#L108)
+[源码 / Source](../src/easyattrib/datasets.py#L118)
 
 ## easyattrib.datasets.load_tracertraj
 
@@ -525,7 +525,7 @@ Read released test JSON/Parquet. For archive input, selects test files only.
 An extracted test folder is also accepted. Numbering is explicit: use source
 for history[*].step labels, ordinal only when the chosen release defines it.
 
-[源码 / Source](../src/easyattrib/datasets.py#L118)
+[源码 / Source](../src/easyattrib/datasets.py#L128)
 
 ## easyattrib.datasets._load_flat
 
@@ -533,7 +533,7 @@ for history[*].step labels, ordinal only when the chosen release defines it.
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/datasets.py#L133)
+[源码 / Source](../src/easyattrib/datasets.py#L143)
 
 ## easyattrib.datasets.load_traceelephant
 
@@ -544,7 +544,7 @@ Load native data.zip or extracted data; preserve input/output/tool evidence.
 Explicit non-text modalities are rejected. Full model inputs are serialized
 without summarization. Native step_id values, not list positions, are labels.
 
-[源码 / Source](../src/easyattrib/datasets.py#L203)
+[源码 / Source](../src/easyattrib/datasets.py#L213)
 
 ## easyattrib.datasets.demo_dataset
 
@@ -552,7 +552,7 @@ without summarization. Native step_id values, not list positions, are labels.
 
 Synthetic fixture with a known decisive event; not a fourth benchmark.
 
-[源码 / Source](../src/easyattrib/datasets.py#L307)
+[源码 / Source](../src/easyattrib/datasets.py#L317)
 
 ## easyattrib.development.load_method
 
@@ -602,11 +602,11 @@ Export editable algorithm sources and prompts as an importable package.
 
 ## easyattrib.experiment.implementation_identity
 
-`implementation_identity(obj)`
+`implementation_identity(obj: 'Any') -> 'dict[str, Any]'`
 
 Hash a package boundary, or a standalone module plus declared resources.
 
-[源码 / Source](../src/easyattrib/experiment.py#L26)
+[源码 / Source](../src/easyattrib/experiment.py#L28)
 
 ## easyattrib.html_report.sample_records
 
@@ -830,19 +830,39 @@ No model calls. Missing measurements stay null, never become mock scores.
 
 ## easyattrib.results.compare
 
-`compare(results, output=None)`
+`compare(results: 'Iterable[Results | str | Path]', output: 'str | Path | None' = None) -> 'list[dict[str, Any]]'`
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/results.py#L189)
+[源码 / Source](../src/easyattrib/results.py#L191)
 
 ## easyattrib.results.export
 
-`export(rows, path)`
+`export(rows: 'list[dict[str, Any]]', path: 'str | Path') -> 'None'`
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/results.py#L201)
+[源码 / Source](../src/easyattrib/results.py#L205)
+
+## easyattrib.schema.validate_label
+
+`validate_label(case: easyattrib.schema.Case, label: easyattrib.schema.Label, aliases: dict[str, str]) -> None`
+
+Check a gold label against the same output space used during execution.
+
+[源码 / Source](../src/easyattrib/schema.py#L126)
+
+## easyattrib.source_identity.local_sources
+
+`local_sources(source: pathlib.Path, *, explicit: bool = False) -> list[pathlib.Path]`
+
+Follow static local imports transitively; unrelated sibling files stay out.
+
+Literal import_module/__import__ calls are supported. Computed imports require
+source_files(), because their targets cannot be determined from source alone.
+Explicit files supplement this graph; they cannot hide a static dependency.
+
+[源码 / Source](../src/easyattrib/source_identity.py#L7)
 
 ## easyattrib.storage.plain
 
@@ -866,7 +886,7 @@ No model calls. Missing measurements stay null, never become mock scores.
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/storage.py#L19)
+[源码 / Source](../src/easyattrib/storage.py#L21)
 
 ## easyattrib.storage.file_hash
 
@@ -874,7 +894,7 @@ No model calls. Missing measurements stay null, never become mock scores.
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/storage.py#L23)
+[源码 / Source](../src/easyattrib/storage.py#L25)
 
 ## easyattrib.storage.atomic_json
 
@@ -882,7 +902,7 @@ No model calls. Missing measurements stay null, never become mock scores.
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/storage.py#L31)
+[源码 / Source](../src/easyattrib/storage.py#L33)
 
 ## easyattrib.storage.append_jsonl
 
@@ -890,7 +910,7 @@ No model calls. Missing measurements stay null, never become mock scores.
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/storage.py#L42)
+[源码 / Source](../src/easyattrib/storage.py#L44)
 
 ## easyattrib.storage.read_jsonl
 
@@ -898,7 +918,7 @@ No model calls. Missing measurements stay null, never become mock scores.
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/storage.py#L49)
+[源码 / Source](../src/easyattrib/storage.py#L51)
 
 ## easyattrib.storage.run_lock
 
@@ -906,7 +926,7 @@ No model calls. Missing measurements stay null, never become mock scores.
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/storage.py#L76)
+[源码 / Source](../src/easyattrib/storage.py#L78)
 
 ## easyattrib.storage._load_run
 
@@ -914,7 +934,7 @@ No model calls. Missing measurements stay null, never become mock scores.
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/storage.py#L105)
+[源码 / Source](../src/easyattrib/storage.py#L107)
 
 ## easyattrib.storage._verify_snapshot
 
@@ -922,7 +942,7 @@ No model calls. Missing measurements stay null, never become mock scores.
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/storage.py#L112)
+[源码 / Source](../src/easyattrib/storage.py#L114)
 
 ## easyattrib.storage._load_dataset
 
@@ -930,7 +950,7 @@ No model calls. Missing measurements stay null, never become mock scores.
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/storage.py#L118)
+[源码 / Source](../src/easyattrib/storage.py#L120)
 
 ## easyattrib.task._score_repeats
 

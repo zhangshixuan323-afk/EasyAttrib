@@ -15,14 +15,18 @@ if __name__=='__main__':
     args=parser.parse_args()
     version=tomllib.loads((ROOT/'pyproject.toml').read_text(encoding='utf-8'))['project']['version']
     source=ROOT/'dist'/f'easyattrib-{version}-py3-none-any.whl'
+    from verify_release import verify_wheel
+    verify_wheel(source, version)
     target=ROOT/'releases'/f'v{version}'
     target.mkdir(parents=True,exist_ok=args.replace)
     wheel=target/source.name
     shutil.copyfile(source,wheel)
     bundle=target/f'easyattrib-{version}-delivery.zip'
     documents=[ROOT/'README.md',ROOT/'THIRD_PARTY_NOTICES.txt']
-    documents += [ROOT/'docs'/name for name in ('user-guide.zh.md','user-guide.en.md','api-reference.md','developer-reference.md','extensions.md')]
+    documents += [ROOT/'docs'/name for name in ('user-guide.zh.md','user-guide.en.md','api-reference.md','developer-reference.md','extensions.md','research-workflow.md','release-notes.md')]
     documents += sorted((ROOT/'licenses').glob('*.txt'))
+    documents += sorted((ROOT/'configs/recipes').glob('*.json'))
+    documents += [ROOT/'tools/run_benchmark.py', ROOT/'examples/quickstart.py', ROOT/'examples/research_workflow.py']
     with zipfile.ZipFile(bundle,'w',zipfile.ZIP_DEFLATED) as archive:
         archive.write(wheel,wheel.name)
         for path in documents:
