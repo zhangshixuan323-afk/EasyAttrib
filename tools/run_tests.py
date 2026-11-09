@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[1]
-sys.path[:0]=[str(ROOT/'src'),str(ROOT/'plugins/echo/src'),str(ROOT/'.tools')]
+sys.path[:0]=[str(ROOT/'src'),str(ROOT/'.tools')]
 mkdir=os.mkdir
 def inherited_mkdir(path,mode=0o777,*,dir_fd=None):
     return mkdir(path,0o777,dir_fd=dir_fd)

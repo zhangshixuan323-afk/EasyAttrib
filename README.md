@@ -60,4 +60,4 @@ Ctrl+C exit handling; stopping during a blocking API read can still be delayed.
 Use a new output directory after upgrading. Existing runs require their original
 package version for resume.
 
-[Third-party notices](THIRD_PARTY_NOTICES.txt) · [ECHO attribution](plugins/echo/NOTICE.txt)
+[Third-party notices](THIRD_PARTY_NOTICES.txt) · [ECHO attribution](licenses/ECHO-NOTICE.txt)

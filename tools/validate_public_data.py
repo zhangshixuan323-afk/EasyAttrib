@@ -11,7 +11,7 @@ import sys
 from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[1]
-sys.path[:0]=[str(ROOT/'src'),str(ROOT/'plugins/echo/src'),str(ROOT/'.tools')]
+sys.path[:0]=[str(ROOT/'src'),str(ROOT/'.tools')]
 from easyattrib import *
 from easyattrib.storage import atomic_json, digest, file_hash
 from easyattrib.legacy import score_whowhen_legacy

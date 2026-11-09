@@ -1,3 +1,2 @@
-# Use package extras so dependency versions stay in pyproject.toml.
+# Compatibility entry point; the complete package includes parquet support and ECHO.
 -e .[parquet]
--e ./plugins/echo

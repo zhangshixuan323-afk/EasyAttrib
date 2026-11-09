@@ -1,5 +1,2 @@
 include THIRD_PARTY_NOTICES.txt
 recursive-include licenses *.txt
-include plugins/echo/NOTICE.txt
-recursive-include plugins/echo/src/easyattrib_echo *.py
-

@@ -84,3 +84,18 @@ Active runs load the call ledger once and update its index and progress counters
 incrementally. Metrics checkpoints occur at geometrically increasing sample counts;
 all predictions are durable after each sample, and final/offline metrics are exact.
 A metrics checkpoint may lag the prediction log during an interrupted run.
+
+
+## Source layout
+
+The single `easyattrib` distribution contains two sibling Python packages:
+`src/easyattrib/` for the experiment framework and built-in methods, and
+`src/easyattrib_echo/` for the ECHO algorithm and its helpers. ECHO retains its
+module boundary and `from easyattrib_echo import Echo` import. It is loaded lazily
+through `get_method("echo")` and installed with the complete package.
+
+There is one build configuration at the repository root. ECHO source attribution
+is preserved in `licenses/ECHO-NOTICE.txt`, included in source/wheel distributions
+and copied into editable ECHO exports. Framework and ECHO source now share the
+same formatting/static-check scope. Historical run fingerprints still require
+their original code version; start new runs after changing the installation.

@@ -36,8 +36,12 @@ from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 import easyattrib, easyattrib_echo
 import pyarrow, yaml
-from importlib.metadata import distributions
+from importlib.metadata import distributions, distribution
 assert 'easyattrib-echo' not in {d.metadata['Name'] for d in distributions(path=[sys.argv[1]])}
+bundled_files = [str(f).replace(chr(92), '/') for f in distribution('easyattrib').files]
+assert 'easyattrib_echo/__init__.py' in bundled_files
+assert any(f.endswith('/licenses/ECHO-NOTICE.txt') for f in bundled_files)
+assert not any('/plugins/' in f for f in bundled_files)
 assert str(Path(pyarrow.__file__).resolve()).startswith(str(Path(sys.argv[1]).resolve()))
 from easyattrib.data_preparation import _catalog
 assert len(_catalog()['files'])==184
@@ -95,6 +99,9 @@ for name in ['random','all_at_once','step_by_step','binary_search','a2p','echo']
     method=load_method(str(folder)+':Method')
     result=Experiment(demo_dataset(),method,MockModel()).run(root/('export-'+name),progress=False)
     assert result.predictions()[0]['status']=='ok'
+    if name == 'echo':
+        notice = (folder/'ECHO-NOTICE.txt').read_text(encoding='utf-8')
+        assert 'CC BY 4.0' in notice and '2510.04886v2' in notice
     exports.append(name)
 template=create_method_template(root/'custom.py')
 assert validate_method(load_method(str(template)+':MyMethod'),demo_dataset().cases).ok

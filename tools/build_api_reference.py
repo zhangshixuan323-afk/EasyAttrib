@@ -8,7 +8,7 @@ import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT/'src'), str(ROOT/'plugins/echo/src'), str(ROOT/'.tools')]
+sys.path[:0] = [str(ROOT/'src'), str(ROOT/'.tools')]
 
 # Each entry gives purpose and output. Signatures/defaults come from the implementation.
 NOTES = {}
@@ -29,9 +29,11 @@ note('Results.predictions', '读取每个 repeat/sample 最后一条预测。 / 
 note('Results.rescore', '校验输入与标签快照并离线重算。 / Verify snapshots and rescore offline.', 'dict：format_version、protocol_id、repeats；同时写 metrics.json。 / Metric record; also writes metrics.json.')
 note('Results.usage', '汇总调用账本；不调用模型。 / Summarize the call ledger without model calls.', 'dict：调用次数、完成响应、不确定调用、token、耗时、费用；未知值为 None。 / Usage dictionary; unknown values are None.')
 note('Results.table', '校验快照并复用指标；预测变化时重算，不写文件。 / Verify snapshots and reuse metrics; recompute on prediction changes without writing files.', 'list[dict]：数据/方法身份、准确率、MAE、有效数量、容差指标及协议 ID。 / Metric rows with identities, accuracy, MAE, coverage and tolerances.')
-note('Results.inspect', '读取一个 sample/repeat 的预测和对应调用。 / Inspect a sample/repeat and its calls.', 'dict：prediction、calls；不存在时 KeyError。 / Dictionary; missing sample raises KeyError.')
+note('Results.inspect', '关联一个 sample/repeat 的证据、标签和调用。 / Join a sample/repeat with evidence, labels and calls.', 'dict：case、gold、prediction、correct、calls；不存在时 KeyError。 / Joined record; missing sample raises KeyError.')
 note('Results.save_report', '按扩展名输出当前指标表。 / Export the current metric table according to extension.', 'None；写 .csv 或 .md，不包含长预测。 / None; writes CSV/Markdown metrics, not detailed predictions.')
 note('Results.save_attempt_report', '创建唯一文件名的完整报告，先指标后逐样本预测。 / Create a uniquely named report with metrics before predictions.', 'Path：新报告路径；写入 reports/。 / New report path under reports/.')
+note('Results.save_html', '生成独立离线 HTML，可与另一个 run 对照。 / Export self-contained HTML with an optional baseline comparison.', 'Path；包含轨迹、标签、预测和调用；拒绝活动写入。 / Report path; includes evidence and calls; rejects active writers.')
+note('summarize', '按显式变化变量汇总实验，固定评测条件必须一致。 / Summarize explicit experimental variables while enforcing fixed evaluation conditions.', 'list[dict]：按条件分组的均值、样本标准差和状态计数。 / Conditions, means, sample standard deviations and status counts.')
 note('Case.visible SingleErrorTask.input', '按 reveal_answer 选择是否公开任务参考答案；归因标签始终不进入 Case。 / Control task-reference visibility; attribution labels never enter Case.', 'Case。input 在要求参考答案但缺失时抛 ValueError。 / Case; input rejects missing required reference answers.')
 note('Dataset.subset', '按给定 ID 顺序选择样本及标签，不修改原对象。 / Select cases and labels in ID order without mutating the original.', 'Dataset；空、重复或不存在的 ID 报错。 / Dataset; empty, duplicate or missing IDs raise.')
 note('Prediction.abstain', '创建明确弃权的预测。 / Construct an abstention.', 'Prediction(status="abstained")。')
@@ -266,6 +268,11 @@ def describe(obj, owner, name):
             return NOTES[key]
     raise ValueError(f'Missing callable documentation: {obj.__module__}.{name}')
 
+PARAMS.update({
+    'other': '可选对照 Results 或 run 路径 / Optional baseline Results or run directory',
+    'varying': '显式允许变化的配置字段路径 / Explicit configuration paths allowed to vary',
+})
+
 def document_callable(label,obj,owner=None,name=None,constructor=False):
     sig,parameters=signature(obj)
     if constructor:
@@ -294,7 +301,7 @@ def document_callable(label,obj,owner=None,name=None,constructor=False):
 
 def build():
     modules=[]
-    for base,package in ((ROOT/'src/easyattrib','easyattrib'),(ROOT/'plugins/echo/src/easyattrib_echo','easyattrib_echo')):
+    for base,package in ((ROOT/'src/easyattrib','easyattrib'),(ROOT/'src/easyattrib_echo','easyattrib_echo')):
         for path in sorted(base.glob('*.py')):
             module_name=package if path.stem=='__init__' else package+'.'+path.stem
             module=importlib.import_module(module_name)
@@ -402,7 +409,8 @@ def build():
         '- TracerTraj: [release](https://github.com/bingreeky/AgenTracer/releases/tag/data-v1.0.0), 790 test samples. Expanded release, not the original paper dataset. Raw data is not redistributed.',
         '- TraceElephant: [publisher](https://huggingface.co/datasets/TraceElephant/TraceElephant). Text-only scope; explicit multimodal inputs are excluded and recorded. '
         'The verified pinned archive yields 147 text cases and 73 exclusions; it is not full multimodal evaluation.',
-        '- [Third-party notices](../THIRD_PARTY_NOTICES.txt) and [ECHO attribution](../plugins/echo/NOTICE.txt).',
+        '- [Third-party notices](../THIRD_PARTY_NOTICES.txt) and [ECHO attribution](../licenses/ECHO-NOTICE.txt).',
+        '', 'See [research workflow](research-workflow.md) for ablations, offline HTML reports and pinned reproduction recipes.',
         '', '输入、原始响应、预测和指标保存在各自运行目录中。方法不能读取评测标签。离线验证不证明真实模型效果。',
         'Inputs, calls, predictions and metrics are saved separately. Methods must not read labels. Offline checks do not establish model quality.','']
     output=ROOT/'docs/api-reference.md'

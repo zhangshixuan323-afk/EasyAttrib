@@ -279,7 +279,7 @@ class A2P(EditableMethod):
         return self.parse(ctx.chat(self.build_messages(case)), case)
 
 
-# Internal registry: import lazily so importing EasyAttrib does not require ECHO.
+# Internal registry: load the bundled ECHO module only when the method is selected.
 _BUILTINS = {
     cls.name: (__name__, cls.__name__) for cls in (Random, AllAtOnce, StepByStep, BinarySearch, A2P)
 }
