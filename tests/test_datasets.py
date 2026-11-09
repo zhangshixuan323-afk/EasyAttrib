@@ -119,6 +119,47 @@ class DatasetTests(unittest.TestCase):
         self.assertEqual(m["step_accuracy_percent"], 50)
         self.assertIn("substring", m["scorer"])
 
+    def test_gold_validation_respects_exclude_for_all_adapters(self):
+        for loader in (load_whowhen, load_tracertraj):
+            good = self.row()
+            good["mistake_step"] = "0" if loader is load_whowhen else "11"
+            bad = {**good, "mistake_agent": "Ghost"}
+            path = self.save(loader.__name__ + ".json", [good, bad])
+            with self.assertRaises(DatasetLoadError):
+                loader(path, on_error="raise")
+            data = loader(path, on_error="exclude")
+            self.assertEqual(len(data.cases), 1)
+            self.assertEqual(len(data.provenance["excluded"]), 1)
+            self.assertEqual(data.provenance["selected_sample_ids"], [data.cases[0].id])
+        path = self.root / "gold.zip"
+        with zipfile.ZipFile(path, "w") as archive:
+            for name, actor in (("good", "MagenticOneOrchestrator"), ("bad", "Ghost")):
+                archive.writestr(
+                    name + "/trace_metadata.json",
+                    json.dumps(
+                        {"task_instruction": "Q", "mistake_agent": actor, "mistake_step": 7}
+                    ),
+                )
+                archive.writestr(
+                    name + "/step_records.json",
+                    json.dumps(
+                        [
+                            {
+                                "step_id": 7,
+                                "agent_name": "Orchestrator",
+                                "input": {},
+                                "output": {},
+                                "tool_logs": [],
+                            }
+                        ]
+                    ),
+                )
+        data = load_traceelephant(path, on_error="exclude")
+        self.assertEqual([c.id for c in data.cases], ["good"])
+        self.assertEqual(data.provenance["excluded"][0]["id"], "bad")
+        with self.assertRaises(DatasetLoadError):
+            load_traceelephant(path, on_error="raise")
+
 
 if __name__ == "__main__":
     unittest.main()

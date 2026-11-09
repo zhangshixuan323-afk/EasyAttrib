@@ -13,7 +13,9 @@ def plain(value):
 
 
 def dumps(value):
-    return json.dumps(plain(value), ensure_ascii=False, sort_keys=True, allow_nan=False)
+    text = json.dumps(plain(value), ensure_ascii=False, sort_keys=True, allow_nan=False)
+    text.encode("utf-8")  # Reject text that cannot be written by the UTF-8 storage layer.
+    return text
 
 
 def digest(value):

@@ -1,5 +1,12 @@
 """Offline comparisons with explicitly declared experimental variables."""
 
+from __future__ import annotations
+from typing import Any, Iterable, TYPE_CHECKING
+from pathlib import Path
+
+if TYPE_CHECKING:
+    from .results import Results
+
 from collections import Counter
 from contextlib import ExitStack
 from copy import deepcopy
@@ -8,14 +15,14 @@ from statistics import mean, stdev
 from .storage import digest, run_lock
 
 
-def evaluation_identity(run):
+def evaluation_identity(run: dict[str, Any]) -> dict[str, Any]:
     protocol = run["protocol"]
     return {
         key: value for key, value in protocol.items() if key not in {"model", "seed", "repeats"}
     }
 
 
-def _variable(record, path, *, remove=False):
+def _variable(record: dict[str, Any], path: str, *, remove: bool = False) -> Any:
     parts = path.split(".")
     current = record
     for part in parts[:-1]:
@@ -27,7 +34,12 @@ def _variable(record, path, *, remove=False):
     return current.pop(parts[-1]) if remove else current[parts[-1]]
 
 
-def summarize(results, *, varying, output=None):
+def summarize(
+    results: Iterable[Results | str | Path],
+    *,
+    varying: Iterable[str],
+    output: str | Path | None = None,
+) -> list[dict[str, Any]]:
     """Group conditions and summarize repeats; seed/repeats are replicate axes.
 
     Example: summarize(runs, varying=("model.model", "seed")). All undeclared
@@ -36,9 +48,9 @@ def summarize(results, *, varying, output=None):
     """
     from .results import Results, export
 
-    results = [r if isinstance(r, Results) else Results(r) for r in results]
+    resolved = [r if isinstance(r, Results) else Results(r) for r in results]
     varying = tuple(varying)
-    if not results or not varying or any(not isinstance(v, str) for v in varying):
+    if not resolved or not varying or any(not isinstance(v, str) for v in varying):
         raise ValueError("Provide runs and explicit variable names")
     if len(set(varying)) != len(varying) or any(
         a != b and b.startswith(a + ".") for a in varying for b in varying
@@ -49,15 +61,15 @@ def summarize(results, *, varying, output=None):
         for v in varying
     ):
         raise ValueError("Only model, method, seed and repeats may vary; evaluation stays fixed")
-    directories = [r.directory.resolve() for r in results]
+    directories = [r.directory.resolve() for r in resolved]
     if len(set(directories)) != len(directories):
         raise ValueError("A run cannot be counted twice")
-    groups = {}
+    groups: dict[str, dict[str, Any]] = {}
     fixed_identity = None
     with ExitStack() as stack:
         for directory in sorted(directories):
             stack.enter_context(run_lock(directory))
-        for result in results:
+        for result in resolved:
             record = {
                 **deepcopy(result.run["protocol"]),
                 "method": deepcopy(result.run["method"]),
@@ -117,9 +129,9 @@ def summarize(results, *, varying, output=None):
             "joint_accuracy",
             "valid_prediction_rate",
         ):
-            values = [r[metric] for r in group["rows"]]
-            row[metric + "_mean"] = mean(values)
-            row[metric + "_std"] = stdev(values) if len(values) > 1 else None
+            scores = [r[metric] for r in group["rows"]]
+            row[metric + "_mean"] = mean(scores)
+            row[metric + "_std"] = stdev(scores) if len(scores) > 1 else None
         table.append(row)
     if output is not None:
         export(table, output)

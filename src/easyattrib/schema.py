@@ -77,8 +77,11 @@ class Prediction:
 
 
 class Method(Protocol):
-    name: str
-    version: str
+    @property
+    def name(self) -> str: ...
+
+    @property
+    def version(self) -> str: ...
 
     def configuration(self) -> dict: ...
 
@@ -102,16 +105,8 @@ class Dataset:
             raise ValueError("Dataset must have unique cases and cannot be empty")
         if set(ids) != set(self.labels):
             raise ValueError("Every case must have exactly one label")
-        from .task import SingleErrorTask
-
-        task = SingleErrorTask()
         for case in self.cases:
-            label = self.labels[case.id]
-            if (
-                task.validate(Prediction(label.actor, label.event_id), case, self.actor_aliases)
-                != "ok"
-            ):
-                raise ValueError(f"Invalid label mapping for {case.id}")
+            validate_label(case, self.labels[case.id], self.actor_aliases)
 
     def subset(self, ids):
         ids = tuple(ids)
@@ -126,3 +121,12 @@ class Dataset:
             self.provenance,
             self.actor_aliases,
         )
+
+
+def validate_label(case: Case, label: Label, aliases: dict[str, str]) -> None:
+    """Check a gold label against the same output space used during execution."""
+    from .task import SingleErrorTask
+
+    prediction = Prediction(label.actor, label.event_id, reason=label.reason)
+    if SingleErrorTask().validate(prediction, case, aliases) != "ok":
+        raise ValueError(f"Invalid label mapping for {case.id}")

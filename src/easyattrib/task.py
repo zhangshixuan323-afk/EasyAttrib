@@ -1,8 +1,8 @@
 """Single-decisive-error protocol, validation and deterministic scoring."""
 
 from collections import Counter
-from dataclasses import dataclass, asdict
-import json
+from dataclasses import dataclass
+from .storage import dumps
 from .schema import Prediction
 
 
@@ -45,7 +45,7 @@ class SingleErrorTask:
             for value in (prediction.actor, prediction.event_id)
         ):
             raise ValueError("Prediction actor and event_id must be strings or None")
-        json.dumps(asdict(prediction), allow_nan=False)
+        dumps(prediction)
         if prediction.status == "abstained":
             return "abstained"
         if prediction.status != "ok":

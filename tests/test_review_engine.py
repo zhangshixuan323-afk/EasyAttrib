@@ -78,3 +78,44 @@ class EngineTests(unittest.TestCase):
         self.assertIn("test_review_engine.py", row["traceback"])
         self.assertIn("method broke", row["traceback"])
         self.assertNotIn("do-not-save-local-values", row["traceback"])
+
+    def test_imported_helper_changes_reject_resume_but_unrelated_files_do_not(self):
+        import sys
+        from unittest.mock import patch
+
+        helper = self.root / "review_local_helper.py"
+        nested = self.root / "review_nested_helper.py"
+        nested.write_text("ACTOR = 'Solver'\n")
+        helper.write_text("from review_nested_helper import ACTOR\n")
+        source = self.root / "algorithm.py"
+        source.write_text(
+            "from review_local_helper import ACTOR\nfrom easyattrib import Prediction\n"
+            "class Method:\n name='dependency'\n version='1'\n"
+            " def configuration(self): return {}\n"
+            " def predict(self, c, ctx): return Prediction(ACTOR, 'e20')\n"
+        )
+        try:
+            with patch.object(sys, "path", [str(self.root), *sys.path]):
+                method = load_method(str(source) + ":Method")
+                result = Experiment(demo_dataset(), method, MockModel()).run(
+                    self.root / "run", progress=False
+                )
+                (self.root / "unrelated_plot.py").write_text("plot = True")
+                Experiment.open(result.directory).resume(method=method, progress=False)
+                nested.write_text("ACTOR = 'Planner'\n")
+                with self.assertRaisesRegex(ValueError, "changed"):
+                    Experiment.open(result.directory).resume(method=method, progress=False)
+        finally:
+            sys.modules.pop("review_local_helper", None)
+            sys.modules.pop("review_nested_helper", None)
+
+    def test_unresolved_dynamic_import_requires_explicit_sources(self):
+        source = self.root / "dynamic.py"
+        source.write_text(
+            "import importlib\nclass Method:\n name='dynamic'\n version='1'\n"
+            " def configuration(self): return {}\n"
+            " def predict(self,c,ctx): return importlib.import_module(c.id).predict(c,ctx)\n"
+        )
+        method = load_method(str(source) + ":Method")
+        with self.assertRaisesRegex(ValueError, "source_files"):
+            implementation_identity(method)

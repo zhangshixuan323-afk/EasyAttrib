@@ -1,7 +1,7 @@
 """Python experiment entry point. No method-specific scoring or algorithm logic."""
 
 from __future__ import annotations
-from typing import Callable, TYPE_CHECKING
+from typing import Any, Callable, TYPE_CHECKING, Literal
 from dataclasses import asdict
 import inspect
 import json
@@ -18,12 +18,14 @@ from .schema import Dataset, Method, Model
 
 if TYPE_CHECKING:
     from .results import Results
-from .storage import atomic_json, append_jsonl, read_jsonl, run_lock, digest, file_hash
+    from .presentation import RunProgress
+from .storage import atomic_json, append_jsonl, read_jsonl, run_lock, digest, file_hash, dumps
 from .task import SingleErrorTask, _score_repeats
+from .source_identity import local_sources
 from .storage import _verify_snapshot
 
 
-def implementation_identity(obj):
+def implementation_identity(obj: Any) -> dict[str, Any]:
     """Hash a package boundary, or a standalone module plus declared resources."""
     files = {}
     declared = getattr(obj, "source_files", None)
@@ -40,7 +42,7 @@ def implementation_identity(obj):
                 root = root.parent
             paths = sorted(root.rglob("*.py"))
         else:
-            paths = [source]
+            paths = local_sources(source, explicit=declared is not None)
         for path in paths:
             if not any(
                 part in {"__pycache__", ".venv", ".git", "build", "dist"}
@@ -63,6 +65,8 @@ def implementation_identity(obj):
 
 
 class Experiment:
+    _display: RunProgress | None
+
     def __init__(
         self,
         dataset: Dataset,
@@ -81,20 +85,22 @@ class Experiment:
         self.model = check_model(self.method, model)
         self.task = check_task(task)
         self.seed, self.repeats, self.retries = seed, repeats, retries
-        self.output = None
+        self.output: Path | None = None
         self._opened = False
         from .run_description import RunDescription
 
         self._description = RunDescription()
 
     @classmethod
-    def from_config(cls, config, *, base_dir=None):
+    def from_config(
+        cls, config: str | Path | dict[str, Any], *, base_dir: str | Path | None = None
+    ) -> Experiment:
         from .configuration import _experiment_from_config
 
         return _experiment_from_config(config, base_dir=base_dir)
 
     @classmethod
-    def open(cls, output):
+    def open(cls, output: str | Path) -> Experiment:
         """Open saved metadata for inspection. Custom code is loaded only on resume."""
         output = Path(output).resolve()
         if not (output / "run.json").is_file():
@@ -106,7 +112,7 @@ class Experiment:
         instance._description = RunDescription()
         return instance
 
-    def status(self, *, display=True):
+    def status(self, *, display: bool = True) -> dict[str, Any]:
         from .lifecycle import status
 
         if self.output is None:
@@ -120,8 +126,14 @@ class Experiment:
         return state
 
     def resume(
-        self, *, retry_failed=None, replay_uncertain=None, progress=True, method=None, model=None
-    ):
+        self,
+        *,
+        retry_failed: bool | None = None,
+        replay_uncertain: bool | None = None,
+        progress: bool | Callable[[dict[str, Any]], None] = True,
+        method: Method | None = None,
+        model: Model | None = None,
+    ) -> Results:
         if self.output is None:
             raise ValueError("No output directory; use from_config or open first")
         if self._opened:
@@ -142,7 +154,7 @@ class Experiment:
             progress=progress,
         )
 
-    def _report_progress(self):
+    def _report_progress(self) -> None:
         if not self._progress:
             return
         states = self._sample_states
@@ -177,10 +189,10 @@ class Experiment:
         self,
         output: str | Path | None = None,
         *,
-        resume: bool | str | None = None,
+        resume: bool | Literal["auto"] | None = None,
         retry_failed: bool | None = None,
         replay_uncertain: bool | None = None,
-        progress: bool | Callable[[dict], None] = True,
+        progress: bool | Callable[[dict[str, Any]], None] = True,
     ) -> Results:
         """Use a new directory for an independent experiment; resume replays saved calls.
 
@@ -272,7 +284,9 @@ class Experiment:
             show_result(result, self.status(display=False), self._last_report)
         return result
 
-    def _run(self, output, resume, retry_failed, replay_uncertain):
+    def _run(
+        self, output: Path, resume: bool, retry_failed: bool, replay_uncertain: bool
+    ) -> Results:
         visible = tuple(self.task.input(c) for c in self.dataset.cases)
         snapshots = {
             "cases": [asdict(c) for c in visible],
@@ -368,7 +382,9 @@ class Experiment:
                 try:
                     prediction = self.method.predict(case, ctx)
                     status = self.task.validate(prediction, case, self.dataset.actor_aliases)
-                    serialized = asdict(prediction)
+                    candidate = self.model.redact(asdict(prediction))
+                    dumps(candidate)
+                    serialized = candidate
                 except ParseError as exc:
                     status, error = "parse_failed", str(exc)
                 except ModelError as exc:
@@ -385,8 +401,12 @@ class Experiment:
                     "repeat": repeat,
                     "status": status,
                     "prediction": serialized,
-                    "error": error,
-                    "traceback": stack,
+                    "error": error.encode("utf-8", "backslashreplace").decode("utf-8")
+                    if error is not None
+                    else None,
+                    "traceback": stack.encode("utf-8", "backslashreplace").decode("utf-8")
+                    if stack is not None
+                    else None,
                     "elapsed_seconds": time.monotonic() - started,
                 }
                 row = self.model.redact(row)
@@ -412,7 +432,9 @@ class Experiment:
         self._last_report = result._save_attempt_report()
         return result
 
-    def _metrics(self, output, known):
+    def _metrics(
+        self, output: Path, known: dict[tuple[int, str], dict[str, Any]]
+    ) -> dict[str, Any]:
         spec = json.loads((output / "run.json").read_text(encoding="utf-8"))
         metrics = _score_repeats(
             self.dataset, self.task, known.values(), self.repeats, spec["protocol_id"]

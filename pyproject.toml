@@ -22,7 +22,8 @@ where = ["src"]
 include = ["easyattrib", "easyattrib.*", "easyattrib_echo", "easyattrib_echo.*"]
 
 [tool.setuptools.package-data]
-easyattrib = ["whowhen_catalog.json"]
+easyattrib = ["whowhen_catalog.json", "py.typed"]
+easyattrib_echo = ["py.typed"]
 
 
 
@@ -37,3 +38,8 @@ select = ["E9", "F63", "F7", "F82"]
 [tool.mypy]
 python_version = "3.11"
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["easyattrib.experiment", "easyattrib.results", "easyattrib.analysis"]
+disallow_untyped_defs = true
+check_untyped_defs = true

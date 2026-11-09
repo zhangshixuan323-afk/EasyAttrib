@@ -1,7 +1,7 @@
 """Shared, side-effect-free public contract checks."""
 
 import inspect
-import json
+from .storage import dumps
 
 
 def check_method(method):
@@ -16,7 +16,7 @@ def check_method(method):
     config = method.configuration()
     if not isinstance(config, dict):
         raise ValueError("configuration() must return a dictionary")
-    json.dumps(config, allow_nan=False)
+    dumps(config)
     return config
 
 
@@ -56,5 +56,5 @@ def check_model(method, model):
             raise ValueError(f"Model must implement {name}()")
     if not isinstance(model.configuration(), dict):
         raise ValueError("Model configuration must be a dictionary")
-    json.dumps(model.configuration(), allow_nan=False)
+    dumps(model.configuration())
     return model

@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import re
 import zipfile
-from .schema import Case, Event, Label, Dataset
+from .schema import Case, Event, Label, Dataset, validate_label
 from .storage import digest, file_hash
 
 
@@ -99,6 +99,16 @@ def _flat(row, id, source, step_mode):
 def _finish(name, cases, labels, provenance, anomalies, on_error, aliases=None):
     if on_error not in {"raise", "exclude"}:
         raise ValueError("on_error must be raise or exclude")
+    valid = []
+    for case in cases:
+        try:
+            validate_label(case, labels[case.id], aliases or {})
+        except (ValueError, TypeError) as exc:
+            anomalies.append({"id": case.id, "error": str(exc)})
+        else:
+            valid.append(case)
+    cases = valid
+    labels = {case.id: labels[case.id] for case in cases}
     if anomalies and on_error == "raise":
         raise DatasetLoadError(anomalies)
     provenance.update(excluded=anomalies, selected_sample_ids=[c.id for c in cases])

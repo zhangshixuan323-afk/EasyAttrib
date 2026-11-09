@@ -70,10 +70,16 @@ Rescoring and report writes reject an active writer through the same run lock.
 
 ## Source identity and diagnostics
 
-Standalone methods hash their defining modules, including inherited implementations.
+Standalone methods hash their defining modules and transitively imported local Python
+helpers, including inherited implementations.
 Package methods hash their package tree. To define a narrower dependency boundary,
 implement `source_files()` returning an ordered list of helper/prompt/resource paths;
-defining class modules are always included. Unrelated sibling scripts beside a
+defining class modules and statically imported local helpers are always included.
+Computed or relative dynamic imports in standalone methods require explicit
+`source_files()`. Literal absolute `import_module()` / `__import__()` calls are
+tracked automatically. Arbitrary runtime loading and non-Python resources must
+be declared; use an algorithm package when dependencies cannot be listed reliably.
+Unrelated sibling scripts beside a
 standalone method are excluded. Framework hashes are recorded separately.
 
 `Context` exposes `rng` and `chat`; `Model` exposes `configuration`, `redact` and

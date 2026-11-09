@@ -27,7 +27,7 @@ jobs:
       - run: python -m pip install -e . ruff==0.17.4 mypy==2.4.1
       - run: python -m ruff check src tests
       - run: python -m ruff format --check src tests
-      - run: python -m mypy src/easyattrib/schema.py tests/typing_contract.py --follow-imports=silent
+      - run: python -m mypy src/easyattrib/schema.py src/easyattrib/experiment.py src/easyattrib/results.py src/easyattrib/analysis.py src/easyattrib/source_identity.py tests/typing_contract.py --follow-imports=silent --check-untyped-defs --warn-unused-ignores
   wheel:
     strategy:
       matrix:

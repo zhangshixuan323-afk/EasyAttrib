@@ -148,13 +148,20 @@ def _experiment_from_config(config, *, base_dir=None):
     if limit is not None and (type(limit) is not int or limit < 1):
         raise ValueError('dataset.limit must be a positive integer or "full"')
     if ids is not None and (
-        not isinstance(ids, list) or not ids or any(not isinstance(i, str) for i in ids)
+        not isinstance(ids, list) or not ids or any(not isinstance(i, str) or not i for i in ids)
     ):
         raise ValueError("dataset.sample_ids must be a nonempty list of strings")
+    if ids is not None and len(set(ids)) != len(ids):
+        raise ValueError("dataset.sample_ids must be unique")
     if limit is not None and ids is not None:
         raise ValueError("Use sample_ids or limit, not both")
     if not isinstance(config["output"], str) or not config["output"].strip():
         raise ValueError("output must be a nonempty path")
+    output = (base / config["output"]).resolve()
+    # This check does not reject a saved run: run() may override configured resume flags.
+    # A pre-existing path without a run record cannot be used by any resume mode.
+    if output.exists() and not (output.is_dir() and (output / "run.json").is_file()):
+        raise FileExistsError("Output exists without run.json; use a new run directory")
     method = configure_method(config["method"], base_dir=base)
     check_method(method)
     task_config = config.get("task", {})

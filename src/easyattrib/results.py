@@ -1,5 +1,7 @@
 """Offline scoring, inspection and comparison; never calls a model."""
 
+from __future__ import annotations
+from typing import Any, Iterable
 import csv
 import json
 from datetime import datetime, timezone
@@ -22,22 +24,22 @@ class Results:
     def __init__(self, directory: str | Path) -> None:
         self.directory = Path(directory)
         self.run = _load_run(self.directory)
-        self._metrics_cache = None
-        self._prediction_hash = None
+        self._metrics_cache: dict[str, Any] | None = None
+        self._prediction_hash: str | None = None
 
-    def predictions(self) -> list[dict]:
+    def predictions(self) -> list[dict[str, Any]]:
         latest = {}
         for row in read_jsonl(self.directory / "predictions.jsonl"):
             latest[row["repeat"], row["sample_id"]] = row
         return list(latest.values())
 
-    def _cache_metrics(self, value):
+    def _cache_metrics(self, value: dict[str, Any]) -> dict[str, Any]:
         self._metrics_cache = value
         path = self.directory / "predictions.jsonl"
         self._prediction_hash = file_hash(path) if path.exists() else None
         return value
 
-    def _current_metrics(self, *, force=False):
+    def _current_metrics(self, *, force: bool = False) -> dict[str, Any]:
         _verify_snapshot(self.directory, self.run)
         path = self.directory / "predictions.jsonl"
         fingerprint = file_hash(path) if path.exists() else None
@@ -56,7 +58,7 @@ class Results:
         self._metrics_cache, self._prediction_hash = value, fingerprint
         return value
 
-    def rescore(self) -> dict:
+    def rescore(self) -> dict[str, Any]:
         with run_lock(self.directory):
             value = self._current_metrics(force=True)
             atomic_json(self.directory / "metrics.json", value)
@@ -64,7 +66,7 @@ class Results:
 
         return deepcopy(value)
 
-    def usage(self) -> dict:
+    def usage(self) -> dict[str, Any]:
         ledger = read_jsonl(self.directory / "calls.jsonl")
         completions = [r for r in ledger if r["state"] == "completed"]
         latest = {}
@@ -95,7 +97,7 @@ class Results:
             value["cost"] = sum(r["response"]["cost"] for r in completions)
         return value
 
-    def table(self) -> list[dict]:
+    def table(self) -> list[dict[str, Any]]:
         metrics = self._current_metrics()["repeats"]
         rows = []
         for repeat, values in enumerate(metrics):
@@ -128,7 +130,7 @@ class Results:
             )
         return rows
 
-    def inspect(self, sample_id: str, repeat: int = 0) -> dict:
+    def inspect(self, sample_id: str, repeat: int = 0) -> dict[str, Any]:
         from .html_report import sample_records
 
         with run_lock(self.directory):
@@ -137,24 +139,24 @@ class Results:
                     return record
         raise KeyError(sample_id)
 
-    def save_html(self, path: str | Path, *, other=None) -> Path:
+    def save_html(self, path: str | Path, *, other: Results | str | Path | None = None) -> Path:
         """Export a self-contained offline error report, optionally against a baseline."""
         from .html_report import save_html
 
         return save_html(self, path, other=other)
 
-    def save_report(self, path):
+    def save_report(self, path: str | Path) -> None:
         with run_lock(self.directory):
             self._save_report(path)
 
-    def _save_report(self, path):
+    def _save_report(self, path: str | Path) -> None:
         export(self.table(), path)
 
-    def save_attempt_report(self):
+    def save_attempt_report(self) -> Path:
         with run_lock(self.directory):
             return self._save_attempt_report()
 
-    def _save_attempt_report(self):
+    def _save_attempt_report(self) -> Path:
         """A unique readable report for each successful run/resume invocation."""
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
         path = self.directory / "reports" / f"{stamp}-{uuid4().hex[:8]}.md"
@@ -186,19 +188,21 @@ class Results:
         return path
 
 
-def compare(results, output=None):
-    results = [r if isinstance(r, Results) else Results(r) for r in results]
-    if not results or len({r.run["protocol_id"] for r in results}) != 1:
+def compare(
+    results: Iterable[Results | str | Path], output: str | Path | None = None
+) -> list[dict[str, Any]]:
+    resolved = [r if isinstance(r, Results) else Results(r) for r in results]
+    if not resolved or len({r.run["protocol_id"] for r in resolved}) != 1:
         raise ValueError(
             "Compare only identical protocols; group different datasets or settings separately"
         )
-    rows = [row for r in results for row in r.table()]
+    rows = [row for r in resolved for row in r.table()]
     if output:
         export(rows, output)
     return rows
 
 
-def export(rows, path):
+def export(rows: list[dict[str, Any]], path: str | Path) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     keys = list(rows[0])
@@ -209,7 +213,7 @@ def export(rows, path):
             writer.writerows(rows)
         elif path.suffix.lower() == ".md":
 
-            def cell(value):
+            def cell(value: Any) -> str:
                 return str(value).replace("|", "\\|").replace("\n", " ")
 
             f.write("| " + " | ".join(keys) + " |\n| " + " | ".join("---" for _ in keys) + " |\n")

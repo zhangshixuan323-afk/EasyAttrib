@@ -24,7 +24,8 @@ class ExampleMethod:
     name = "contract-probe"
     version = "1"
 
-    def __init__(self, details=None, actor="Solver"):
+    def __init__(self, details=None, actor="Solver", reason=""):
+        self.reason = reason
         self.details = details or {}
         self.actor = actor
 
@@ -32,7 +33,7 @@ class ExampleMethod:
         return {}
 
     def predict(self, case, ctx):
-        return Prediction(self.actor, "e20", details=self.details)
+        return Prediction(self.actor, "e20", reason=self.reason, details=self.details)
 
 
 class ContractTests(unittest.TestCase):
@@ -134,3 +135,69 @@ class ContractTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "writing"):
                 result.rescore()
         self.assertEqual(before, (result.directory / "metrics.json").read_bytes())
+
+    def test_storage_encoding_errors_are_sample_failures(self):
+        from dataclasses import replace
+
+        data = Dataset(
+            "two",
+            "1",
+            (self.data.cases[0], replace(self.data.cases[0], id="next")),
+            {"demo-1": self.data.labels["demo-1"], "next": self.data.labels["demo-1"]},
+        )
+        for name, method in (
+            ("mixed", ExampleMethod({1: "a", "b": 2})),
+            ("surrogate", ExampleMethod(reason=chr(0xD800))),
+        ):
+            self.assertFalse(validate_method(method, data).ok)
+
+            def predict(case, ctx):
+                return (
+                    Prediction("Solver", "e20")
+                    if case.id == "next"
+                    else Prediction("Solver", "e20", reason=method.reason, details=method.details)
+                )
+
+            with patch.object(method, "predict", side_effect=predict):
+                result = Experiment(data, method, MockModel()).run(self.root / name, progress=False)
+            self.assertEqual([r["status"] for r in result.predictions()], ["method_failed", "ok"])
+            self.assertIsNone(result.predictions()[0]["prediction"])
+            self.assertEqual(result.rescore()["repeats"][0]["joint_accuracy"], 0.5)
+
+    def test_storage_io_error_still_aborts_run(self):
+        with patch("easyattrib.experiment.append_jsonl", side_effect=OSError("disk full")):
+            with self.assertRaisesRegex(OSError, "disk full"):
+                Experiment(self.data).run(self.root / "disk", progress=False)
+
+    def test_bad_exception_text_is_stored_safely(self):
+        method = ExampleMethod()
+        with patch.object(method, "predict", side_effect=ValueError(chr(0xD800))):
+            result = Experiment(self.data, method, MockModel()).run(
+                self.root / "error", progress=False
+            )
+        self.assertEqual(result.predictions()[0]["status"], "method_failed")
+        self.assertIn("\\ud800", result.predictions()[0]["error"])
+
+    def test_config_preflight_does_not_prepare_data(self):
+        occupied = self.root / "occupied"
+        occupied.mkdir()
+        for source, output in (
+            ({"name": "whowhen", "sample_ids": ["demo-1", "demo-1"]}, "new"),
+            ({"name": "whowhen"}, "occupied"),
+        ):
+            for resume in (False, True, "auto"):
+                with (
+                    self.subTest(source=source, resume=resume),
+                    patch("easyattrib.data_preparation.prepare_dataset") as prepare,
+                ):
+                    with self.assertRaises((ValueError, FileExistsError)):
+                        Experiment.from_config(
+                            {
+                                "dataset": source,
+                                "method": "random",
+                                "output": output,
+                                "resume": resume,
+                            },
+                            base_dir=self.root,
+                        )
+                    prepare.assert_not_called()

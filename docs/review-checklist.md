@@ -38,3 +38,26 @@ Item 13 delivers the pinned recipe, source reference, adaptation notes, runner a
 validated reference-table exporter. Real-provider benchmark execution and measured
 paper deviations remain pending; no paid inference or benchmark-data download was
 performed. The recipe labels this limitation and leaves measurements null.
+
+
+## Follow-up review: remaining defects
+
+The initial batch checks did not cover all acceptance conditions. The following
+regressions are now included in the code verification suite:
+
+- Mixed JSON key types and lone surrogates use the storage serializer and UTF-8 validation.
+  Invalid predictions become sample failures; subsequent samples continue.
+- Error messages with invalid Unicode are escaped. Disk write failures still abort.
+- All dataset adapters check gold reachability before applying raise/exclude policy.
+  Alias mappings and the final Dataset invariant share the same validation.
+- Duplicate sample IDs and occupied output paths without run.json fail before data preparation.
+- Standalone method identities follow static local imports transitively. Unrelated files
+  do not block resume; changed helpers do. Computed dynamic imports require source_files.
+- The lifecycle and comparison entry points have full signatures. CI checks their
+  implementations, typed callers and rejected inputs, not only the schema example.
+
+Release artifact verification is separate from source tests. The original 0.1.9
+release remains immutable. A new version must be built and checked before the
+README points users to the repaired package. Real-model benchmark results remain pending.
+
+Follow-up code validation: 104 offline tests passed. Ruff checks and mypy checks across six implementation/caller files passed, including rejected-argument checks.
