@@ -62,8 +62,8 @@ def verify_release() -> None:
         if hashlib.sha256((directory / name).read_bytes()).hexdigest() != checksum:
             raise ValueError(f"Release checksum mismatch: {name}")
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    if f"(releases/v{version}/)" not in readme or wheel.name not in readme:
-        raise ValueError("README does not link to the current release")
+    if f"({wheel.relative_to(ROOT).as_posix()})" not in readme:
+        raise ValueError("README does not link to the current release wheel")
     with zipfile.ZipFile(bundle) as archive:
         if archive.read(wheel.name) != wheel.read_bytes():
             raise ValueError("Delivery ZIP contains a different wheel")

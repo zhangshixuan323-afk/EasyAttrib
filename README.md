@@ -4,7 +4,7 @@ A Python toolkit for failure attribution in multi-agent systems.
 
 **User guides:** [Chinese](docs/user-guide.zh.md) · [English](docs/user-guide.en.md)
 
-**Current release (0.2.0):** [Download wheel](releases/v0.2.0/easyattrib-0.2.0-py3-none-any.whl) · [Download delivery ZIP](releases/v0.2.0/easyattrib-0.2.0-delivery.zip) · [Release files and checksums](releases/v0.2.0/)
+**Current release (0.2.0):** [Download wheel](releases/v0.2.0/easyattrib-0.2.0-py3-none-any.whl)
 
 **Previous release (0.1.5):** [Download wheel](releases/v0.1.5/easyattrib-0.1.5-py3-none-any.whl) · [Download ZIP with matching guides](releases/v0.1.5/easyattrib-0.1.5-delivery.zip)
 
