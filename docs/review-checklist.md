@@ -22,10 +22,19 @@ retain their original code fingerprint requirements.
 
 ## Batch 3: research workflow (items 11-13)
 
-- [ ] 11. Explicit-variable ablation summaries.
-- [ ] 12. Local HTML error analysis and run differences.
-- [ ] 13. Pinned recipe and quickstart documentation.
+- [x] 11. Explicit-variable ablation summaries.
+- [x] 12. Local HTML error analysis and run differences.
+- [x] 13. Pinned recipe and quickstart documentation.
 
 Batch 1 validation: 89 offline tests passed; git diff --check passed.
 
 Batch 2 validation: 92 offline tests passed; Ruff format/check passed; mypy public contract checks passed; freshly built wheel installed in isolation and passed all six method, export, resume and configuration smoke checks with no model network calls.
+
+Batch 3 validation: 97 offline tests passed; Ruff format/check and mypy public
+contract checks passed; rebuilt wheel passed isolated installation, all six methods,
+summary/HTML/inspect, exports and resume checks. The offline research example ran.
+
+Item 13 delivers the pinned recipe, source reference, adaptation notes, runner and
+validated reference-table exporter. Real-provider benchmark execution and measured
+paper deviations remain pending; no paid inference or benchmark-data download was
+performed. The recipe labels this limitation and leaves measurements null.

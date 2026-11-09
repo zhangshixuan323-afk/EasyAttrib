@@ -1415,3 +1415,19 @@ Default baselines retain their own algorithms. Prompt edits create variants, not
 
 输入、原始响应、预测和指标保存在各自运行目录中。方法不能读取评测标签。离线验证不证明真实模型效果。
 Inputs, calls, predictions and metrics are saved separately. Methods must not read labels. Offline checks do not establish model quality.
+
+
+## Offline research analysis
+
+`summarize(results, *, varying, output=None)` groups explicitly declared conditions
+and aggregates repeats; fixed evaluation and undeclared settings must match.
+`Results.inspect(sample_id, repeat=0)` now returns case, gold, prediction, correctness
+and calls. `Results.save_html(path, *, other=None)` exports an escaped standalone
+report, optionally comparing to another run. Both report snapshots and rescore
+reject active writers. See [research workflow](research-workflow.md) for examples,
+statistical conventions, pinned dataset/model choices and reproduction limitations.
+
+Python model-based/custom methods require an explicit model, including MockModel
+for simulations. Task subclasses are unsupported and rejected before run creation.
+`validate_method(method, dataset)` shares aliases and output validation with execution;
+case-list callers can pass `actor_aliases=` explicitly.

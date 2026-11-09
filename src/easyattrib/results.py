@@ -129,19 +129,19 @@ class Results:
         return rows
 
     def inspect(self, sample_id: str, repeat: int = 0) -> dict:
-        rows = [
-            r for r in self.predictions() if r["sample_id"] == sample_id and r["repeat"] == repeat
-        ]
-        if not rows:
-            raise KeyError(sample_id)
-        return {
-            "prediction": rows[0],
-            "calls": [
-                r
-                for r in read_jsonl(self.directory / "calls.jsonl")
-                if r["sample_id"] == f"repeat-{repeat}/{sample_id}"
-            ],
-        }
+        from .html_report import sample_records
+
+        with run_lock(self.directory):
+            for record in sample_records(self):
+                if record["case"]["id"] == sample_id and record["prediction"]["repeat"] == repeat:
+                    return record
+        raise KeyError(sample_id)
+
+    def save_html(self, path: str | Path, *, other=None) -> Path:
+        """Export a self-contained offline error report, optionally against a baseline."""
+        from .html_report import save_html
+
+        return save_html(self, path, other=other)
 
     def save_report(self, path):
         with run_lock(self.directory):

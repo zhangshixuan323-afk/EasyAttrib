@@ -5,6 +5,7 @@ from .schema import Case, Event, Label, Prediction, Dataset, Method, Context, Mo
 from .task import SingleErrorTask
 from .experiment import Experiment
 from .results import Results, compare
+from .analysis import summarize
 from .models import OpenAICompatibleModel, MockModel, ScriptedModel
 from .methods import Random, AllAtOnce, StepByStep, BinarySearch, A2P, get_method
 from .datasets import load_whowhen, load_tracertraj, load_traceelephant, demo_dataset
@@ -29,6 +30,7 @@ _PUBLIC_API = {
     "experiments": (
         "Experiment",
         "Results",
+        "summarize",
         "compare",
         "status",
         "resume",
@@ -71,6 +73,7 @@ __all__ = [
     "SingleErrorTask",
     "Experiment",
     "Results",
+    "summarize",
     "compare",
     "OpenAICompatibleModel",
     "MockModel",

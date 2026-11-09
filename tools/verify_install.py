@@ -85,6 +85,10 @@ with patch.object(retry_model, 'complete', wraps=retry_model.complete) as reques
     assert request.call_count == 1
     assert recovered.usage()['api_attempts'] == 2
 compare(results,root/'compare.md')
+from easyattrib import summarize
+assert summarize([results[0]], varying=('seed',))[0]['repeat_count'] == 1
+assert results[0].save_html(root/'analysis.html').is_file()
+assert 'case' in results[0].inspect('demo-1')
 exports=[]
 for name in ['random','all_at_once','step_by_step','binary_search','a2p','echo']:
     folder=export_baseline(name,root/'exports'/name)

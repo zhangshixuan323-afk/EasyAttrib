@@ -2,6 +2,27 @@
 
 A Python toolkit for failure attribution in static agent traces.
 
+Start offline after installation (no credentials or downloads):
+
+```python
+from easyattrib import Experiment, MockModel, demo_dataset, summarize
+
+runs = [
+    Experiment(demo_dataset(), "all_at_once", MockModel(), seed=seed).run(
+        f"runs/quickstart-{seed}", progress=False
+    )
+    for seed in (0, 1, 2)
+]
+print(summarize(runs, varying=("seed",)))
+runs[0].save_html("runs/quickstart-analysis.html")
+```
+
+Use fresh output directories when rerunning. Mock scores only validate execution.
+Next: [pinned benchmark recipe and research workflow](docs/research-workflow.md).
+The recipe includes paper references, exact dataset files and explicit adaptation
+notes; real-model measurements are still pending. Model-based/custom methods now
+require an explicit model, including `MockModel()` for offline experiments.
+
 - [中文用户手册](docs/user-guide.zh.md)
 - [English user guide](docs/user-guide.en.md)
 - [API 与配置参考 / API and configuration reference](docs/api-reference.md)
