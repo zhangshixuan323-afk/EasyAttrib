@@ -28,6 +28,10 @@ require an explicit model, including `MockModel()` for offline experiments.
 - [API 与配置参考 / API and configuration reference](docs/api-reference.md)
 - [扩展开发 / Extension development](docs/extensions.md)
 - [Download wheel / delivery ZIP 0.2.0](releases/v0.2.0/)
+- [Historical wheel 0.1.5](releases/v0.1.5/easyattrib-0.1.5-py3-none-any.whl)
+
+The quickstart and current manuals target 0.2.0. For 0.1.5, use the manuals in
+[the 0.1.5 delivery ZIP](releases/v0.1.5/easyattrib-0.1.5-delivery.zip).
 
 ```sh
 python -m pip install easyattrib-0.2.0-py3-none-any.whl
