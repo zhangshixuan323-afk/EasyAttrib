@@ -1,20 +1,25 @@
 """Native adapters. Data files are user-supplied and never bundled in the wheel."""
 
-from dataclasses import asdict
 import io
 import json
-from pathlib import Path
 import re
 import zipfile
-from .schema import Case, Event, Label, Dataset, validate_label
+from pathlib import Path
+
+from .schema import Case, Dataset, Event, Label, validate_label
 from .storage import digest, file_hash
 
 
 class DatasetLoadError(ValueError):
+    """Report invalid source records encountered while loading a dataset."""
+
     def __init__(self, anomalies):
+        """Retain the source anomalies and summarize the loading failure."""
         self.anomalies = anomalies
         super().__init__(
-            f"{len(anomalies)} invalid records; inspect .anomalies or explicitly use on_error='exclude'"
+            f"{len(anomalies)}"
+            " invalid records; inspect .anomalies or "
+            "explicitly use on_error='exclude'"
         )
 
 
@@ -28,7 +33,13 @@ def _text(value):
 
 def _multimodal(value):
     if isinstance(value, dict):
-        if value.get("type") in {"image_url", "input_image", "image", "video", "input_audio"}:
+        if value.get("type") in {
+            "image_url",
+            "input_image",
+            "image",
+            "video",
+            "input_audio",
+        }:
             return True
         return any(_multimodal(v) for v in value.values())
     return isinstance(value, list) and any(_multimodal(v) for v in value)
@@ -62,13 +73,17 @@ def _flat(row, id, source, step_mode):
     if not isinstance(history, list) or not history:
         raise ValueError("history must be a nonempty list")
     if _multimodal(history):
-        raise ValueError("Multimodal content requires a separate task; not silently stripped")
+        raise ValueError(
+            "Multimodal content requires a separate task; not silently stripped"
+        )
     events = []
     for i, message in enumerate(history):
         actor = message.get("name") or message.get("role")
         if not isinstance(actor, str) or not actor:
             raise ValueError("Missing original actor name")
-        event_id = str(_integer(message.get("step", i))) if step_mode == "source" else str(i)
+        event_id = (
+            str(_integer(message.get("step", i))) if step_mode == "source" else str(i)
+        )
         role = message.get("role") or "assistant"
         # Named user-proxy/computer agents are distinct from ordinary user messages.
         attributable = actor.lower() not in {"human", "user", "system"}
@@ -92,7 +107,10 @@ def _flat(row, id, source, step_mode):
     label = Label(actor.strip(), target, str(row.get("mistake_reason") or ""))
     answer = row.get("ground_truth")
     return Case(
-        id, tuple(events), str(row.get("question") or ""), None if answer is None else _text(answer)
+        id,
+        tuple(events),
+        str(row.get("question") or ""),
+        None if answer is None else _text(answer),
     ), label
 
 
@@ -112,10 +130,13 @@ def _finish(name, cases, labels, provenance, anomalies, on_error, aliases=None):
     if anomalies and on_error == "raise":
         raise DatasetLoadError(anomalies)
     provenance.update(excluded=anomalies, selected_sample_ids=[c.id for c in cases])
-    return Dataset(name, digest(provenance), tuple(cases), labels, provenance, aliases or {})
+    return Dataset(
+        name, digest(provenance), tuple(cases), labels, provenance, aliases or {}
+    )
 
 
 def load_whowhen(path, *, on_error="raise"):
+    """Load Who&When traces, labels, and source provenance from JSON files."""
     return _load_flat(
         path,
         "whowhen",
@@ -172,14 +193,22 @@ def _load_flat(path, name, *, step_mode, on_error, source):
 
                     rows = pq.read_table(io.BytesIO(content)).to_pylist()
                 elif member.endswith(".jsonl"):
-                    rows = [json.loads(line) for line in content.splitlines() if line.strip()]
+                    rows = [
+                        json.loads(line)
+                        for line in content.splitlines()
+                        if line.strip()
+                    ]
                 else:
                     data = json.loads(content)
                     rows = data if isinstance(data, list) else [data]
                 consume(rows, member)
     else:
         files = (
-            sorted(p for p in path.rglob("*") if p.suffix in {".json", ".jsonl", ".parquet"})
+            sorted(
+                p
+                for p in path.rglob("*")
+                if p.suffix in {".json", ".jsonl", ".parquet"}
+            )
             if path.is_dir()
             else [path]
         )
@@ -236,7 +265,9 @@ def load_traceelephant(path, *, on_error="raise"):
             meta_bytes = read(name)
             metadata = json.loads(meta_bytes)
             # Unlabelled/successful traces are outside the failed-trajectory task.
-            if metadata.get("mistake_step") in (None, "") or metadata.get("mistake_agent") in (
+            if metadata.get("mistake_step") in (None, "") or metadata.get(
+                "mistake_agent"
+            ) in (
                 None,
                 "",
             ):
@@ -247,11 +278,15 @@ def load_traceelephant(path, *, on_error="raise"):
                 step_bytes = read(step_path)
                 raw = json.loads(step_bytes)
                 if _multimodal(raw):
-                    raise ValueError("Explicit non-text input; excluded from text-only protocol")
+                    raise ValueError(
+                        "Explicit non-text input; excluded from text-only protocol"
+                    )
                 events = []
                 for i, step in enumerate(raw):
                     event_id = str(_integer(step["step_id"]))
-                    body = {key: step.get(key) for key in ("input", "output", "tool_logs")}
+                    body = {
+                        key: step.get(key) for key in ("input", "output", "tool_logs")
+                    }
                     events.append(
                         Event(
                             event_id,
@@ -327,5 +362,9 @@ def demo_dataset():
         "4",
     )
     return Dataset(
-        "synthetic-demo", "1", (case,), {case.id: Label("Solver", "e20")}, {"synthetic": True}
+        "synthetic-demo",
+        "1",
+        (case,),
+        {case.id: Label("Solver", "e20")},
+        {"synthetic": True},
     )

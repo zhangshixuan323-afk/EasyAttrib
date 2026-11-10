@@ -5,4 +5,4 @@
 *.toml text eol=lf
 *.yml text eol=lf
 *.txt text eol=lf
-tests/fixtures/whowhen/utils.py -text
+tests/fixtures/whowhen/utils.py.txt -text

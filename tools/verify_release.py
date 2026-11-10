@@ -1,18 +1,20 @@
 """Verify the actual downloadable artifacts against current source and README."""
 
 import argparse
+import hashlib
 import subprocess
 import sys
-from email.parser import BytesParser
-import hashlib
-from pathlib import Path
-import tomllib
 import zipfile
+from email.parser import BytesParser
+from pathlib import Path
+
+import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def verify_wheel(wheel: Path, version: str) -> None:
+    """Verify package files, metadata, and licenses against the source checkout."""
     expected = {
         path.relative_to(ROOT / "src").as_posix(): path.read_bytes()
         for package in ("easyattrib", "easyattrib_echo")
@@ -23,12 +25,15 @@ def verify_wheel(wheel: Path, version: str) -> None:
         actual = {
             name
             for name in archive.namelist()
-            if name.startswith(("easyattrib/", "easyattrib_echo/")) and not name.endswith("/")
+            if name.startswith(("easyattrib/", "easyattrib_echo/"))
+            and not name.endswith("/")
         }
         if actual != set(expected):
             raise ValueError(f"Wheel package contents differ: {actual ^ set(expected)}")
         for name, content in expected.items():
-            if archive.read(name).replace(b"\r\n", b"\n") != content.replace(b"\r\n", b"\n"):
+            if archive.read(name).replace(b"\r\n", b"\n") != content.replace(
+                b"\r\n", b"\n"
+            ):
                 raise ValueError(f"Wheel has outdated source: {name}")
         metadata = BytesParser().parsebytes(
             archive.read(f"easyattrib-{version}.dist-info/METADATA")
@@ -44,9 +49,10 @@ def verify_wheel(wheel: Path, version: str) -> None:
 
 
 def verify_release() -> None:
-    version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"][
-        "version"
-    ]
+    """Verify the current release wheel, bundle, documentation, and checksums."""
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))[
+        "project"
+    ]["version"]
     directory = ROOT / "releases" / f"v{version}"
     wheel = directory / f"easyattrib-{version}-py3-none-any.whl"
     bundle = directory / f"easyattrib-{version}-delivery.zip"
@@ -57,7 +63,9 @@ def verify_release() -> None:
         checksum, name = line.split("  ", 1)
         recorded[name] = checksum
     if set(recorded) != expected_names:
-        raise ValueError("Release checksums must cover exactly the wheel and delivery ZIP")
+        raise ValueError(
+            "Release checksums must cover exactly the wheel and delivery ZIP"
+        )
     for name, checksum in recorded.items():
         if hashlib.sha256((directory / name).read_bytes()).hexdigest() != checksum:
             raise ValueError(f"Release checksum mismatch: {name}")
@@ -76,19 +84,24 @@ def verify_release() -> None:
             "examples/quickstart.py",
             "examples/research_workflow.py",
         ):
-            if archive.read(name).replace(b"\r\n", b"\n") != (ROOT / name).read_bytes().replace(
-                b"\r\n", b"\n"
-            ):
+            if archive.read(name).replace(b"\r\n", b"\n") != (
+                ROOT / name
+            ).read_bytes().replace(b"\r\n", b"\n"):
                 raise ValueError(f"Delivery ZIP has outdated or missing file: {name}")
     print(
-        f"Verified release {version}: exact source, metadata, licenses, checksums, ZIP and README links."
+        "Verified release "
+        f"{version}"
+        ": exact source, metadata, licenses, "
+        "checksums, ZIP and README links."
     )
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--install", action="store_true", help="Also install and test the exact downloadable wheel"
+        "--install",
+        action="store_true",
+        help="Also install and test the exact downloadable wheel",
     )
     parser.add_argument(
         "--allow-index",
@@ -98,10 +111,12 @@ if __name__ == "__main__":
     args = parser.parse_args()
     verify_release()
     if args.install:
-        version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"][
-            "version"
-        ]
-        wheel = ROOT / "releases" / f"v{version}" / f"easyattrib-{version}-py3-none-any.whl"
+        version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))[
+            "project"
+        ]["version"]
+        wheel = (
+            ROOT / "releases" / f"v{version}" / f"easyattrib-{version}-py3-none-any.whl"
+        )
         command = [
             sys.executable,
             "-B",

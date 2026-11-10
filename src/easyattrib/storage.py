@@ -1,28 +1,34 @@
 """Durable JSON records and one-writer run locks, on Windows and POSIX."""
 
-from contextlib import contextmanager
-from dataclasses import asdict, is_dataclass
 import hashlib
 import json
 import os
+from contextlib import contextmanager
+from dataclasses import asdict, is_dataclass
 from pathlib import Path
 
 
 def plain(value):
+    """Convert a dataclass value to a dictionary while leaving other values intact."""
     return asdict(value) if is_dataclass(value) else value
 
 
 def dumps(value):
+    """Serialize a value as deterministic JSON and reject nonfinite numbers."""
     text = json.dumps(plain(value), ensure_ascii=False, sort_keys=True, allow_nan=False)
-    text.encode("utf-8")  # Reject text that cannot be written by the UTF-8 storage layer.
+    text.encode(
+        "utf-8"
+    )  # Reject text that cannot be written by the UTF-8 storage layer.
     return text
 
 
 def digest(value):
+    """Hash the deterministic JSON representation of a value."""
     return hashlib.sha256(dumps(value).encode()).hexdigest()
 
 
 def file_hash(path):
+    """Return the SHA256 checksum of a file's original bytes."""
     h = hashlib.sha256()
     with open(path, "rb") as f:
         for chunk in iter(lambda: f.read(1024 * 1024), b""):
@@ -31,6 +37,7 @@ def file_hash(path):
 
 
 def atomic_json(path, value):
+    """Write JSON through a temporary file and atomically replace the destination."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(path.suffix + ".tmp")
@@ -42,6 +49,7 @@ def atomic_json(path, value):
 
 
 def append_jsonl(path, value):
+    """Append and flush a JSON record to the execution log."""
     with Path(path).open("a", encoding="utf-8", newline="\n") as f:
         f.write(dumps(value) + "\n")
         f.flush()
@@ -49,6 +57,7 @@ def append_jsonl(path, value):
 
 
 def read_jsonl(path, repair=False):
+    """Read JSON records and optionally recover an incomplete final line."""
     path = Path(path)
     if not path.exists():
         return []
@@ -62,10 +71,14 @@ def read_jsonl(path, repair=False):
                 raise ValueError("Incomplete final record")
         except (ValueError, UnicodeError):
             if not repair or i != len(lines) - 1:
-                raise ValueError(f"Corrupt JSONL record in {path.name}, line {i + 1}") from None
+                raise ValueError(
+                    f"Corrupt JSONL record in {path.name}, line {i + 1}"
+                ) from None
             tail = path.with_suffix(path.suffix + ".interrupted")
             if tail.exists():
-                raise ValueError("An interrupted tail already exists; inspect the run")
+                raise ValueError(
+                    "An interrupted tail already exists; inspect the run"
+                ) from None
             tail.write_bytes(line)
             with path.open("r+b") as f:
                 f.truncate(end)
@@ -77,6 +90,7 @@ def read_jsonl(path, repair=False):
 
 @contextmanager
 def run_lock(directory):
+    """Hold an exclusive writer lock for a run directory."""
     path = Path(directory) / ".lock"
     with path.open("a+b") as f:
         if f.seek(0, 2) == 0:
@@ -118,7 +132,7 @@ def _verify_snapshot(directory, spec):
 
 
 def _load_dataset(directory, spec=None):
-    from .schema import Case, Event, Label, Dataset
+    from .schema import Case, Dataset, Event, Label
 
     directory = Path(directory)
     spec = _load_run(directory) if spec is None else spec

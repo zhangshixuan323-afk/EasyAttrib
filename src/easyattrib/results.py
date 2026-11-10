@@ -1,33 +1,40 @@
 """Offline scoring, inspection and comparison; never calls a model."""
 
 from __future__ import annotations
-from typing import Any, Iterable
+
 import csv
 import json
+from collections.abc import Iterable
 from datetime import datetime, timezone
-from uuid import uuid4
 from pathlib import Path
-from .task import SingleErrorTask, _score_repeats
+from typing import Any
+from uuid import uuid4
+
 from .storage import (
-    run_lock,
-    atomic_json,
-    read_jsonl,
-    file_hash,
-    digest,
-    _load_run,
     _load_dataset,
+    _load_run,
     _verify_snapshot,
+    atomic_json,
+    digest,
+    file_hash,
+    read_jsonl,
+    run_lock,
 )
+from .task import SingleErrorTask, _score_repeats
 
 
 class Results:
+    """Read, validate, rescore, and export the records of a saved run."""
+
     def __init__(self, directory: str | Path) -> None:
+        """Open a saved run and validate its persisted format version."""
         self.directory = Path(directory)
         self.run = _load_run(self.directory)
         self._metrics_cache: dict[str, Any] | None = None
         self._prediction_hash: str | None = None
 
     def predictions(self) -> list[dict[str, Any]]:
+        """Read the latest prediction for each repeat and sample."""
         latest = {}
         for row in read_jsonl(self.directory / "predictions.jsonl"):
             latest[row["repeat"], row["sample_id"]] = row
@@ -43,7 +50,11 @@ class Results:
         _verify_snapshot(self.directory, self.run)
         path = self.directory / "predictions.jsonl"
         fingerprint = file_hash(path) if path.exists() else None
-        if not force and self._metrics_cache is not None and fingerprint == self._prediction_hash:
+        if (
+            not force
+            and self._metrics_cache is not None
+            and fingerprint == self._prediction_hash
+        ):
             return self._metrics_cache
         dataset = _load_dataset(self.directory, self.run)
         protocol = self.run["protocol"]
@@ -59,6 +70,7 @@ class Results:
         return value
 
     def rescore(self) -> dict[str, Any]:
+        """Validate saved snapshots and recompute metrics without making model calls."""
         with run_lock(self.directory):
             value = self._current_metrics(force=True)
             atomic_json(self.directory / "metrics.json", value)
@@ -67,6 +79,7 @@ class Results:
         return deepcopy(value)
 
     def usage(self) -> dict[str, Any]:
+        """Summarize recorded requests, tokens, costs, and uncertain completions."""
         ledger = read_jsonl(self.directory / "calls.jsonl")
         completions = [r for r in ledger if r["state"] == "completed"]
         latest = {}
@@ -77,7 +90,8 @@ class Results:
             "api_attempts": sum(r["state"] == "started" for r in ledger),
             "completed_responses": len(completions),
             "uncertain_calls": sum(
-                r["state"] == "started" or r.get("uncertain", False) for r in latest.values()
+                r["state"] == "started" or r.get("uncertain", False)
+                for r in latest.values()
             ),
             "cost": 0.0 if not ledger else None,
             "elapsed_model_seconds": sum(
@@ -87,7 +101,9 @@ class Results:
         for key in token_keys:
             reported = [r["response"]["usage"].get(key) for r in completions]
             value[key] = (
-                sum(reported) if all(isinstance(v, (int, float)) for v in reported) else None
+                sum(reported)
+                if all(isinstance(v, (int, float)) for v in reported)
+                else None
             )
         if (
             completions
@@ -98,6 +114,7 @@ class Results:
         return value
 
     def table(self) -> list[dict[str, Any]]:
+        """Read metric rows and recompute them when predictions change."""
         metrics = self._current_metrics()["repeats"]
         rows = []
         for repeat, values in enumerate(metrics):
@@ -131,21 +148,28 @@ class Results:
         return rows
 
     def inspect(self, sample_id: str, repeat: int = 0) -> dict[str, Any]:
+        """Join a sample's visible trace, label, predictions, and model calls."""
         from .html_report import sample_records
 
         with run_lock(self.directory):
             for record in sample_records(self):
-                if record["case"]["id"] == sample_id and record["prediction"]["repeat"] == repeat:
+                if (
+                    record["case"]["id"] == sample_id
+                    and record["prediction"]["repeat"] == repeat
+                ):
                     return record
         raise KeyError(sample_id)
 
-    def save_html(self, path: str | Path, *, other: Results | str | Path | None = None) -> Path:
-        """Export a self-contained offline error report, optionally against a baseline."""
+    def save_html(
+        self, path: str | Path, *, other: Results | str | Path | None = None
+    ) -> Path:
+        """Export an offline HTML error report with an optional baseline."""
         from .html_report import save_html
 
         return save_html(self, path, other=other)
 
     def save_report(self, path: str | Path) -> None:
+        """Export the metric table as CSV or Markdown."""
         with run_lock(self.directory):
             self._save_report(path)
 
@@ -153,6 +177,7 @@ class Results:
         export(self.table(), path)
 
     def save_attempt_report(self) -> Path:
+        """Write a uniquely named report with metrics and sample predictions."""
         with run_lock(self.directory):
             return self._save_attempt_report()
 
@@ -160,7 +185,9 @@ class Results:
         """A unique readable report for each successful run/resume invocation."""
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
         path = self.directory / "reports" / f"{stamp}-{uuid4().hex[:8]}.md"
-        self._save_report(path)  # Metrics first, including denominators and MAE coverage.
+        self._save_report(
+            path
+        )  # Metrics first, including denominators and MAE coverage.
         expected = [
             (repeat, sid)
             for repeat in range(self.run["protocol"]["repeats"])
@@ -169,19 +196,23 @@ class Results:
         actual = {(row["repeat"], row["sample_id"]): row for row in self.predictions()}
         with path.open("a", encoding="utf-8") as stream:
             stream.write(
-                "\nStep distances use original event order. MAE uses valid predictions only; "
-                "MAE N reports its denominator. Accuracy and tolerance metrics use all samples.\n"
+                "\nStep distances use original event order. MAE uses valid "
+                "predictions only; MAE N reports its denominator. Accuracy "
+                "and tolerance metrics use all samples.\n"
             )
             for repeat, sid in expected:
                 row = actual.get(
-                    (repeat, sid), {"sample_id": sid, "repeat": repeat, "status": "unfinished"}
+                    (repeat, sid),
+                    {"sample_id": sid, "repeat": repeat, "status": "unfinished"},
                 )
                 # Indent JSON rather than interpreting model output as Markdown/HTML.
                 stream.write(f"\n## Sample / repeat {repeat + 1}\n\n")
                 stream.write(
                     "\n".join(
                         "    " + line
-                        for line in json.dumps(row, ensure_ascii=False, indent=2).splitlines()
+                        for line in json.dumps(
+                            row, ensure_ascii=False, indent=2
+                        ).splitlines()
                     )
                     + "\n"
                 )
@@ -191,10 +222,12 @@ class Results:
 def compare(
     results: Iterable[Results | str | Path], output: str | Path | None = None
 ) -> list[dict[str, Any]]:
+    """Build comparable result rows and optionally export the comparison."""
     resolved = [r if isinstance(r, Results) else Results(r) for r in results]
     if not resolved or len({r.run["protocol_id"] for r in resolved}) != 1:
         raise ValueError(
-            "Compare only identical protocols; group different datasets or settings separately"
+            "Compare only identical protocols; group different datasets or "
+            "settings separately"
         )
     rows = [row for r in resolved for row in r.table()]
     if output:
@@ -203,6 +236,7 @@ def compare(
 
 
 def export(rows: list[dict[str, Any]], path: str | Path) -> None:
+    """Write result rows as CSV or Markdown according to the file extension."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     keys = list(rows[0])
@@ -216,7 +250,13 @@ def export(rows: list[dict[str, Any]], path: str | Path) -> None:
             def cell(value: Any) -> str:
                 return str(value).replace("|", "\\|").replace("\n", " ")
 
-            f.write("| " + " | ".join(keys) + " |\n| " + " | ".join("---" for _ in keys) + " |\n")
+            f.write(
+                "| "
+                + " | ".join(keys)
+                + " |\n| "
+                + " | ".join("---" for _ in keys)
+                + " |\n"
+            )
             for row in rows:
                 f.write("| " + " | ".join(cell(row[k]) for k in keys) + " |\n")
         else:

@@ -4,6 +4,21 @@ This release includes the review fixes and the consolidated ECHO source layout.
 The 0.1.9 release artifacts remain unchanged. Install the new wheel from
 `releases/v0.2.0/`; its checksum is listed in `SHA256SUMS.txt`.
 
+## Ruff maintenance refresh (2026-11-10)
+
+The 0.2.0 wheel and delivery ZIP have been rebuilt from the Ruff-compliant source.
+The refresh adds public API docstrings, standardizes imports and formatting,
+and makes exception handling and test assertions more explicit. Public APIs,
+model prompt text, and the pinned upstream reference data are preserved.
+
+Development dependencies now include Ruff and pytest. CI checks the whole
+repository, and the offline test suite retains its unittest runner. The upstream
+reference fixture is stored as checksum-verified `.py.txt` data.
+
+Existing experiments still require the exact source or wheel used to create
+them, even when the package version is the same. Use a new run directory with
+this refreshed wheel.
+
 ## Migration
 
 - Pass a model explicitly for model-based and custom methods. Select `MockModel()`

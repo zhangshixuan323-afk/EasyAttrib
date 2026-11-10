@@ -1,33 +1,42 @@
 """User-configured model transports. MockModel never consults labels."""
 
-from dataclasses import dataclass, field
 import json
 import os
 import re
 import sys
-from pathlib import Path
+from dataclasses import dataclass, field
 from getpass import getpass
+from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
-from urllib.error import HTTPError, URLError
 
 
 class ModelError(RuntimeError):
+    """Describe a model failure and its retry and completion uncertainty."""
+
     def __init__(self, message, *, retryable=False, uncertain=False):
+        """Record whether the failure is retryable or has an uncertain completion."""
         super().__init__(message)
         self.retryable, self.uncertain = retryable, uncertain
 
 
 class ParseError(ValueError):
+    """Report a model response that violates the expected output format."""
+
     pass
 
 
 class UncertainCall(ModelError):
+    """Signal a request whose completion must be resolved before retrying."""
+
     pass
 
 
 @dataclass
 class ModelResponse:
+    """Carry response text, token usage, and provider metadata."""
+
     text: str
     raw: dict = field(default_factory=dict)
     usage: dict = field(default_factory=dict)
@@ -36,7 +45,7 @@ class ModelResponse:
 
 
 class OpenAICompatibleModel:
-    """Chat-completions transport; model ID, URL and parameters are all supplied by users.
+    """Send chat completions with user-supplied endpoint and model settings.
 
     The env name, not the credential value, is persisted. No automatic provider
     fallback, truncation, hidden prompt repair, or reasoning parameter mapping.
@@ -55,14 +64,21 @@ class OpenAICompatibleModel:
         api_key=None,
         credential_file=None,
     ):
+        """Configure the model endpoint, credentials, parameters, and timeout."""
         parsed = urlsplit(base_url)
         if parsed.scheme not in {"http", "https"} or not parsed.netloc:
             raise ValueError("base_url must be an HTTP(S) URL")
         if parsed.username or parsed.password or parsed.query or parsed.fragment:
-            raise ValueError("Keep credentials, query strings and fragments out of base_url")
+            raise ValueError(
+                "Keep credentials, query strings and fragments out of base_url"
+            )
         if not model or not api_key_env or timeout <= 0:
             raise ValueError("model, api_key_env and positive timeout are required")
-        self.model, self.base_url, self.api_key_env = model, base_url.rstrip("/"), api_key_env
+        self.model, self.base_url, self.api_key_env = (
+            model,
+            base_url.rstrip("/"),
+            api_key_env,
+        )
         self.parameters, self.timeout = dict(parameters or {}), timeout
         self._api_key = api_key
         self.credential_file = credential_file
@@ -73,7 +89,8 @@ class OpenAICompatibleModel:
             raise ValueError("thinking must be auto, enabled or disabled")
         if provider not in {"auto", "deepseek"}:
             raise ValueError(
-                "provider must be auto or deepseek; other services use native parameters"
+                "provider must be auto or deepseek; other services use "
+                "native parameters"
             )
         if thinking != "auto":
             if "thinking" in self.parameters or "reasoning_effort" in self.parameters:
@@ -82,7 +99,8 @@ class OpenAICompatibleModel:
                 )
             if provider != "deepseek" and parsed.hostname != "api.deepseek.com":
                 raise ValueError(
-                    "Explicit thinking mapping is not registered for this provider; use auto and documented native parameters"
+                    "Explicit thinking mapping is not registered for this "
+                    "provider; use auto and documented native parameters"
                 )
             self.parameters["thinking"] = {"type": thinking}
         if not {"max_tokens", "max_completion_tokens"} & set(self.parameters):
@@ -91,15 +109,26 @@ class OpenAICompatibleModel:
 
     @staticmethod
     def _validate_parameters(parameters):
-        blocked = {"messages", "model", "stream", "api_key", "authorization", "headers", "base_url"}
+        blocked = {
+            "messages",
+            "model",
+            "stream",
+            "api_key",
+            "authorization",
+            "headers",
+            "base_url",
+        }
         if any(
             k.lower() in blocked or "secret" in k.lower() or "api_key" in k.lower()
             for k in parameters
         ):
-            raise ValueError("Credentials and transport fields are not generation parameters")
+            raise ValueError(
+                "Credentials and transport fields are not generation parameters"
+            )
         json.dumps(parameters, allow_nan=False)
 
     def configuration(self):
+        """Return the serializable settings that identify this implementation."""
         return {
             "transport": "openai-compatible-chat-v1",
             "model": self.model,
@@ -111,24 +140,33 @@ class OpenAICompatibleModel:
         }
 
     def credential(self):
+        """Read the configured API credential without including it in saved settings."""
         value = os.environ.get(self.api_key_env) or self._api_key
         if not value and self.credential_file:
             import yaml
 
-            saved = yaml.safe_load(Path(self.credential_file).read_text(encoding="utf-8-sig"))
+            saved = yaml.safe_load(
+                Path(self.credential_file).read_text(encoding="utf-8-sig")
+            )
             value = saved.get("api_key") if isinstance(saved, dict) else None
-            self._api_key = value  # Cache only in memory; never persist a credential snapshot.
+            self._api_key = (
+                value  # Cache only in memory; never persist a credential snapshot.
+            )
         return value if isinstance(value, str) and not value.startswith("YOUR_") else ""
 
     def ensure_credentials(self):
+        """Fail early when the required model credential is unavailable."""
         if not self.credential():
             if not sys.stdin.isatty():
-                raise ModelError(f"Set {self.api_key_env} or api_key in your private backbone YAML")
+                raise ModelError(
+                    f"Set {self.api_key_env} or api_key in your private backbone YAML"
+                )
             self._api_key = getpass("API key: ")
             if not self.credential():
                 raise ModelError("An API key is required")
 
     def redact(self, value):
+        """Remove configured secrets from values before recording model activity."""
         key = self.credential()
         if isinstance(value, str):
             return value.replace(key, "[REDACTED]") if key else value
@@ -139,6 +177,7 @@ class OpenAICompatibleModel:
         return value
 
     def complete(self, messages, **overrides):
+        """Execute a model request and return its response and usage metadata."""
         self._validate_parameters(overrides)
         key = self.credential()
         if not key:
@@ -153,13 +192,17 @@ class OpenAICompatibleModel:
         request = Request(
             self.base_url + "/chat/completions",
             data=json.dumps(payload).encode(),
-            headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+            headers={
+                "Authorization": "Bearer " + key,
+                "Content-Type": "application/json",
+            },
         )
         try:
             with urlopen(request, timeout=self.timeout) as f:
                 raw = json.load(f)
         except HTTPError as exc:
-            # Server error bodies may echo credentials or full requests. Persist status only.
+            # Server error bodies may echo credentials or full requests. Persist status
+            # only.
             raise ModelError(
                 f"Model HTTP {exc.code}",
                 retryable=exc.code == 429,
@@ -170,34 +213,36 @@ class OpenAICompatibleModel:
                 "Model transport failed; completion state unknown", uncertain=True
             ) from None
         choices = raw.get("choices") or []
-        if not choices:
-            text = ""
-        else:
-            text = choices[0].get("message", {}).get("content") or ""
-        return ModelResponse(text, raw, raw.get("usage") or {}, model=raw.get("model", self.model))
+        text = "" if not choices else choices[0].get("message", {}).get("content") or ""
+        return ModelResponse(
+            text, raw, raw.get("usage") or {}, model=raw.get("model", self.model)
+        )
 
 
 class MockModel:
-    """Offline protocol simulator, not a quality baseline. Responses use visible prompts only."""
+    """Simulate model protocols offline using only the visible prompts."""
 
     def configuration(self):
+        """Return the serializable settings that identify this implementation."""
         return {"transport": "mock-v1", "model": "offline-mock"}
 
     def redact(self, value):
+        """Return the value unchanged because the mock model has no credentials."""
         return value
 
     def complete(self, messages, **parameters):
+        """Execute a model request and return its response and usage metadata."""
         text = messages[-1]["content"]
         system = messages[0]["content"]
-        if "localizing errors in conversation segments" in system:
+        if ("localizing errors in conversation segments") in system:
             answer = "upper half"
-        elif "precise step-by-step conversation evaluator" in system:
+        elif ("precise step-by-step conversation evaluator") in system:
             answer = "1. Yes.\n2. Reason: Offline simulated decision."
         elif "objective analyst" in system.lower():
             eligible = json.loads(
-                text.split("Attributable original step IDs and their acting agents:\n", 1)[1].split(
-                    "\n\n", 1
-                )[0]
+                text.split(
+                    "Attributable original step IDs and their acting agents:\n", 1
+                )[1].split("\n\n", 1)[0]
             )
             step, actor = next(iter(eligible.items()))
             c = {
@@ -221,7 +266,14 @@ class MockModel:
                 step = "0"
             else:
                 step, actor = match.groups()
-            answer = f"Agent Name: {actor}\nStep Number: {step}\nReason for Mistake: Offline simulated decision."
+            answer = (
+                "Agent Name: "
+                f"{actor}"
+                "\nStep Number: "
+                f"{step}"
+                "\nReason for Mistake: Offline simulated "
+                "decision."
+            )
         return ModelResponse(
             answer,
             {
@@ -238,15 +290,19 @@ class ScriptedModel:
     """Deterministic offline responses for experiments with known protocol outcomes."""
 
     def __init__(self, responses):
+        """Store the deterministic response sequence used for offline execution."""
         self.responses, self.index = tuple(responses), 0
 
     def configuration(self):
+        """Return the serializable settings that identify this implementation."""
         return {"transport": "scripted-v1", "responses": self.responses}
 
     def redact(self, value):
+        """Return the value unchanged because scripted responses use no credentials."""
         return value
 
     def complete(self, messages, **parameters):
+        """Execute a model request and return its response and usage metadata."""
         if self.index >= len(self.responses):
             raise ModelError("Scripted responses exhausted")
         value = self.responses[self.index]

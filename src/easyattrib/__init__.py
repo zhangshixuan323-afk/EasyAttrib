@@ -1,29 +1,42 @@
 """EasyAttrib public API. No model credentials or network are needed at import."""
 
 __version__ = "0.2.0"
-from .schema import Case, Event, Label, Prediction, Dataset, Method, Context, Model, JSONValue
-from .task import SingleErrorTask
-from .experiment import Experiment
-from .results import Results, compare
 from .analysis import summarize
-from .models import OpenAICompatibleModel, MockModel, ScriptedModel
-from .methods import Random, AllAtOnce, StepByStep, BinarySearch, A2P, get_method
-from .datasets import load_whowhen, load_tracertraj, load_traceelephant, demo_dataset
+from .configuration import (
+    ConfiguredExperiment,
+    configure_experiment,
+    configure_method,
+    run_config,
+)
 from .data_preparation import prepare_dataset
-from .configuration import ConfiguredExperiment, configure_experiment, run_config
-from .configuration import configure_method
-from .method_support import EditableMethod, fill_template
+from .datasets import demo_dataset, load_traceelephant, load_tracertraj, load_whowhen
 from .development import (
-    load_method,
+    ValidationReport,
     create_method_template,
     export_baseline,
+    load_method,
     validate_method,
-    ValidationReport,
 )
-from .user_api import status, resume, export_prompts, create_project
-from .presentation import banner
+from .experiment import Experiment
+from .method_support import EditableMethod, fill_template
+from .methods import A2P, AllAtOnce, BinarySearch, Random, StepByStep, get_method
+from .models import MockModel, OpenAICompatibleModel, ScriptedModel
 from .options import list_options
-
+from .presentation import banner
+from .results import Results, compare
+from .schema import (
+    Case,
+    Context,
+    Dataset,
+    Event,
+    JSONValue,
+    Label,
+    Method,
+    Model,
+    Prediction,
+)
+from .task import SingleErrorTask
+from .user_api import create_project, export_prompts, resume, status
 
 # Recommended public surface. Existing top-level imports remain compatible.
 _PUBLIC_API = {
@@ -61,49 +74,49 @@ _PUBLIC_API = {
 }
 # Compatibility exports intentionally include the historical names used by star imports.
 __all__ = [
-    "Context",
-    "Model",
-    "JSONValue",
-    "Case",
-    "Event",
-    "Label",
-    "Prediction",
-    "Dataset",
-    "Method",
-    "SingleErrorTask",
-    "Experiment",
-    "Results",
-    "summarize",
-    "compare",
-    "OpenAICompatibleModel",
-    "MockModel",
-    "ScriptedModel",
-    "Random",
-    "AllAtOnce",
-    "StepByStep",
-    "BinarySearch",
     "A2P",
-    "get_method",
-    "load_whowhen",
-    "load_tracertraj",
-    "load_traceelephant",
-    "demo_dataset",
-    "prepare_dataset",
+    "AllAtOnce",
+    "BinarySearch",
+    "Case",
     "ConfiguredExperiment",
-    "configure_experiment",
-    "run_config",
-    "configure_method",
+    "Context",
+    "Dataset",
     "EditableMethod",
-    "fill_template",
-    "load_method",
-    "create_method_template",
-    "export_baseline",
-    "validate_method",
+    "Event",
+    "Experiment",
+    "JSONValue",
+    "Label",
+    "Method",
+    "MockModel",
+    "Model",
+    "OpenAICompatibleModel",
+    "Prediction",
+    "Random",
+    "Results",
+    "ScriptedModel",
+    "SingleErrorTask",
+    "StepByStep",
     "ValidationReport",
-    "status",
-    "resume",
-    "export_prompts",
-    "create_project",
     "banner",
+    "compare",
+    "configure_experiment",
+    "configure_method",
+    "create_method_template",
+    "create_project",
+    "demo_dataset",
+    "export_baseline",
+    "export_prompts",
+    "fill_template",
+    "get_method",
     "list_options",
+    "load_method",
+    "load_traceelephant",
+    "load_tracertraj",
+    "load_whowhen",
+    "prepare_dataset",
+    "resume",
+    "run_config",
+    "status",
+    "summarize",
+    "validate_method",
 ]

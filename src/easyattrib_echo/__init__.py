@@ -7,16 +7,20 @@ for source attribution.
 
 from dataclasses import dataclass
 from types import SimpleNamespace
+
 from easyattrib import Prediction
-from easyattrib.models import ParseError
 from easyattrib.method_support import EditableMethod
+from easyattrib.models import ParseError
+
+from .consensus import aggregate_phase, combine, parse_analysis
 from .context import prepare_context
-from .prompts import analyst_panel, messages_for, default_templates, ROLES
-from .consensus import parse_analysis, aggregate_phase, combine
+from .prompts import ROLES, analyst_panel, default_templates, messages_for
 
 
 @dataclass(frozen=True)
 class Echo(EditableMethod):
+    """Combine role-based analyst votes across agent and step attribution phases."""
+
     context_mode: str = "expanded"
     threshold: float = 0.3
     roles: tuple = tuple(ROLES)
@@ -26,26 +30,35 @@ class Echo(EditableMethod):
     version: str = "echo-paper-v2-i4-2"
 
     def __post_init__(self):
+        """Validate and normalize the configured fields after construction."""
         super().__post_init__()
         object.__setattr__(self, "roles", tuple(self.roles))
         object.__setattr__(self, "temperatures", tuple(self.temperatures))
-        if self.context_mode not in {"expanded", "appendix"} or not 0 <= self.threshold <= 1:
+        if (
+            self.context_mode not in {"expanded", "appendix"}
+            or not 0 <= self.threshold <= 1
+        ):
             raise ValueError("Invalid ECHO configuration")
         if (
             not self.roles
             or len(set(self.roles)) != len(self.roles)
             or set(self.roles) - set(ROLES)
             or not 1 <= len(self.temperatures) <= len(self.roles)
-            or any(type(t) not in (float, int) or not 0 <= t <= 2 for t in self.temperatures)
+            or any(
+                type(t) not in (float, int) or not 0 <= t <= 2
+                for t in self.temperatures
+            )
             or type(self.top_p) not in (float, int)
             or not 0 < self.top_p <= 1
         ):
             raise ValueError("Invalid ECHO roles, temperatures or top_p")
 
     def default_prompts(self):
+        """Return the default templates for each supported prompt slot."""
         return default_templates()
 
     def prompt_variables(self):
+        """Return the variable names accepted by this method's templates."""
         return {
             "question",
             "final_answer",
@@ -56,9 +69,11 @@ class Echo(EditableMethod):
         }
 
     def prompt_variables_for(self, slot):
+        """Return the variable names accepted by the selected prompt slot."""
         return set() if slot.startswith("role_") else self.prompt_variables()
 
     def configuration(self):
+        """Return the serializable settings that identify this implementation."""
         return {
             **super().configuration(),
             "phases": ["agent", "step"],
@@ -67,6 +82,7 @@ class Echo(EditableMethod):
         }
 
     def prepare_context(self, case):
+        """Build ECHO context and map original trace steps to eligible events."""
         history = [
             SimpleNamespace(
                 content=e.text,
@@ -83,18 +99,23 @@ class Echo(EditableMethod):
             question=case.question,
             ground_truth_answer=case.reference_answer,
         )
-        context = prepare_context(sample, self.context_mode, case.reference_answer is not None)
+        context = prepare_context(
+            sample, self.context_mode, case.reference_answer is not None
+        )
         if case.context:
             context["text"] = f"SYSTEM CONTEXT:\n{case.context}\n\n" + context["text"]
         return context
 
     def build_messages(self, context, role, phase):
+        """Build model messages from the visible case and effective templates."""
         return messages_for(context, role, phase, self.prompt_templates())
 
     def parse(self, raw, phase, eligible):
+        """Validate one analyst response for the selected attribution phase."""
         return parse_analysis(raw, phase, eligible)
 
     def aggregate(self, outputs, eligible):
+        """Combine analyst outputs into an ECHO consensus decision."""
         return combine(
             aggregate_phase(outputs["agent"], "agent", self.threshold),
             aggregate_phase(outputs["step"], "step", self.threshold),
@@ -102,9 +123,13 @@ class Echo(EditableMethod):
         )
 
     def predict(self, case, ctx):
+        """Attribute a failure using the visible case and execution context."""
         context = self.prepare_context(case)
         panel = analyst_panel(
-            case.id, ctx.rng.getrandbits(64), roles=self.roles, temperatures=self.temperatures
+            case.id,
+            ctx.rng.getrandbits(64),
+            roles=self.roles,
+            temperatures=self.temperatures,
         )
         outputs = {"agent": [], "step": []}
         for phase in ("agent", "step"):

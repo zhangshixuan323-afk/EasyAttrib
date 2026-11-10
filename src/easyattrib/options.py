@@ -1,14 +1,21 @@
 """Discover configuration fields without reading credentials or preparing datasets."""
 
+import inspect
 from copy import deepcopy
 from dataclasses import fields
-import inspect
+
 from .models import OpenAICompatibleModel
 from .task import SingleErrorTask
 
 
 def option(description, *, default=None, choices=None, required=False):
-    return dict(description=description, default=default, choices=choices, required=required)
+    """Describe a configurable field with its default and allowed choices."""
+    return {
+        "description": description,
+        "default": default,
+        "choices": choices,
+        "required": required,
+    }
 
 
 def list_options(section=None, *, method=None, display=True):
@@ -30,7 +37,9 @@ def list_options(section=None, *, method=None, display=True):
             ),
             "task": option("Optional evaluation settings.", default={}),
             "experiment": option("Optional execution settings.", default={}),
-            "output": option("Run directory, relative to the experiment config.", required=True),
+            "output": option(
+                "Run directory, relative to the experiment config.", required=True
+            ),
             "resume": option(
                 "Default for run(); explicit run() arguments take precedence.",
                 default=False,
@@ -48,28 +57,37 @@ def list_options(section=None, *, method=None, display=True):
                 choices=["whowhen", "tracertraj", "traceelephant"],
             ),
             "limit": option(
-                "full or a positive integer; exceeding the valid count raises an error.",
+                (
+                    "full or a positive integer; exceeding the valid count "
+                    "raises an error."
+                ),
                 default="full",
             ),
-            "path": option("Optional local data path; omission enables automatic preparation."),
+            "path": option(
+                "Optional local data path; omission enables automatic preparation."
+            ),
             "cache_dir": option(
                 "Automatic download cache.", default="~/.cache/easyattrib/datasets"
             ),
             "subset": option(
-                "Automatic Who&When subset only.", choices=["Algorithm-Generated", "Hand-Crafted"]
+                "Automatic Who&When subset only.",
+                choices=["Algorithm-Generated", "Hand-Crafted"],
             ),
             "sample_ids": option("Nonempty ID list; cannot accompany numeric limit."),
         },
         "method": {
             "name": option("Select name or entry, not both.", choices=methods),
             "entry": option("Trusted module_or_path:factory."),
-            "parameters": option("Method-specific settings; pass method= to inspect.", default={}),
+            "parameters": option(
+                "Method-specific settings; pass method= to inspect.", default={}
+            ),
             "prompts": option("Inline prompt slot overrides.", default={}),
             "prompt_files": option(
                 "Slot-to-file mapping, relative to experiment config.", default={}
             ),
             "variant": option(
-                "Optional display label retained for compatibility; not required for edits."
+                "Optional display label retained for compatibility; not "
+                "required for edits."
             ),
         },
         "model": {
@@ -83,21 +101,38 @@ def list_options(section=None, *, method=None, display=True):
         "experiment": {
             "seed": option("Integer seed for local random choices.", default=0),
             "repeats": option("Positive number of independent repeats.", default=1),
-            "retries": option("Nonnegative retry count for known retryable failures.", default=2),
+            "retries": option(
+                "Nonnegative retry count for known retryable failures.", default=2
+            ),
         },
     }
     descriptions = {
         "model": "Provider-defined model ID; consult the service model list.",
         "base_url": "Service URL; /chat/completions is appended.",
-        "api_key_env": "Credential environment variable; takes precedence over api_key.",
+        "api_key_env": "Credential environment "
+        "variable; takes precedence over api_key.",
         "api_key": "Private local credential; never written into run records.",
-        "parameters": "Provider-native fields. Default output limit: 20000 unless explicitly overridden.",
+        "parameters": (
+            "Provider-native fields. Default output limit: 20000 unless "
+            "explicitly overridden."
+        ),
         "timeout": "Positive request timeout in seconds.",
-        "thinking": "auto sends no extra switch. Explicit mapping currently supports DeepSeek.",
-        "provider": "auto recognizes the official DeepSeek host; explicit deepseek supports compatible proxies.",
-        "credential_file": "Internal saved credential-file reference; normally assigned by configuration loading.",
+        "thinking": (
+            "auto sends no extra switch. Explicit mapping currently supports DeepSeek."
+        ),
+        "provider": (
+            "auto recognizes the official DeepSeek host; explicit deepseek "
+            "supports compatible proxies."
+        ),
+        "credential_file": (
+            "Internal saved credential-file reference; normally assigned by "
+            "configuration loading."
+        ),
     }
-    choices = {"thinking": ["auto", "enabled", "disabled"], "provider": ["auto", "deepseek"]}
+    choices = {
+        "thinking": ["auto", "enabled", "disabled"],
+        "provider": ["auto", "deepseek"],
+    }
     for name, p in inspect.signature(OpenAICompatibleModel).parameters.items():
         groups["model"][name] = option(
             descriptions[name],
@@ -106,8 +141,14 @@ def list_options(section=None, *, method=None, display=True):
             choices=choices.get(name),
         )
     task_descriptions = {
-        "reveal_answer": "Whether the method sees the original task reference answer; never attribution labels.",
-        "step_tolerance": "Additional nonnegative +/-k metric. Built-in +/-1/3/5 do not require this field.",
+        "reveal_answer": (
+            "Whether the method sees the original task reference answer; never "
+            "attribution labels."
+        ),
+        "step_tolerance": (
+            "Additional nonnegative +/-k metric. Built-in +/-1/3/5 do not "
+            "require this field."
+        ),
         "version": "Internal scorer version label; leave unchanged.",
     }
     for f in fields(SingleErrorTask):
@@ -138,7 +179,10 @@ def list_options(section=None, *, method=None, display=True):
             "threshold": "Number from 0 to 1.",
             "temperatures": "One to len(roles) numbers, each from 0 to 2.",
             "top_p": "Number greater than 0 and at most 1.",
-            "roles": "Distinct names: conservative, liberal, detail_focused, pattern_focused, skeptical, general.",
+            "roles": (
+                "Distinct names: conservative, liberal, detail_focused, "
+                "pattern_focused, skeptical, general."
+            ),
         }
         for f in fields(instance):
             if f.name in {"name", "version", "origin", "prompts"}:
@@ -155,8 +199,9 @@ def list_options(section=None, *, method=None, display=True):
         }
         target["prompt_files"]["slots"] = list(instance.prompt_templates())
     if display:
-        from .presentation import console
         from rich.table import Table
+
+        from .presentation import console
 
         sections = result if section is None else {section: result}
         for name, items in sections.items():
@@ -167,7 +212,9 @@ def list_options(section=None, *, method=None, display=True):
                 table.add_row(
                     key,
                     "required" if value["required"] else str(value["default"]),
-                    str(value["choices"]) if value["choices"] is not None else "See description",
+                    str(value["choices"])
+                    if value["choices"] is not None
+                    else "See description",
                     value["description"],
                 )
             console.print(table)
@@ -175,17 +222,23 @@ def list_options(section=None, *, method=None, display=True):
                 parameters = items["parameters"]["fields"]
                 console.print(f"Method parameters for {method}:", markup=False)
                 if not parameters:
-                    console.print("  None. This method exposes no extra method parameters.")
+                    console.print(
+                        "  None. This method exposes no extra method parameters."
+                    )
                 for parameter, definition in parameters.items():
                     choices = definition["choices"]
                     console.print(
-                        f"  {parameter}: default={definition['default']}; "
-                        f"choices={choices if choices is not None else 'see description'}; "
-                        f"{definition['description']}",
+                        (
+                            f"  {parameter}: default="
+                            f"{definition['default']}; choices="
+                            f"{(choices if choices is not None else 'see description')}"
+                            f"; {definition['description']}"
+                        ),
                         markup=False,
                     )
                 console.print(
-                    "Model settings, such as temperature, are separate. See model.parameters."
+                    "Model settings, such as temperature, are separate. See "
+                    "model.parameters."
                 )
                 slots = items["prompts"]["slots"]
                 console.print("Editable prompts:")
@@ -193,7 +246,8 @@ def list_options(section=None, *, method=None, display=True):
                     console.print("  None. This method uses no editable prompts.")
                 for slot, variables in slots.items():
                     description = (
-                        "Supported placeholders: " + ", ".join("{{" + v + "}}" for v in variables)
+                        "Supported placeholders: "
+                        + ", ".join("{{" + v + "}}" for v in variables)
                         if variables
                         else "Plain text. No template variables are replaced."
                     )
@@ -201,13 +255,17 @@ def list_options(section=None, *, method=None, display=True):
                 meanings = {
                     "problem": "The question or task description for this sample.",
                     "chat_content": "The conversation or execution trace to analyze.",
-                    "ground_truth": "The reference answer to the original task, controlled by task.reveal_answer. "
-                    "It is not an attribution label.",
+                    "ground_truth": (
+                        "The reference answer to the original task, controlled "
+                        "by task.reveal_answer. It is not an attribution label."
+                    ),
                 }
                 used = {v for variables in slots.values() for v in variables}
                 for variable, meaning in meanings.items():
                     if variable in used:
-                        console.print("  {{" + variable + "}}: " + meaning, markup=False)
+                        console.print(
+                            "  {{" + variable + "}}: " + meaning, markup=False
+                        )
                 console.print(
                     "Prompts that can be loaded from files: "
                     + (", ".join(items["prompt_files"]["slots"]) or "None."),
@@ -215,27 +273,34 @@ def list_options(section=None, *, method=None, display=True):
                 )
                 if slots:
                     console.print(
-                        "Use prompts for inline text, or prompt_files for file paths. "
-                        "Do not use both for the same prompt."
+                        "Use prompts for inline text, or prompt_files for "
+                        "file paths. Do not use both for the same prompt."
                     )
                     console.print(
-                        "Relative prompt file paths start from the folder containing the experiment config."
+                        "Relative prompt file paths start from the folder "
+                        "containing the experiment config."
                     )
                     console.print(
-                        "Export the built-in prompts first, then edit the instructions. "
-                        "Keep the exported placeholders and required response format."
+                        "Export the built-in prompts first, then edit the "
+                        "instructions. Keep the exported placeholders and "
+                        "required response format."
                     )
                     if used:
                         console.print(
                             "Placeholders use double braces, for example {{"
                             + sorted(used)[0]
-                            + "}}. "
-                            "The toolkit fills them for each sample. Single braces are not replaced.",
+                            + (
+                                "}}. The toolkit fills them for each sample. "
+                                "Single braces are not replaced."
+                            ),
                             markup=False,
                         )
                     console.print("Export command:", markup=False)
                     console.print(
-                        '  python -c "from easyattrib import export_prompts; export_prompts('
+                        (
+                            '  python -c "from easyattrib import export_prompts;'
+                            " export_prompts("
+                        )
                         + repr(method)
                         + ", "
                         + repr("prompts/" + method)

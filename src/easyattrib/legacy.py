@@ -12,7 +12,9 @@ def score_whowhen_legacy(prediction_text, labels):
     """labels: {original_filename: (raw_agent, raw_step)}; fixed denominator."""
     predictions = {}
     for match in re.finditer(
-        r"Prediction for ([^:]+\.json):(.*?)(?=Prediction for|\Z)", prediction_text, re.S
+        r"Prediction for ([^:]+\.json):(.*?)(?=Prediction for|\Z)",
+        prediction_text,
+        re.S,
     ):
         actor = re.search(r"Agent Name:\s*([\w_]+)", match[2], re.I)
         step = re.search(r"Step Number:\s*(\d+)", match[2], re.I)

@@ -1,10 +1,10 @@
 """Self-contained, escaped HTML reports built solely from saved run artifacts."""
 
+import json
 from collections import defaultdict
 from contextlib import ExitStack
 from dataclasses import asdict
 from html import escape
-import json
 from pathlib import Path
 
 from .analysis import evaluation_identity
@@ -13,6 +13,7 @@ from .task import SingleErrorTask
 
 
 def sample_records(result):
+    """Join predictions with their input cases, labels, and model calls."""
     dataset = _load_dataset(result.directory, result.run)
     predictions = {(r["repeat"], r["sample_id"]): r for r in result.predictions()}
     calls = defaultdict(list)
@@ -65,15 +66,18 @@ def save_html(result, path, *, other=None):
         baseline = {}
         if other is not None:
             if (
-                digest(evaluation_identity(result.run)) != digest(evaluation_identity(other.run))
+                digest(evaluation_identity(result.run))
+                != digest(evaluation_identity(other.run))
                 or result.run["protocol"]["repeats"] != other.run["protocol"]["repeats"]
                 or result.run["engine_hashes"] != other.run["engine_hashes"]
             ):
                 raise ValueError(
-                    "Difference reports require identical evaluation, repeats and engine"
+                    "Difference reports require identical evaluation, "
+                    "repeats and engine"
                 )
             baseline = {
-                (r["prediction"]["repeat"], r["case"]["id"]): r for r in sample_records(other)
+                (r["prediction"]["repeat"], r["case"]["id"]): r
+                for r in sample_records(other)
             }
         records = sample_records(result)
         sections = []
@@ -101,56 +105,99 @@ def save_html(result, path, *, other=None):
                 if event["id"] == predicted_event:
                     markers.append("Predicted event")
                 events.append(
-                    f"<li><strong>{escape(event['id'])} · {escape(event['actor'])}</strong> "
-                    f"<span>{escape(' / '.join(markers))}</span><pre>{escape(event['text'])}</pre></li>"
+                    f"<li><strong>{escape(event['id'])} · "
+                    f"{escape(event['actor'])}</strong> <span>"
+                    f"{escape(' / '.join(markers))}</span><pre>"
+                    f"{escape(event['text'])}</pre></li>"
                 )
             old = (
                 ""
                 if previous is None
                 else (
-                    f"<details><summary>Baseline prediction · {change}</summary><pre>{_json(previous['prediction'])}</pre></details>"
+                    f"<details><summary>Baseline prediction · {change}"
+                    f"</summary><pre>{_json(previous['prediction'])}"
+                    "</pre></details>"
                 )
             )
-            sections.append(f'''<article data-status="{escape(row["status"], quote=True)}" data-outcome="{outcome}" data-change="{change}">
-<h2>{escape(case["id"])} · repeat {row["repeat"] + 1}</h2>
-<p class="badge">{escape(row["status"])} · {outcome} · {change}</p>
-<p>{escape(case["question"])}</p>
-<details><summary>Task context and reference answer</summary><pre>{_json({"context": case["context"], "reference_answer": case["reference_answer"]})}</pre></details>
-<div class="columns"><section><h3>Gold attribution</h3><pre>{_json(gold)}</pre></section>
-<section><h3>Prediction and diagnostic</h3><pre>{_json(row)}</pre></section></div>
-{old}<details open><summary>Original trajectory</summary><ol>{"".join(events)}</ol></details>
-<details><summary>Calls · prompts, responses, usage and timing ({len(record["calls"])} records)</summary><pre>{_json(record["calls"])}</pre></details>
-</article>''')
+            task_context = {
+                "context": case["context"],
+                "reference_answer": case["reference_answer"],
+            }
+            sections.append(
+                '<article data-status="'
+                f'''{escape(row["status"], quote=True)}" data-outcome="'''
+                f'{outcome}" data-change="{change}">\n<h2>'
+                f"{escape(case['id'])} · repeat {row['repeat'] + 1}"
+                f"""</h2>\n<p class="badge">{escape(row["status"])} · """
+                f"{outcome} · {change}</p>\n<p>{escape(case['question'])}"
+                "</p>\n<details><summary>Task context and reference "
+                f"answer</summary><pre>{_json(task_context)}"
+                '</pre></details>\n<div class="columns"><section><h3>'
+                f"Gold attribution</h3><pre>{_json(gold)}"
+                "</pre></section>\n<section><h3>Prediction and "
+                f"diagnostic</h3><pre>{_json(row)}</pre></section></div>\n"
+                f"{old}"
+                "<details open><summary>Original trajectory</summary><ol>"
+                f"{''.join(events)}"
+                "</ol></details>\n<details><summary>Calls · prompts, "
+                f"responses, usage and timing ({len(record['calls'])}"
+                f" records)</summary><pre>{_json(record['calls'])}"
+                "</pre></details>\n</article>"
+            )
         statuses = sorted({r["prediction"]["status"] for r in records})
         options = "".join(f"<option>{escape(status)}</option>" for status in statuses)
-        comparison = "" if other is None else f"<p>Baseline: {escape(str(other.directory))}</p>"
-        document = f"""<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EasyAttrib error analysis</title>
-<style>body{{max-width:1100px;margin:auto;padding:28px;font:16px/1.6 system-ui;color:#24332d;background:#f7f8f5}}
-h1,h2,h3{{line-height:1.3}}article{{background:white;border:1px solid #ccd6cf;padding:24px;margin:22px 0;border-radius:10px}}
-pre{{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;background:#f1f4f0;padding:12px}}
-.columns{{display:grid;grid-template-columns:1fr 1fr;gap:18px}}summary{{cursor:pointer;color:#275c46}}
-input,select,button{{font:inherit;padding:8px;max-width:100%;margin:4px}}.badge{{color:#275c46}}li span{{font-weight:bold;color:#8d4829}}
-[hidden]{{display:none!important}}@media(max-width:650px){{.columns{{grid-template-columns:1fr}}body{{padding:14px}}article{{padding:14px}}}}</style>
-<h1>EasyAttrib error analysis</h1><p>Run: {escape(str(result.directory))}</p>{comparison}
-<details><summary>Run conditions</summary><pre>{_json(result.run["protocol"])}</pre></details>
-<details open><summary>Metrics and usage</summary><pre>{_json({"metrics": result.table(), "usage": result.usage()})}</pre></details>
-<label>Search <input id="search" placeholder="Sample ID, actor or text"></label>
-<label>Status <select id="status"><option value="">All</option>{options}</select></label>
-<label>Outcome <select id="outcome"><option value="">All</option><option>correct</option><option>incorrect</option></select></label>
-<label>Change <select id="change"><option value="">All</option><option>improved</option><option>regressed</option><option>changed</option><option>unchanged</option></select></label>
-<button id="errors">Show errors</button><p id="count" aria-live="polite"></p>
-{"".join(sections)}
-<script>
-const fields=['search','status','outcome','change'].map(id=>document.getElementById(id));
-function filter(){{let count=0;for(const card of document.querySelectorAll('article')){{
-card.hidden=!card.textContent.toLowerCase().includes(fields[0].value.toLowerCase()) ||
-fields.slice(1).some(field=>field.value && card.dataset[field.id]!==field.value);
-if(!card.hidden) count++;}}document.getElementById('count').textContent=count+' samples shown';}}
-for(const field of fields) field.addEventListener('input',filter);
-document.getElementById('errors').addEventListener('click',()=>{{fields[2].value='incorrect';filter();}});filter();
-</script></html>"""
+        comparison = (
+            "" if other is None else f"<p>Baseline: {escape(str(other.directory))}</p>"
+        )
+        document = (
+            '<!doctype html><html lang="en"><meta charset="utf-8">\n'
+            '<meta name="viewport" content="width=device-width, '
+            'initial-scale=1">\n<title>EasyAttrib error analysis</title>\n'
+            "<style>body{max-width:1100px;margin:auto;padding:28px;"
+            "font:16px/1.6 system-ui;color:#24332d;background:#f7f8f5}\nh1,"
+            "h2,h3{line-height:1.3}article{background:white;border:1px "
+            "solid #ccd6cf;padding:24px;margin:22px 0;border-radius:10px}\n"
+            "pre{white-space:pre-wrap;overflow-wrap:anywhere;"
+            "font-size:13px;background:#f1f4f0;padding:12px}\n"
+            ".columns{display:grid;grid-template-columns:1fr 1fr;gap:18px}"
+            "summary{cursor:pointer;color:#275c46}\ninput,select,"
+            "button{font:inherit;padding:8px;max-width:100%;margin:4px}"
+            ".badge{color:#275c46}li span{font-weight:bold;color:#8d4829}\n"
+            "[hidden]{display:none!important}@media(max-width:650px){.colum"
+            "ns{grid-template-columns:1fr}body{padding:14px}"
+            "article{padding:14px}}</style>\n<h1>EasyAttrib error "
+            f"analysis</h1><p>Run: {escape(str(result.directory))}</p>"
+            f"{comparison}\n<details><summary>Run conditions</summary><pre>"
+            f"{_json(result.run['protocol'])}"
+            "</pre></details>\n<details open><summary>Metrics and "
+            "usage</summary><pre>"
+            f"{_json({'metrics': result.table(), 'usage': result.usage()})}"
+            '</pre></details>\n<label>Search <input id="search" '
+            'placeholder="Sample ID, actor or text"></label>\n<label>'
+            'Status <select id="status"><option value="">All</option>'
+            f"{options}"
+            '</select></label>\n<label>Outcome <select id="outcome">'
+            '<option value="">All</option><option>correct</option>'
+            "<option>incorrect</option></select></label>\n<label>Change "
+            '<select id="change"><option value="">All</option><option>'
+            "improved</option><option>regressed</option><option>"
+            "changed</option><option>unchanged</option></select></label>\n"
+            '<button id="errors">Show errors</button><p id="count" '
+            f"""aria-live="polite"></p>\n{"".join(sections)}"""
+            "\n<script>\nconst fields=['search','status','outcome',"
+            "'change'].map(id=>document.getElementById(id));\nfunction "
+            "filter(){let count=0;for(const card of "
+            "document.querySelectorAll('article')){\n"
+            "card.hidden=!card.textContent.toLowerCase().includes(fields[0]"
+            ".value.toLowerCase()) ||\nfields.slice(1).some(field=>"
+            "field.value && card.dataset[field.id]!==field.value);\n"
+            "if(!card.hidden) count++;}document.getElementById('count').tex"
+            "tContent=count+' samples shown';}\nfor(const field of fields) "
+            "field.addEventListener('input',filter);\n"
+            "document.getElementById('errors').addEventListener('click',"
+            "()=>{fields[2].value='incorrect';filter();});filter();\n"
+            "</script></html>"
+        )
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(document, encoding="utf-8")
     return path

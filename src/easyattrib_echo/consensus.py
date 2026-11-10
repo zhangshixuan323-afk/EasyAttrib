@@ -9,6 +9,7 @@ from .normalization import normalize_agent_name
 
 
 def parse_analysis(raw, phase, eligible):
+    """Decode an analyst response and validate its eligible attribution targets."""
     text = raw.strip()
     text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
     text = re.sub(r"^<json>\s*|\s*</json>$", "", text)
@@ -48,6 +49,7 @@ def parse_analysis(raw, phase, eligible):
 
 
 def aggregate_phase(analyses, phase, threshold=0.3):
+    """Aggregate confidence-weighted votes for one attribution phase."""
     groups = defaultdict(list)
     for analysis in analyses:
         c = analysis["primary_conclusion"]
@@ -99,6 +101,7 @@ def aggregate_phase(analyses, phase, threshold=0.3):
 
 
 def combine(agent, step, eligible):
+    """Combine agent and step consensus into one attribution decision."""
     if not agent["ok"] or not step["ok"]:
         return {
             "ok": False,
@@ -107,7 +110,9 @@ def combine(agent, step, eligible):
             "step": step,
         }
     actor = eligible[step["top_prediction"]]
-    consistent = normalize_agent_name(actor) in {normalize_agent_name(n) for n in agent["selected"]}
+    consistent = normalize_agent_name(actor) in {
+        normalize_agent_name(n) for n in agent["selected"]
+    }
     return {
         "ok": True,
         "predicted_agent": agent["top_prediction"],

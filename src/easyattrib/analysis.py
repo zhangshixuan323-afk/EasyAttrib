@@ -1,8 +1,10 @@
 """Offline comparisons with explicitly declared experimental variables."""
 
 from __future__ import annotations
-from typing import Any, Iterable, TYPE_CHECKING
+
+from collections.abc import Iterable
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from .results import Results
@@ -16,9 +18,12 @@ from .storage import digest, run_lock
 
 
 def evaluation_identity(run: dict[str, Any]) -> dict[str, Any]:
+    """Return the evaluation settings that must match across compared runs."""
     protocol = run["protocol"]
     return {
-        key: value for key, value in protocol.items() if key not in {"model", "seed", "repeats"}
+        key: value
+        for key, value in protocol.items()
+        if key not in {"model", "seed", "repeats"}
     }
 
 
@@ -57,10 +62,13 @@ def summarize(
     ):
         raise ValueError("Comparison variables must be unique and non-overlapping")
     if any(
-        v not in {"seed", "repeats", "model", "method"} and not v.startswith(("model.", "method."))
+        v not in {"seed", "repeats", "model", "method"}
+        and not v.startswith(("model.", "method."))
         for v in varying
     ):
-        raise ValueError("Only model, method, seed and repeats may vary; evaluation stays fixed")
+        raise ValueError(
+            "Only model, method, seed and repeats may vary; evaluation stays fixed"
+        )
     directories = [r.directory.resolve() for r in resolved]
     if len(set(directories)) != len(directories):
         raise ValueError("A run cannot be counted twice")
@@ -77,7 +85,8 @@ def summarize(
                 "retries": result.run["retries"],
                 "model_implementation": result.run["model_implementation"],
             }
-            # Model configuration is already in protocol; retain implementation identity.
+            # Model configuration is already in protocol; retain implementation
+            # identity.
             record["model_implementation"] = {
                 k: v
                 for k, v in record["model_implementation"].items()
@@ -88,9 +97,13 @@ def summarize(
                 _variable(record, variable, remove=True)
             identity = digest(record)
             if fixed_identity is not None and fixed_identity != identity:
-                raise ValueError("Undeclared settings, samples, scoring or implementation differ")
+                raise ValueError(
+                    "Undeclared settings, samples, scoring or implementation differ"
+                )
             fixed_identity = identity
-            conditions = {k: v for k, v in values.items() if k not in {"seed", "repeats"}}
+            conditions = {
+                k: v for k, v in values.items() if k not in {"seed", "repeats"}
+            }
             group = groups.setdefault(
                 digest(conditions),
                 {
@@ -119,7 +132,9 @@ def summarize(
             "abstained": counts["abstained"],
             "unfinished": counts["unfinished"],
             "failed": sum(
-                v for k, v in counts.items() if k not in {"ok", "abstained", "unfinished"}
+                v
+                for k, v in counts.items()
+                if k not in {"ok", "abstained", "unfinished"}
             ),
             "status_counts": dict(counts),
         }

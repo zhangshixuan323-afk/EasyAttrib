@@ -2,17 +2,21 @@
 
 from collections import Counter
 from dataclasses import dataclass
-from .storage import dumps
+
 from .schema import Prediction
+from .storage import dumps
 
 
 @dataclass(frozen=True)
 class SingleErrorTask:
+    """Validate and score one actor-and-event attribution per sample."""
+
     reveal_answer: bool = False
     step_tolerance: int = 0
     version: str = "single-error-2"
 
     def __post_init__(self):
+        """Validate and normalize the configured fields after construction."""
         if type(self.reveal_answer) is not bool:
             raise ValueError("reveal_answer must be a boolean")
         if type(self.step_tolerance) is not int or self.step_tolerance < 0:
@@ -20,26 +24,33 @@ class SingleErrorTask:
 
     @classmethod
     def from_record(cls, values):
-        """Read historical task records; the removed profile label has no scoring effect."""
+        """Read task settings, ignoring the obsolete profile label."""
         values = dict(values)
         values.pop("profile", None)
         return cls(**values)
 
     def input(self, case):
+        """Apply the reference-answer visibility policy to the case."""
         if self.reveal_answer and case.reference_answer is None:
             raise ValueError(f"Reference task answer unavailable for {case.id}")
         return case.visible(self.reveal_answer)
 
     @staticmethod
     def normalize(actor, aliases):
+        """Resolve an actor name through the dataset's explicit aliases."""
         name = (actor or "").strip()
         return aliases.get(name, name)
 
     def validate(self, prediction, case, aliases):
+        """Check whether a prediction names an eligible actor and event."""
         if not isinstance(prediction, Prediction):
             raise ValueError("Methods must return Prediction")
-        if not isinstance(prediction.reason, str) or not isinstance(prediction.details, dict):
-            raise ValueError("Prediction reason must be text and details must be a dictionary")
+        if not isinstance(prediction.reason, str) or not isinstance(
+            prediction.details, dict
+        ):
+            raise ValueError(
+                "Prediction reason must be text and details must be a dictionary"
+            )
         if any(
             value is not None and not isinstance(value, str)
             for value in (prediction.actor, prediction.event_id)
@@ -50,7 +61,9 @@ class SingleErrorTask:
             return "abstained"
         if prediction.status != "ok":
             raise ValueError("Method status must be ok or abstained")
-        actors = {self.normalize(e.actor, aliases) for e in case.events if e.attributable}
+        actors = {
+            self.normalize(e.actor, aliases) for e in case.events if e.attributable
+        }
         if (
             prediction.event_id not in {e.id for e in case.events if e.attributable}
             or self.normalize(prediction.actor, aliases) not in actors
@@ -59,6 +72,7 @@ class SingleErrorTask:
         return "ok"
 
     def score(self, cases, labels, rows, aliases=None):
+        """Score predictions against labels with the configured step tolerances."""
         aliases = aliases or {}
         by_id = {r["sample_id"]: r for r in rows}
         if len(by_id) != len(rows) or not set(by_id) <= {c.id for c in cases}:
@@ -97,7 +111,10 @@ class SingleErrorTask:
             "valid_prediction_rate": counts["ok"] / n,
             "step_mae": sum(distances) / len(distances) if distances else None,
             "step_mae_n": len(distances),
-            **{f"step_within_{k}_accuracy": sum(d <= k for d in distances) / n for k in (1, 3, 5)},
+            **{
+                f"step_within_{k}_accuracy": sum(d <= k for d in distances) / n
+                for k in (1, 3, 5)
+            },
             "step_tolerance": self.step_tolerance,
             "step_tolerance_unit": "event ordinal distance",
             "step_within_k_accuracy": tolerant / n,

@@ -7,131 +7,131 @@ Implementation details and compatibility APIs; prefer the public reference.
 
 `CallLedger(path)`
 
-- [`__init__(path)`](../src/easyattrib/calls.py#L14)
-- [`uncertain(record)`](../src/easyattrib/calls.py#L22)
-- [`remember(record)`](../src/easyattrib/calls.py#L26)
-- [`append(record)`](../src/easyattrib/calls.py#L34)
+- [`__init__(path)`](../src/easyattrib/calls.py#L15)
+- [`uncertain(record)`](../src/easyattrib/calls.py#L24)
+- [`remember(record)`](../src/easyattrib/calls.py#L29)
+- [`append(record)`](../src/easyattrib/calls.py#L38)
 
 ## easyattrib.calls.CallContext
 
 `CallContext(model, path, sample_id, seed, *, retries=2, retry_failed=False, replay_uncertain=False, ledger=None)`
 
-- [`__init__(model, path, sample_id, seed, *, retries=2, retry_failed=False, replay_uncertain=False, ledger=None)`](../src/easyattrib/calls.py#L40)
-- [`chat(messages, **parameters)`](../src/easyattrib/calls.py#L59)
-- [`_write(record)`](../src/easyattrib/calls.py#L140)
-- [`_text(response)`](../src/easyattrib/calls.py#L144)
+- [`__init__(model, path, sample_id, seed, *, retries=2, retry_failed=False, replay_uncertain=False, ledger=None)`](../src/easyattrib/calls.py#L47)
+- [`chat(messages, **parameters)`](../src/easyattrib/calls.py#L67)
+- [`_write(record)`](../src/easyattrib/calls.py#L154)
+- [`_text(response)`](../src/easyattrib/calls.py#L158)
 
 ## easyattrib.configuration.ConfiguredExperiment
 
 `ConfiguredExperiment(experiment: easyattrib.experiment.Experiment, output: pathlib.Path, resume: bool = False, retry_failed: bool = False, replay_uncertain: bool = False) -> None`
 
-- [`run()`](../src/easyattrib/configuration.py#L41)
+- [`run()`](../src/easyattrib/configuration.py#L43)
 
 ## easyattrib.datasets.DatasetLoadError
 
 `DatasetLoadError(anomalies)`
 
-- [`__init__(anomalies)`](../src/easyattrib/datasets.py#L14)
+- [`__init__(anomalies)`](../src/easyattrib/datasets.py#L16)
 
 ## easyattrib.development.ValidationReport
 
 `ValidationReport(ok: bool, errors: list = <factory>, samples: list = <factory>, calls: list = <factory>) -> None`
 
-- [`as_dict()`](../src/easyattrib/development.py#L85)
+- [`as_dict()`](../src/easyattrib/development.py#L95)
 
 ## easyattrib.development._ValidationContext
 
 `_ValidationContext(responses, seed, max_calls)`
 
-- [`__init__(responses, seed, max_calls)`](../src/easyattrib/development.py#L90)
-- [`chat(messages, **parameters)`](../src/easyattrib/development.py#L96)
+- [`__init__(responses, seed, max_calls)`](../src/easyattrib/development.py#L101)
+- [`chat(messages, **parameters)`](../src/easyattrib/development.py#L107)
 
 ## easyattrib.experiment.Experiment
 
 `Experiment(dataset: 'Dataset', method: 'str | Method' = 'random', model: 'Model | None' = None, *, task: 'SingleErrorTask | None' = None, seed: 'int' = 0, repeats: 'int' = 1, retries: 'int' = 2) -> 'None'`
 
-- [`__init__(dataset: 'Dataset', method: 'str | Method' = 'random', model: 'Model | None' = None, *, task: 'SingleErrorTask | None' = None, seed: 'int' = 0, repeats: 'int' = 1, retries: 'int' = 2) -> 'None'`](../src/easyattrib/experiment.py#L70)
-- [`from_config(config: 'str | Path | dict[str, Any]', *, base_dir: 'str | Path | None' = None) -> 'Experiment'`](../src/easyattrib/experiment.py#L94)
-- [`open(output: 'str | Path') -> 'Experiment'`](../src/easyattrib/experiment.py#L102)
-- [`status(*, display: 'bool' = True) -> 'dict[str, Any]'`](../src/easyattrib/experiment.py#L115)
-- [`resume(*, retry_failed: 'bool | None' = None, replay_uncertain: 'bool | None' = None, progress: 'bool | Callable[[dict[str, Any]], None]' = True, method: 'Method | None' = None, model: 'Model | None' = None) -> 'Results'`](../src/easyattrib/experiment.py#L128)
-- [`_report_progress() -> 'None'`](../src/easyattrib/experiment.py#L157)
-- [`run(output: 'str | Path | None' = None, *, resume: "bool | Literal['auto'] | None" = None, retry_failed: 'bool | None' = None, replay_uncertain: 'bool | None' = None, progress: 'bool | Callable[[dict[str, Any]], None]' = True) -> 'Results'`](../src/easyattrib/experiment.py#L188)
-- [`_run(output: 'Path', resume: 'bool', retry_failed: 'bool', replay_uncertain: 'bool') -> 'Results'`](../src/easyattrib/experiment.py#L287)
-- [`_metrics(output: 'Path', known: 'dict[tuple[int, str], dict[str, Any]]') -> 'dict[str, Any]'`](../src/easyattrib/experiment.py#L437)
+- [`__init__(dataset: 'Dataset', method: 'str | Method' = 'random', model: 'Model | None' = None, *, task: 'SingleErrorTask | None' = None, seed: 'int' = 0, repeats: 'int' = 1, retries: 'int' = 2) -> 'None'`](../src/easyattrib/experiment.py#L85)
+- [`from_config(config: 'str | Path | dict[str, Any]', *, base_dir: 'str | Path | None' = None) -> 'Experiment'`](../src/easyattrib/experiment.py#L110)
+- [`open(output: 'str | Path') -> 'Experiment'`](../src/easyattrib/experiment.py#L119)
+- [`status(*, display: 'bool' = True) -> 'dict[str, Any]'`](../src/easyattrib/experiment.py#L132)
+- [`resume(*, retry_failed: 'bool | None' = None, replay_uncertain: 'bool | None' = None, progress: 'bool | Callable[[dict[str, Any]], None]' = True, method: 'Method | None' = None, model: 'Model | None' = None) -> 'Results'`](../src/easyattrib/experiment.py#L146)
+- [`_report_progress() -> 'None'`](../src/easyattrib/experiment.py#L177)
+- [`run(output: 'str | Path | None' = None, *, resume: "bool | Literal['auto'] | None" = None, retry_failed: 'bool | None' = None, replay_uncertain: 'bool | None' = None, progress: 'bool | Callable[[dict[str, Any]], None]' = True) -> 'Results'`](../src/easyattrib/experiment.py#L208)
+- [`_run(output: 'Path', resume: 'bool', retry_failed: 'bool', replay_uncertain: 'bool') -> 'Results'`](../src/easyattrib/experiment.py#L331)
+- [`_metrics(output: 'Path', known: 'dict[tuple[int, str], dict[str, Any]]') -> 'dict[str, Any]'`](../src/easyattrib/experiment.py#L496)
 
 ## easyattrib.method_support.EditableMethod
 
 `EditableMethod(*, prompts: dict = <factory>, origin: dict = <factory>) -> None`
 
-- [`default_prompts()`](../src/easyattrib/method_support.py#L24)
-- [`prompt_variables()`](../src/easyattrib/method_support.py#L27)
-- [`prompt_variables_for(slot)`](../src/easyattrib/method_support.py#L30)
-- [`__post_init__()`](../src/easyattrib/method_support.py#L33)
-- [`prompt_templates()`](../src/easyattrib/method_support.py#L48)
-- [`prompt(slot, **values)`](../src/easyattrib/method_support.py#L51)
-- [`configuration()`](../src/easyattrib/method_support.py#L54)
-- [`with_overrides(*, name=None, prompts=None, **parameters)`](../src/easyattrib/method_support.py#L68)
+- [`default_prompts()`](../src/easyattrib/method_support.py#L27)
+- [`prompt_variables()`](../src/easyattrib/method_support.py#L31)
+- [`prompt_variables_for(slot)`](../src/easyattrib/method_support.py#L35)
+- [`__post_init__()`](../src/easyattrib/method_support.py#L39)
+- [`prompt_templates()`](../src/easyattrib/method_support.py#L55)
+- [`prompt(slot, **values)`](../src/easyattrib/method_support.py#L59)
+- [`configuration()`](../src/easyattrib/method_support.py#L63)
+- [`with_overrides(*, name=None, prompts=None, **parameters)`](../src/easyattrib/method_support.py#L78)
 
 ## easyattrib.methods.Random
 
 `Random(name: str = 'random', version: str = '1', *, prompts: dict = <factory>, origin: dict = <factory>) -> None`
 
-- [`predict(case, ctx)`](../src/easyattrib/methods.py#L41)
+- [`predict(case, ctx)`](../src/easyattrib/methods.py#L47)
 
 ## easyattrib.methods.WhoWhenMethod
 
 `WhoWhenMethod(*, prompts: dict = <factory>, origin: dict = <factory>) -> None`
 
-- [`prompt_variables_for(slot)`](../src/easyattrib/methods.py#L52)
-- [`prompt_variables()`](../src/easyattrib/methods.py#L59)
-- [`format_trace(case, start=0, end=None, numbered=False)`](../src/easyattrib/methods.py#L74)
-- [`build_messages(case, **values)`](../src/easyattrib/methods.py#L77)
-- [`configuration()`](../src/easyattrib/methods.py#L97)
+- [`prompt_variables_for(slot)`](../src/easyattrib/methods.py#L61)
+- [`prompt_variables()`](../src/easyattrib/methods.py#L69)
+- [`format_trace(case, start=0, end=None, numbered=False)`](../src/easyattrib/methods.py#L85)
+- [`build_messages(case, **values)`](../src/easyattrib/methods.py#L89)
+- [`configuration()`](../src/easyattrib/methods.py#L114)
 
 ## easyattrib.methods.AllAtOnce
 
 `AllAtOnce(name: str = 'all_at_once', version: str = 'whowhen-api-1bcbbd96-2', *, prompts: dict = <factory>, origin: dict = <factory>) -> None`
 
-- [`default_prompts()`](../src/easyattrib/methods.py#L110)
-- [`parse(text, case)`](../src/easyattrib/methods.py#L116)
-- [`predict(case, ctx)`](../src/easyattrib/methods.py#L119)
+- [`default_prompts()`](../src/easyattrib/methods.py#L130)
+- [`parse(text, case)`](../src/easyattrib/methods.py#L137)
+- [`predict(case, ctx)`](../src/easyattrib/methods.py#L141)
 
 ## easyattrib.methods.StepByStep
 
 `StepByStep(unexpected_response: str = 'continue', name: str = 'step_by_step', version: str = 'whowhen-api-1bcbbd96-2', *, prompts: dict = <factory>, origin: dict = <factory>) -> None`
 
-- [`__post_init__()`](../src/easyattrib/methods.py#L131)
-- [`default_prompts()`](../src/easyattrib/methods.py#L136)
-- [`parse(text)`](../src/easyattrib/methods.py#L142)
-- [`predict(case, ctx)`](../src/easyattrib/methods.py#L152)
+- [`__post_init__()`](../src/easyattrib/methods.py#L157)
+- [`default_prompts()`](../src/easyattrib/methods.py#L163)
+- [`parse(text)`](../src/easyattrib/methods.py#L170)
+- [`predict(case, ctx)`](../src/easyattrib/methods.py#L181)
 
 ## easyattrib.methods.BinarySearch
 
 `BinarySearch(ambiguous_response: str = 'random', name: str = 'binary_search', version: str = 'whowhen-api-1bcbbd96-2', *, prompts: dict = <factory>, origin: dict = <factory>) -> None`
 
-- [`__post_init__()`](../src/easyattrib/methods.py#L186)
-- [`default_prompts()`](../src/easyattrib/methods.py#L191)
-- [`parse(answer, ctx)`](../src/easyattrib/methods.py#L197)
-- [`predict(case, ctx)`](../src/easyattrib/methods.py#L207)
+- [`__post_init__()`](../src/easyattrib/methods.py#L220)
+- [`default_prompts()`](../src/easyattrib/methods.py#L226)
+- [`parse(answer, ctx)`](../src/easyattrib/methods.py#L236)
+- [`predict(case, ctx)`](../src/easyattrib/methods.py#L247)
 
 ## easyattrib.methods.A2P
 
 `A2P(name: str = 'a2p', version: str = 'a2p-paper-v2-2', *, prompts: dict = <factory>, origin: dict = <factory>) -> None`
 
-- [`default_prompts()`](../src/easyattrib/methods.py#L248)
-- [`prompt_variables()`](../src/easyattrib/methods.py#L256)
-- [`prompt_variables_for(slot)`](../src/easyattrib/methods.py#L259)
-- [`format_trace(case)`](../src/easyattrib/methods.py#L262)
-- [`build_messages(case)`](../src/easyattrib/methods.py#L265)
-- [`parse(text, case)`](../src/easyattrib/methods.py#L275)
-- [`predict(case, ctx)`](../src/easyattrib/methods.py#L278)
+- [`default_prompts()`](../src/easyattrib/methods.py#L291)
+- [`prompt_variables()`](../src/easyattrib/methods.py#L300)
+- [`prompt_variables_for(slot)`](../src/easyattrib/methods.py#L304)
+- [`format_trace(case)`](../src/easyattrib/methods.py#L308)
+- [`build_messages(case)`](../src/easyattrib/methods.py#L312)
+- [`parse(text, case)`](../src/easyattrib/methods.py#L327)
+- [`predict(case, ctx)`](../src/easyattrib/methods.py#L331)
 
 ## easyattrib.models.ModelError
 
 `ModelError(message, *, retryable=False, uncertain=False)`
 
-- [`__init__(message, *, retryable=False, uncertain=False)`](../src/easyattrib/models.py#L16)
+- [`__init__(message, *, retryable=False, uncertain=False)`](../src/easyattrib/models.py#L18)
 
 ## easyattrib.models.ParseError
 
@@ -152,77 +152,77 @@ Implementation details and compatibility APIs; prefer the public reference.
 
 `OpenAICompatibleModel(*, model, base_url, api_key_env='EASYATTRIB_API_KEY', parameters=None, timeout=120, thinking='auto', provider='auto', api_key=None, credential_file=None)`
 
-- [`__init__(*, model, base_url, api_key_env='EASYATTRIB_API_KEY', parameters=None, timeout=120, thinking='auto', provider='auto', api_key=None, credential_file=None)`](../src/easyattrib/models.py#L45)
-- [`_validate_parameters(parameters)`](../src/easyattrib/models.py#L92)
-- [`configuration()`](../src/easyattrib/models.py#L102)
-- [`credential()`](../src/easyattrib/models.py#L113)
-- [`ensure_credentials()`](../src/easyattrib/models.py#L123)
-- [`redact(value)`](../src/easyattrib/models.py#L131)
-- [`complete(messages, **overrides)`](../src/easyattrib/models.py#L141)
+- [`__init__(*, model, base_url, api_key_env='EASYATTRIB_API_KEY', parameters=None, timeout=120, thinking='auto', provider='auto', api_key=None, credential_file=None)`](../src/easyattrib/models.py#L54)
+- [`_validate_parameters(parameters)`](../src/easyattrib/models.py#L110)
+- [`configuration()`](../src/easyattrib/models.py#L130)
+- [`credential()`](../src/easyattrib/models.py#L142)
+- [`ensure_credentials()`](../src/easyattrib/models.py#L157)
+- [`redact(value)`](../src/easyattrib/models.py#L168)
+- [`complete(messages, **overrides)`](../src/easyattrib/models.py#L179)
 
 ## easyattrib.models.MockModel
 
 `MockModel()`
 
-- [`configuration()`](../src/easyattrib/models.py#L183)
-- [`redact(value)`](../src/easyattrib/models.py#L186)
-- [`complete(messages, **parameters)`](../src/easyattrib/models.py#L189)
+- [`configuration()`](../src/easyattrib/models.py#L225)
+- [`redact(value)`](../src/easyattrib/models.py#L229)
+- [`complete(messages, **parameters)`](../src/easyattrib/models.py#L233)
 
 ## easyattrib.models.ScriptedModel
 
 `ScriptedModel(responses)`
 
-- [`__init__(responses)`](../src/easyattrib/models.py#L240)
-- [`configuration()`](../src/easyattrib/models.py#L243)
-- [`redact(value)`](../src/easyattrib/models.py#L246)
-- [`complete(messages, **parameters)`](../src/easyattrib/models.py#L249)
+- [`__init__(responses)`](../src/easyattrib/models.py#L292)
+- [`configuration()`](../src/easyattrib/models.py#L296)
+- [`redact(value)`](../src/easyattrib/models.py#L300)
+- [`complete(messages, **parameters)`](../src/easyattrib/models.py#L304)
 
 ## easyattrib.presentation.RunProgress
 
 `RunProgress()`
 
-- [`__init__()`](../src/easyattrib/presentation.py#L40)
-- [`update(state)`](../src/easyattrib/presentation.py#L54)
-- [`close()`](../src/easyattrib/presentation.py#L59)
+- [`__init__()`](../src/easyattrib/presentation.py#L51)
+- [`update(state)`](../src/easyattrib/presentation.py#L66)
+- [`close()`](../src/easyattrib/presentation.py#L72)
 
 ## easyattrib.results.Results
 
 `Results(directory: 'str | Path') -> 'None'`
 
-- [`__init__(directory: 'str | Path') -> 'None'`](../src/easyattrib/results.py#L24)
-- [`predictions() -> 'list[dict[str, Any]]'`](../src/easyattrib/results.py#L30)
-- [`_cache_metrics(value: 'dict[str, Any]') -> 'dict[str, Any]'`](../src/easyattrib/results.py#L36)
-- [`_current_metrics(*, force: 'bool' = False) -> 'dict[str, Any]'`](../src/easyattrib/results.py#L42)
-- [`rescore() -> 'dict[str, Any]'`](../src/easyattrib/results.py#L61)
-- [`usage() -> 'dict[str, Any]'`](../src/easyattrib/results.py#L69)
-- [`table() -> 'list[dict[str, Any]]'`](../src/easyattrib/results.py#L100)
-- [`inspect(sample_id: 'str', repeat: 'int' = 0) -> 'dict[str, Any]'`](../src/easyattrib/results.py#L133)
-- [`save_html(path: 'str | Path', *, other: 'Results | str | Path | None' = None) -> 'Path'`](../src/easyattrib/results.py#L142)
-- [`save_report(path: 'str | Path') -> 'None'`](../src/easyattrib/results.py#L148)
-- [`_save_report(path: 'str | Path') -> 'None'`](../src/easyattrib/results.py#L152)
-- [`save_attempt_report() -> 'Path'`](../src/easyattrib/results.py#L155)
-- [`_save_attempt_report() -> 'Path'`](../src/easyattrib/results.py#L159)
+- [`__init__(directory: 'str | Path') -> 'None'`](../src/easyattrib/results.py#L29)
+- [`predictions() -> 'list[dict[str, Any]]'`](../src/easyattrib/results.py#L36)
+- [`_cache_metrics(value: 'dict[str, Any]') -> 'dict[str, Any]'`](../src/easyattrib/results.py#L43)
+- [`_current_metrics(*, force: 'bool' = False) -> 'dict[str, Any]'`](../src/easyattrib/results.py#L49)
+- [`rescore() -> 'dict[str, Any]'`](../src/easyattrib/results.py#L72)
+- [`usage() -> 'dict[str, Any]'`](../src/easyattrib/results.py#L81)
+- [`table() -> 'list[dict[str, Any]]'`](../src/easyattrib/results.py#L116)
+- [`inspect(sample_id: 'str', repeat: 'int' = 0) -> 'dict[str, Any]'`](../src/easyattrib/results.py#L150)
+- [`save_html(path: 'str | Path', *, other: 'Results | str | Path | None' = None) -> 'Path'`](../src/easyattrib/results.py#L163)
+- [`save_report(path: 'str | Path') -> 'None'`](../src/easyattrib/results.py#L171)
+- [`_save_report(path: 'str | Path') -> 'None'`](../src/easyattrib/results.py#L176)
+- [`save_attempt_report() -> 'Path'`](../src/easyattrib/results.py#L179)
+- [`_save_attempt_report() -> 'Path'`](../src/easyattrib/results.py#L184)
 
 ## easyattrib.run_description.RunDescription
 
 `RunDescription(dataset_request: dict | None = None, reconstruction: dict | None = None, defaults: dict = <factory>) -> None`
 
-- [`from_record(record)`](../src/easyattrib/run_description.py#L13)
-- [`bind(experiment, output)`](../src/easyattrib/run_description.py#L17)
+- [`from_record(record)`](../src/easyattrib/run_description.py#L15)
+- [`bind(experiment, output)`](../src/easyattrib/run_description.py#L20)
 
 ## easyattrib.schema.Context
 
 `Context(*args, **kwargs)`
 
-- [`chat(messages: list[dict[str, str]], **parameters: Any) -> str`](../src/easyattrib/schema.py#L16)
+- [`chat(messages: list[dict[str, str]], **parameters: Any) -> str`](../src/easyattrib/schema.py#L20)
 
 ## easyattrib.schema.Model
 
 `Model(*args, **kwargs)`
 
-- [`configuration() -> dict`](../src/easyattrib/schema.py#L20)
-- [`redact(value: Any) -> Any`](../src/easyattrib/schema.py#L22)
-- [`complete(messages: list[dict[str, str]], **parameters: Any) -> 'ModelResponse'`](../src/easyattrib/schema.py#L24)
+- [`configuration() -> dict`](../src/easyattrib/schema.py#L28)
+- [`redact(value: Any) -> Any`](../src/easyattrib/schema.py#L32)
+- [`complete(messages: list[dict[str, str]], **parameters: Any) -> 'ModelResponse'`](../src/easyattrib/schema.py#L36)
 
 ## easyattrib.schema.Event
 
@@ -233,8 +233,8 @@ Implementation details and compatibility APIs; prefer the public reference.
 
 `Case(id: str, events: tuple[easyattrib.schema.Event, ...], question: str = '', reference_answer: str | None = None, context: str = '') -> None`
 
-- [`__post_init__()`](../src/easyattrib/schema.py#L45)
-- [`visible(reveal_answer: bool)`](../src/easyattrib/schema.py#L55)
+- [`__post_init__()`](../src/easyattrib/schema.py#L65)
+- [`visible(reveal_answer: bool)`](../src/easyattrib/schema.py#L78)
 
 ## easyattrib.schema.Label
 
@@ -243,49 +243,49 @@ Implementation details and compatibility APIs; prefer the public reference.
 
 ## easyattrib.schema.Prediction
 
-`Prediction(actor: str | None = None, event_id: str | None = None, reason: str = '', status: str = 'ok', details: dict[str, str | int | float | bool | None | list['JSONValue'] | dict[str, 'JSONValue']] = <factory>) -> None`
+`Prediction(actor: str | None = None, event_id: str | None = None, reason: str = '', status: str = 'ok', details: dict[str, str | int | float | bool | list['JSONValue'] | dict[str, 'JSONValue'] | None] = <factory>) -> None`
 
-- [`abstain(reason='No decisive error found')`](../src/easyattrib/schema.py#L74)
+- [`abstain(reason='No decisive error found')`](../src/easyattrib/schema.py#L102)
 
 ## easyattrib.schema.Method
 
 `Method(*args, **kwargs)`
 
-- [`configuration() -> dict`](../src/easyattrib/schema.py#L86)
-- [`predict(case: easyattrib.schema.Case, ctx: easyattrib.schema.Context) -> easyattrib.schema.Prediction`](../src/easyattrib/schema.py#L88)
+- [`configuration() -> dict`](../src/easyattrib/schema.py#L121)
+- [`predict(case: easyattrib.schema.Case, ctx: easyattrib.schema.Context) -> easyattrib.schema.Prediction`](../src/easyattrib/schema.py#L125)
 
 ## easyattrib.schema.Dataset
 
 `Dataset(name: str, version: str, cases: tuple[easyattrib.schema.Case, ...], labels: dict[str, easyattrib.schema.Label], provenance: dict = <factory>, actor_aliases: dict[str, str] = <factory>) -> None`
 
-- [`__post_init__()`](../src/easyattrib/schema.py#L101)
-- [`subset(ids)`](../src/easyattrib/schema.py#L111)
+- [`__post_init__()`](../src/easyattrib/schema.py#L142)
+- [`subset(ids)`](../src/easyattrib/schema.py#L153)
 
 ## easyattrib.task.SingleErrorTask
 
 `SingleErrorTask(reveal_answer: bool = False, step_tolerance: int = 0, version: str = 'single-error-2') -> None`
 
-- [`__post_init__()`](../src/easyattrib/task.py#L15)
-- [`from_record(values)`](../src/easyattrib/task.py#L21)
-- [`input(case)`](../src/easyattrib/task.py#L28)
-- [`normalize(actor, aliases)`](../src/easyattrib/task.py#L33)
-- [`validate(prediction, case, aliases)`](../src/easyattrib/task.py#L38)
-- [`score(cases, labels, rows, aliases=None)`](../src/easyattrib/task.py#L61)
+- [`__post_init__()`](../src/easyattrib/task.py#L18)
+- [`from_record(values)`](../src/easyattrib/task.py#L25)
+- [`input(case)`](../src/easyattrib/task.py#L32)
+- [`normalize(actor, aliases)`](../src/easyattrib/task.py#L38)
+- [`validate(prediction, case, aliases)`](../src/easyattrib/task.py#L44)
+- [`score(cases, labels, rows, aliases=None)`](../src/easyattrib/task.py#L74)
 
 ## easyattrib_echo.Echo
 
 `Echo(context_mode: str = 'expanded', threshold: float = 0.3, roles: tuple = ('conservative', 'liberal', 'detail_focused', 'pattern_focused', 'skeptical', 'general'), temperatures: tuple = (0.3, 0.6, 0.9), top_p: float = 0.9, name: str = 'echo', version: str = 'echo-paper-v2-i4-2', *, prompts: dict = <factory>, origin: dict = <factory>) -> None`
 
-- [`__post_init__()`](../src/easyattrib_echo/__init__.py#L28)
-- [`default_prompts()`](../src/easyattrib_echo/__init__.py#L45)
-- [`prompt_variables()`](../src/easyattrib_echo/__init__.py#L48)
-- [`prompt_variables_for(slot)`](../src/easyattrib_echo/__init__.py#L58)
-- [`configuration()`](../src/easyattrib_echo/__init__.py#L61)
-- [`prepare_context(case)`](../src/easyattrib_echo/__init__.py#L69)
-- [`build_messages(context, role, phase)`](../src/easyattrib_echo/__init__.py#L91)
-- [`parse(raw, phase, eligible)`](../src/easyattrib_echo/__init__.py#L94)
-- [`aggregate(outputs, eligible)`](../src/easyattrib_echo/__init__.py#L97)
-- [`predict(case, ctx)`](../src/easyattrib_echo/__init__.py#L104)
+- [`__post_init__()`](../src/easyattrib_echo/__init__.py#L32)
+- [`default_prompts()`](../src/easyattrib_echo/__init__.py#L56)
+- [`prompt_variables()`](../src/easyattrib_echo/__init__.py#L60)
+- [`prompt_variables_for(slot)`](../src/easyattrib_echo/__init__.py#L71)
+- [`configuration()`](../src/easyattrib_echo/__init__.py#L75)
+- [`prepare_context(case)`](../src/easyattrib_echo/__init__.py#L84)
+- [`build_messages(context, role, phase)`](../src/easyattrib_echo/__init__.py#L109)
+- [`parse(raw, phase, eligible)`](../src/easyattrib_echo/__init__.py#L113)
+- [`aggregate(outputs, eligible)`](../src/easyattrib_echo/__init__.py#L117)
+- [`predict(case, ctx)`](../src/easyattrib_echo/__init__.py#L125)
 
 ## easyattrib_echo.context.Turn
 
@@ -304,9 +304,9 @@ Keep the official reasoning and output instructions, without an answer.
 
 `evaluation_identity(run: 'dict[str, Any]') -> 'dict[str, Any]'`
 
-内部辅助函数 / Internal helper.
+Return the evaluation settings that must match across compared runs.
 
-[源码 / Source](../src/easyattrib/analysis.py#L18)
+[源码 / Source](../src/easyattrib/analysis.py#L20)
 
 ## easyattrib.analysis._variable
 
@@ -314,7 +314,7 @@ Keep the official reasoning and output instructions, without an answer.
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/analysis.py#L25)
+[源码 / Source](../src/easyattrib/analysis.py#L30)
 
 ## easyattrib.analysis.summarize
 
@@ -326,32 +326,33 @@ Example: summarize(runs, varying=("model.model", "seed")). All undeclared
 settings, evaluation snapshots, method identity and engine hashes must match.
 Standard deviations use the sample estimator and are None for one repeat.
 
-[源码 / Source](../src/easyattrib/analysis.py#L37)
+[源码 / Source](../src/easyattrib/analysis.py#L42)
 
 ## easyattrib.configuration.read_config
 
 `read_config(path)`
 
-内部辅助函数 / Internal helper.
+Load a JSON or YAML experiment configuration from disk.
 
-[源码 / Source](../src/easyattrib/configuration.py#L17)
+[源码 / Source](../src/easyattrib/configuration.py#L18)
 
 ## easyattrib.configuration.configure_method
 
 `configure_method(spec, *, base_dir)`
 
-内部辅助函数 / Internal helper.
+Construct a built-in or custom method relative to the configuration folder.
 
-[源码 / Source](../src/easyattrib/configuration.py#L50)
+[源码 / Source](../src/easyattrib/configuration.py#L53)
 
 ## easyattrib.configuration._experiment_from_config
 
 `_experiment_from_config(config, *, base_dir=None)`
 
 JSON paths resolve relative to their file; mappings require base_dir.
+
 Model-based methods require an explicit transport, including for mock runs.
 
-[源码 / Source](../src/easyattrib/configuration.py#L86)
+[源码 / Source](../src/easyattrib/configuration.py#L97)
 
 ## easyattrib.configuration.configure_experiment
 
@@ -359,7 +360,7 @@ Model-based methods require an explicit transport, including for mock runs.
 
 Compatibility adapter for callers using the mutable job wrapper.
 
-[源码 / Source](../src/easyattrib/configuration.py#L194)
+[源码 / Source](../src/easyattrib/configuration.py#L232)
 
 ## easyattrib.configuration.run_config
 
@@ -367,7 +368,7 @@ Compatibility adapter for callers using the mutable job wrapper.
 
 Compatibility shortcut for Experiment.from_config(...).run().
 
-[源码 / Source](../src/easyattrib/configuration.py#L200)
+[源码 / Source](../src/easyattrib/configuration.py#L240)
 
 ## easyattrib.configuration._configure_model
 
@@ -375,7 +376,7 @@ Compatibility shortcut for Experiment.from_config(...).run().
 
 Construct a transport only after configuration validation.
 
-[源码 / Source](../src/easyattrib/configuration.py#L205)
+[源码 / Source](../src/easyattrib/configuration.py#L245)
 
 ## easyattrib.configuration._prepare_configured_dataset
 
@@ -383,39 +384,39 @@ Construct a transport only after configuration validation.
 
 The only data preparation stage; callers validate options first.
 
-[源码 / Source](../src/easyattrib/configuration.py#L234)
+[源码 / Source](../src/easyattrib/configuration.py#L276)
 
 ## easyattrib.contracts.check_method
 
 `check_method(method)`
 
-内部辅助函数 / Internal helper.
+Validate the method interface and serializable configuration.
 
-[源码 / Source](../src/easyattrib/contracts.py#L7)
+[源码 / Source](../src/easyattrib/contracts.py#L8)
 
 ## easyattrib.contracts.check_task
 
 `check_task(task)`
 
-内部辅助函数 / Internal helper.
+Require the supported built-in task and its scoring contract.
 
-[源码 / Source](../src/easyattrib/contracts.py#L23)
+[源码 / Source](../src/easyattrib/contracts.py#L30)
 
 ## easyattrib.contracts.check_execution_options
 
 `check_execution_options(seed=0, repeats=1, retries=2)`
 
-内部辅助函数 / Internal helper.
+Validate the seed, repeat count, and retry budget.
 
-[源码 / Source](../src/easyattrib/contracts.py#L35)
+[源码 / Source](../src/easyattrib/contracts.py#L44)
 
 ## easyattrib.contracts.check_model
 
 `check_model(method, model)`
 
-内部辅助函数 / Internal helper.
+Require an explicit model when the method makes model calls.
 
-[源码 / Source](../src/easyattrib/contracts.py#L46)
+[源码 / Source](../src/easyattrib/contracts.py#L58)
 
 ## easyattrib.data_preparation._download
 
@@ -423,7 +424,7 @@ The only data preparation stage; callers validate options first.
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/data_preparation.py#L32)
+[源码 / Source](../src/easyattrib/data_preparation.py#L39)
 
 ## easyattrib.data_preparation._catalog
 
@@ -431,26 +432,26 @@ The only data preparation stage; callers validate options first.
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/data_preparation.py#L77)
+[源码 / Source](../src/easyattrib/data_preparation.py#L89)
 
 ## easyattrib.data_preparation._prepare_dataset
 
 `_prepare_dataset(name, *, limit='full', subset=None, cache_dir=None)`
 
-Download/cache a pinned dataset and return exactly limit samples (or all if None).
+Prepare a pinned dataset with the requested sample limit.
 
 Who&When fetches selected JSON files. Archive datasets fetch the archive once.
 TraceElephant defaults to its explicitly recorded text-only subset.
 
-[源码 / Source](../src/easyattrib/data_preparation.py#L81)
+[源码 / Source](../src/easyattrib/data_preparation.py#L95)
 
 ## easyattrib.data_preparation.prepare_dataset
 
 `prepare_dataset(name, *, limit='full', subset=None, cache_dir=None, progress=True)`
 
-Download, verify and prepare the selected samples, with optional terminal progress.
+Download and verify selected samples, optionally showing progress.
 
-[源码 / Source](../src/easyattrib/data_preparation.py#L155)
+[源码 / Source](../src/easyattrib/data_preparation.py#L175)
 
 ## easyattrib.datasets._json
 
@@ -458,7 +459,7 @@ Download, verify and prepare the selected samples, with optional terminal progre
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/datasets.py#L21)
+[源码 / Source](../src/easyattrib/datasets.py#L26)
 
 ## easyattrib.datasets._text
 
@@ -466,7 +467,7 @@ Download, verify and prepare the selected samples, with optional terminal progre
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/datasets.py#L25)
+[源码 / Source](../src/easyattrib/datasets.py#L30)
 
 ## easyattrib.datasets._multimodal
 
@@ -474,7 +475,7 @@ Download, verify and prepare the selected samples, with optional terminal progre
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/datasets.py#L29)
+[源码 / Source](../src/easyattrib/datasets.py#L34)
 
 ## easyattrib.datasets._integer
 
@@ -482,7 +483,7 @@ Download, verify and prepare the selected samples, with optional terminal progre
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/datasets.py#L37)
+[源码 / Source](../src/easyattrib/datasets.py#L48)
 
 ## easyattrib.datasets._rows
 
@@ -490,7 +491,7 @@ Download, verify and prepare the selected samples, with optional terminal progre
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/datasets.py#L43)
+[源码 / Source](../src/easyattrib/datasets.py#L54)
 
 ## easyattrib.datasets._flat
 
@@ -498,7 +499,7 @@ Download, verify and prepare the selected samples, with optional terminal progre
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/datasets.py#L60)
+[源码 / Source](../src/easyattrib/datasets.py#L71)
 
 ## easyattrib.datasets._finish
 
@@ -506,15 +507,15 @@ Download, verify and prepare the selected samples, with optional terminal progre
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/datasets.py#L99)
+[源码 / Source](../src/easyattrib/datasets.py#L117)
 
 ## easyattrib.datasets.load_whowhen
 
 `load_whowhen(path, *, on_error='raise')`
 
-内部辅助函数 / Internal helper.
+Load Who&When traces, labels, and source provenance from JSON files.
 
-[源码 / Source](../src/easyattrib/datasets.py#L118)
+[源码 / Source](../src/easyattrib/datasets.py#L138)
 
 ## easyattrib.datasets.load_tracertraj
 
@@ -525,7 +526,7 @@ Read released test JSON/Parquet. For archive input, selects test files only.
 An extracted test folder is also accepted. Numbering is explicit: use source
 for history[*].step labels, ordinal only when the chosen release defines it.
 
-[源码 / Source](../src/easyattrib/datasets.py#L128)
+[源码 / Source](../src/easyattrib/datasets.py#L149)
 
 ## easyattrib.datasets._load_flat
 
@@ -533,7 +534,7 @@ for history[*].step labels, ordinal only when the chosen release defines it.
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/datasets.py#L143)
+[源码 / Source](../src/easyattrib/datasets.py#L164)
 
 ## easyattrib.datasets.load_traceelephant
 
@@ -544,7 +545,7 @@ Load native data.zip or extracted data; preserve input/output/tool evidence.
 Explicit non-text modalities are rejected. Full model inputs are serialized
 without summarization. Native step_id values, not list positions, are labels.
 
-[源码 / Source](../src/easyattrib/datasets.py#L213)
+[源码 / Source](../src/easyattrib/datasets.py#L242)
 
 ## easyattrib.datasets.demo_dataset
 
@@ -552,7 +553,7 @@ without summarization. Native step_id values, not list positions, are labels.
 
 Synthetic fixture with a known decisive event; not a fourth benchmark.
 
-[源码 / Source](../src/easyattrib/datasets.py#L317)
+[源码 / Source](../src/easyattrib/datasets.py#L352)
 
 ## easyattrib.development.load_method
 
@@ -563,18 +564,18 @@ Load module:factory, file.py:factory, or package-directory:factory.
 Executes trusted Python code. Relative paths require base_dir. Imported
 methods use only public contracts; no global method registry is modified.
 
-[源码 / Source](../src/easyattrib/development.py#L18)
+[源码 / Source](../src/easyattrib/development.py#L19)
 
 ## easyattrib.development.validate_method
 
 `validate_method(method, cases=(), *, responses=None, task=None, seed=0, max_calls=1000, actor_aliases=None)`
 
-Validate trusted code using caller-supplied responses; never creates an API model.
+Validate trusted code offline using caller-supplied responses.
 
 responses maps case IDs to response lists. This is not a sandbox or a quality
 evaluation. With no cases, only the static contract/configuration is checked.
 
-[源码 / Source](../src/easyattrib/development.py#L122)
+[源码 / Source](../src/easyattrib/development.py#L133)
 
 ## easyattrib.development.create_method_template
 
@@ -582,7 +583,7 @@ evaluation. With no cases, only the static contract/configuration is checked.
 
 Create a standalone, runnable non-LLM starter; never overwrite a file.
 
-[源码 / Source](../src/easyattrib/development.py#L161)
+[源码 / Source](../src/easyattrib/development.py#L181)
 
 ## easyattrib.development._license_path
 
@@ -590,7 +591,7 @@ Create a standalone, runnable non-LLM starter; never overwrite a file.
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/development.py#L193)
+[源码 / Source](../src/easyattrib/development.py#L206)
 
 ## easyattrib.development.export_baseline
 
@@ -598,7 +599,7 @@ Create a standalone, runnable non-LLM starter; never overwrite a file.
 
 Export editable algorithm sources and prompts as an importable package.
 
-[源码 / Source](../src/easyattrib/development.py#L206)
+[源码 / Source](../src/easyattrib/development.py#L219)
 
 ## easyattrib.experiment.implementation_identity
 
@@ -606,13 +607,13 @@ Export editable algorithm sources and prompts as an importable package.
 
 Hash a package boundary, or a standalone module plus declared resources.
 
-[源码 / Source](../src/easyattrib/experiment.py#L28)
+[源码 / Source](../src/easyattrib/experiment.py#L39)
 
 ## easyattrib.html_report.sample_records
 
 `sample_records(result)`
 
-内部辅助函数 / Internal helper.
+Join predictions with their input cases, labels, and model calls.
 
 [源码 / Source](../src/easyattrib/html_report.py#L15)
 
@@ -622,7 +623,7 @@ Hash a package boundary, or a standalone module plus declared resources.
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/html_report.py#L48)
+[源码 / Source](../src/easyattrib/html_report.py#L49)
 
 ## easyattrib.html_report.save_html
 
@@ -630,7 +631,7 @@ Hash a package boundary, or a standalone module plus declared resources.
 
 Write an offline report; optional other run is the baseline for differences.
 
-[源码 / Source](../src/easyattrib/html_report.py#L52)
+[源码 / Source](../src/easyattrib/html_report.py#L53)
 
 ## easyattrib.legacy.score_whowhen_legacy
 
@@ -646,39 +647,39 @@ labels: {original_filename: (raw_agent, raw_step)}; fixed denominator.
 
 Ignore only an incomplete final line; never modify an active writer's ledger.
 
-[源码 / Source](../src/easyattrib/lifecycle.py#L10)
+[源码 / Source](../src/easyattrib/lifecycle.py#L12)
 
 ## easyattrib.lifecycle.status
 
 `status(output)`
 
-内部辅助函数 / Internal helper.
+Read saved progress, outcomes, and usage without making model calls.
 
-[源码 / Source](../src/easyattrib/lifecycle.py#L24)
+[源码 / Source](../src/easyattrib/lifecycle.py#L26)
 
 ## easyattrib.lifecycle.method_recipe
 
 `method_recipe(method)`
 
-内部辅助函数 / Internal helper.
+Describe how to reconstruct the method from its saved configuration.
 
-[源码 / Source](../src/easyattrib/lifecycle.py#L80)
+[源码 / Source](../src/easyattrib/lifecycle.py#L83)
 
 ## easyattrib.lifecycle.saved_dataset
 
 `saved_dataset(output)`
 
-内部辅助函数 / Internal helper.
+Restore the dataset from a run directory and its saved snapshots.
 
-[源码 / Source](../src/easyattrib/lifecycle.py#L89)
+[源码 / Source](../src/easyattrib/lifecycle.py#L93)
 
 ## easyattrib.lifecycle.restore
 
 `restore(output, *, method=None, model=None)`
 
-内部辅助函数 / Internal helper.
+Reconstruct an experiment and validate its saved implementation identity.
 
-[源码 / Source](../src/easyattrib/lifecycle.py#L95)
+[源码 / Source](../src/easyattrib/lifecycle.py#L100)
 
 ## easyattrib.method_support.fill_template
 
@@ -686,31 +687,31 @@ Ignore only an incomplete final line; never modify an active writer's ledger.
 
 One-pass replacement: trace text is never interpreted as template syntax.
 
-[源码 / Source](../src/easyattrib/method_support.py#L11)
+[源码 / Source](../src/easyattrib/method_support.py#L12)
 
 ## easyattrib.methods.render
 
 `render(case, start=0, end=None, numbered=True)`
 
-内部辅助函数 / Internal helper.
+Render a slice of the case trace, optionally with zero-based step numbers.
 
-[源码 / Source](../src/easyattrib/methods.py#L11)
+[源码 / Source](../src/easyattrib/methods.py#L12)
 
 ## easyattrib.methods.parse_attribution
 
 `parse_attribution(text, case)`
 
-内部辅助函数 / Internal helper.
+Parse an actor, trace step, and explanation from the model response.
 
-[源码 / Source](../src/easyattrib/methods.py#L20)
+[源码 / Source](../src/easyattrib/methods.py#L22)
 
 ## easyattrib.methods.messages
 
 `messages(system, prompt)`
 
-内部辅助函数 / Internal helper.
+Build the system and user messages for a model request.
 
-[源码 / Source](../src/easyattrib/methods.py#L32)
+[源码 / Source](../src/easyattrib/methods.py#L35)
 
 ## easyattrib.methods._method_class
 
@@ -718,7 +719,7 @@ One-pass replacement: trace text is never interpreted as template syntax.
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/methods.py#L289)
+[源码 / Source](../src/easyattrib/methods.py#L344)
 
 ## easyattrib.methods._builtin_name
 
@@ -726,23 +727,23 @@ One-pass replacement: trace text is never interpreted as template syntax.
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/methods.py#L298)
+[源码 / Source](../src/easyattrib/methods.py#L353)
 
 ## easyattrib.methods.get_method
 
 `get_method(name, **parameters)`
 
-内部辅助函数 / Internal helper.
+Instantiate the named built-in method with the supplied parameters.
 
-[源码 / Source](../src/easyattrib/methods.py#L306)
+[源码 / Source](../src/easyattrib/methods.py#L361)
 
 ## easyattrib.options.option
 
 `option(description, *, default=None, choices=None, required=False)`
 
-内部辅助函数 / Internal helper.
+Describe a configurable field with its default and allowed choices.
 
-[源码 / Source](../src/easyattrib/options.py#L10)
+[源码 / Source](../src/easyattrib/options.py#L11)
 
 ## easyattrib.options.list_options
 
@@ -754,13 +755,13 @@ section: experiment_config, dataset, method, model, task or experiment.
 method: optional built-in method name, to inspect its parameters/prompt slots.
 Provider model IDs and native generation parameters are not a closed registry.
 
-[源码 / Source](../src/easyattrib/options.py#L14)
+[源码 / Source](../src/easyattrib/options.py#L21)
 
 ## easyattrib.presentation.line
 
 `line(label, value)`
 
-内部辅助函数 / Internal helper.
+Print one labeled status value to the console.
 
 [源码 / Source](../src/easyattrib/presentation.py#L16)
 
@@ -768,31 +769,31 @@ Provider model IDs and native generation parameters are not a closed registry.
 
 `show_status(state)`
 
-内部辅助函数 / Internal helper.
+Display run progress, outcomes, and usage in the console.
 
-[源码 / Source](../src/easyattrib/presentation.py#L20)
+[源码 / Source](../src/easyattrib/presentation.py#L21)
 
 ## easyattrib.presentation.show_result
 
 `show_result(result, state, report)`
 
-内部辅助函数 / Internal helper.
+Display the completed attempt and the location of its report.
 
-[源码 / Source](../src/easyattrib/presentation.py#L63)
+[源码 / Source](../src/easyattrib/presentation.py#L77)
 
 ## easyattrib.presentation.banner
 
 `banner()`
 
-内部辅助函数 / Internal helper.
+Print the command-line application banner.
 
-[源码 / Source](../src/easyattrib/presentation.py#L92)
+[源码 / Source](../src/easyattrib/presentation.py#L109)
 
 ## easyattrib.reproduction.read_recipe
 
 `read_recipe(path)`
 
-内部辅助函数 / Internal helper.
+Load a reproduction recipe and resolve its referenced configuration paths.
 
 [源码 / Source](../src/easyattrib/reproduction.py#L15)
 
@@ -800,25 +801,27 @@ Provider model IDs and native generation parameters are not a closed registry.
 
 `run_recipe(recipe_path, output, *, cache_dir=None, resume=False)`
 
-Run the selected real model. Invoking this function may incur provider charges.
+Run the selected real model.
 
-[源码 / Source](../src/easyattrib/reproduction.py#L32)
+This may incur charges from the configured model provider.
+
+[源码 / Source](../src/easyattrib/reproduction.py#L33)
 
 ## easyattrib.reproduction.verify_recipe_run
 
 `verify_recipe_run(recipe, result)`
 
-内部辅助函数 / Internal helper.
+Check that a recorded run matches the reproduction recipe.
 
-[源码 / Source](../src/easyattrib/reproduction.py#L54)
+[源码 / Source](../src/easyattrib/reproduction.py#L62)
 
 ## easyattrib.reproduction.reference_table
 
 `reference_table(recipe_path, result=None, output=None)`
 
-内部辅助函数 / Internal helper.
+Compare measured attribution metrics with the recipe's published values.
 
-[源码 / Source](../src/easyattrib/reproduction.py#L73)
+[源码 / Source](../src/easyattrib/reproduction.py#L87)
 
 ## easyattrib.reproduction._reference_table
 
@@ -826,23 +829,23 @@ Run the selected real model. Invoking this function may incur provider charges.
 
 No model calls. Missing measurements stay null, never become mock scores.
 
-[源码 / Source](../src/easyattrib/reproduction.py#L81)
+[源码 / Source](../src/easyattrib/reproduction.py#L96)
 
 ## easyattrib.results.compare
 
 `compare(results: 'Iterable[Results | str | Path]', output: 'str | Path | None' = None) -> 'list[dict[str, Any]]'`
 
-内部辅助函数 / Internal helper.
+Build comparable result rows and optionally export the comparison.
 
-[源码 / Source](../src/easyattrib/results.py#L191)
+[源码 / Source](../src/easyattrib/results.py#L222)
 
 ## easyattrib.results.export
 
 `export(rows: 'list[dict[str, Any]]', path: 'str | Path') -> 'None'`
 
-内部辅助函数 / Internal helper.
+Write result rows as CSV or Markdown according to the file extension.
 
-[源码 / Source](../src/easyattrib/results.py#L205)
+[源码 / Source](../src/easyattrib/results.py#L238)
 
 ## easyattrib.schema.validate_label
 
@@ -850,7 +853,7 @@ No model calls. Missing measurements stay null, never become mock scores.
 
 Check a gold label against the same output space used during execution.
 
-[源码 / Source](../src/easyattrib/schema.py#L126)
+[源码 / Source](../src/easyattrib/schema.py#L169)
 
 ## easyattrib.source_identity.local_sources
 
@@ -868,7 +871,7 @@ Explicit files supplement this graph; they cannot hide a static dependency.
 
 `plain(value)`
 
-内部辅助函数 / Internal helper.
+Convert a dataclass value to a dictionary while leaving other values intact.
 
 [源码 / Source](../src/easyattrib/storage.py#L11)
 
@@ -876,57 +879,57 @@ Explicit files supplement this graph; they cannot hide a static dependency.
 
 `dumps(value)`
 
-内部辅助函数 / Internal helper.
+Serialize a value as deterministic JSON and reject nonfinite numbers.
 
-[源码 / Source](../src/easyattrib/storage.py#L15)
+[源码 / Source](../src/easyattrib/storage.py#L16)
 
 ## easyattrib.storage.digest
 
 `digest(value)`
 
-内部辅助函数 / Internal helper.
+Hash the deterministic JSON representation of a value.
 
-[源码 / Source](../src/easyattrib/storage.py#L21)
+[源码 / Source](../src/easyattrib/storage.py#L25)
 
 ## easyattrib.storage.file_hash
 
 `file_hash(path)`
 
-内部辅助函数 / Internal helper.
+Return the SHA256 checksum of a file's original bytes.
 
-[源码 / Source](../src/easyattrib/storage.py#L25)
+[源码 / Source](../src/easyattrib/storage.py#L30)
 
 ## easyattrib.storage.atomic_json
 
 `atomic_json(path, value)`
 
-内部辅助函数 / Internal helper.
+Write JSON through a temporary file and atomically replace the destination.
 
-[源码 / Source](../src/easyattrib/storage.py#L33)
+[源码 / Source](../src/easyattrib/storage.py#L39)
 
 ## easyattrib.storage.append_jsonl
 
 `append_jsonl(path, value)`
 
-内部辅助函数 / Internal helper.
+Append and flush a JSON record to the execution log.
 
-[源码 / Source](../src/easyattrib/storage.py#L44)
+[源码 / Source](../src/easyattrib/storage.py#L51)
 
 ## easyattrib.storage.read_jsonl
 
 `read_jsonl(path, repair=False)`
 
-内部辅助函数 / Internal helper.
+Read JSON records and optionally recover an incomplete final line.
 
-[源码 / Source](../src/easyattrib/storage.py#L51)
+[源码 / Source](../src/easyattrib/storage.py#L59)
 
 ## easyattrib.storage.run_lock
 
 `run_lock(directory)`
 
-内部辅助函数 / Internal helper.
+Hold an exclusive writer lock for a run directory.
 
-[源码 / Source](../src/easyattrib/storage.py#L78)
+[源码 / Source](../src/easyattrib/storage.py#L91)
 
 ## easyattrib.storage._load_run
 
@@ -934,7 +937,7 @@ Explicit files supplement this graph; they cannot hide a static dependency.
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/storage.py#L107)
+[源码 / Source](../src/easyattrib/storage.py#L121)
 
 ## easyattrib.storage._verify_snapshot
 
@@ -942,7 +945,7 @@ Explicit files supplement this graph; they cannot hide a static dependency.
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/storage.py#L114)
+[源码 / Source](../src/easyattrib/storage.py#L128)
 
 ## easyattrib.storage._load_dataset
 
@@ -950,7 +953,7 @@ Explicit files supplement this graph; they cannot hide a static dependency.
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/storage.py#L120)
+[源码 / Source](../src/easyattrib/storage.py#L134)
 
 ## easyattrib.task._score_repeats
 
@@ -958,7 +961,7 @@ Explicit files supplement this graph; they cannot hide a static dependency.
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib/task.py#L108)
+[源码 / Source](../src/easyattrib/task.py#L125)
 
 ## easyattrib.user_api.status
 
@@ -966,23 +969,23 @@ Explicit files supplement this graph; they cannot hide a static dependency.
 
 Show one run, or list saved runs below root. Returns machine-readable states.
 
-[源码 / Source](../src/easyattrib/user_api.py#L8)
+[源码 / Source](../src/easyattrib/user_api.py#L9)
 
 ## easyattrib.user_api.resume
 
 `resume(run=None, *, root='runs', retry_failed=False, replay_uncertain=False, progress=True)`
 
-Resume a named run below root, or resume(root='/absolute/run/path').
+Resume a named run below the root or reopen the root directory itself.
 
-[源码 / Source](../src/easyattrib/user_api.py#L27)
+[源码 / Source](../src/easyattrib/user_api.py#L28)
 
 ## easyattrib.user_api.export_prompts
 
 `export_prompts(method, directory)`
 
-Export all effective prompt slots, including the full user instruction template.
+Export every effective prompt slot and the full user instructions.
 
-[源码 / Source](../src/easyattrib/user_api.py#L35)
+[源码 / Source](../src/easyattrib/user_api.py#L38)
 
 ## easyattrib.user_api.create_project
 
@@ -990,13 +993,13 @@ Export all effective prompt slots, including the full user instruction template.
 
 Create a self-contained user project. Never overwrite an existing directory.
 
-[源码 / Source](../src/easyattrib/user_api.py#L50)
+[源码 / Source](../src/easyattrib/user_api.py#L53)
 
 ## easyattrib_echo.consensus.parse_analysis
 
 `parse_analysis(raw, phase, eligible)`
 
-内部辅助函数 / Internal helper.
+Decode an analyst response and validate its eligible attribution targets.
 
 [源码 / Source](../src/easyattrib_echo/consensus.py#L11)
 
@@ -1004,25 +1007,25 @@ Create a self-contained user project. Never overwrite an existing directory.
 
 `aggregate_phase(analyses, phase, threshold=0.3)`
 
-内部辅助函数 / Internal helper.
+Aggregate confidence-weighted votes for one attribution phase.
 
-[源码 / Source](../src/easyattrib_echo/consensus.py#L50)
+[源码 / Source](../src/easyattrib_echo/consensus.py#L51)
 
 ## easyattrib_echo.consensus.combine
 
 `combine(agent, step, eligible)`
 
-内部辅助函数 / Internal helper.
+Combine agent and step consensus into one attribution decision.
 
-[源码 / Source](../src/easyattrib_echo/consensus.py#L101)
+[源码 / Source](../src/easyattrib_echo/consensus.py#L103)
 
 ## easyattrib_echo.context.extract
 
 `extract(content, kind, context_type=None)`
 
-内部辅助函数 / Internal helper.
+Extract a bounded decision, summary, or milestone from turn content.
 
-[源码 / Source](../src/easyattrib_echo/context.py#L88)
+[源码 / Source](../src/easyattrib_echo/context.py#L99)
 
 ## easyattrib_echo.context.preprocess
 
@@ -1033,37 +1036,37 @@ Merge explicit tool/terminal entries into the preceding attributable turn.
 Distance uses merged turn positions. All reported steps retain their original
 zero-based history positions; tool outputs never become candidate actions.
 
-[源码 / Source](../src/easyattrib_echo/context.py#L117)
+[源码 / Source](../src/easyattrib_echo/context.py#L135)
 
 ## easyattrib_echo.context.hierarchical_view
 
 `hierarchical_view(turns, target)`
 
-内部辅助函数 / Internal helper.
+Select a detail level for each turn by its distance from the target.
 
-[源码 / Source](../src/easyattrib_echo/context.py#L143)
+[源码 / Source](../src/easyattrib_echo/context.py#L165)
 
 ## easyattrib_echo.context.format_view
 
 `format_view(turns, target)`
 
-内部辅助函数 / Internal helper.
+Render hierarchical context while retaining original trace step numbers.
 
-[源码 / Source](../src/easyattrib_echo/context.py#L166)
+[源码 / Source](../src/easyattrib_echo/context.py#L195)
 
 ## easyattrib_echo.context.prepare_context
 
 `prepare_context(sample, mode='appendix', with_reference=False)`
 
-内部辅助函数 / Internal helper.
+Build hierarchical context and eligible actions from a conversation sample.
 
-[源码 / Source](../src/easyattrib_echo/context.py#L173)
+[源码 / Source](../src/easyattrib_echo/context.py#L219)
 
 ## easyattrib_echo.normalization.normalize_agent_name
 
 `normalize_agent_name(name)`
 
-内部辅助函数 / Internal helper.
+Canonicalize supported agent-name spellings for consensus matching.
 
 [源码 / Source](../src/easyattrib_echo/normalization.py#L1)
 
@@ -1071,9 +1074,9 @@ zero-based history positions; tool outputs never become candidate actions.
 
 `analyst_panel(sample_id, seed=20261011, *, roles=None, temperatures=(0.3, 0.6, 0.9))`
 
-内部辅助函数 / Internal helper.
+Choose a deterministic role panel and pair roles with temperatures.
 
-[源码 / Source](../src/easyattrib_echo/prompts.py#L22)
+[源码 / Source](../src/easyattrib_echo/prompts.py#L41)
 
 ## easyattrib_echo.prompts._default_messages
 
@@ -1081,20 +1084,20 @@ zero-based history positions; tool outputs never become candidate actions.
 
 内部辅助函数 / Internal helper.
 
-[源码 / Source](../src/easyattrib_echo/prompts.py#L32)
+[源码 / Source](../src/easyattrib_echo/prompts.py#L60)
 
 ## easyattrib_echo.prompts.default_templates
 
 `default_templates()`
 
-内部辅助函数 / Internal helper.
+Return the ECHO templates for both attribution phases.
 
-[源码 / Source](../src/easyattrib_echo/prompts.py#L87)
+[源码 / Source](../src/easyattrib_echo/prompts.py#L139)
 
 ## easyattrib_echo.prompts.messages_for
 
 `messages_for(context, role, phase, templates=None)`
 
-内部辅助函数 / Internal helper.
+Render the selected role and phase templates into chat messages.
 
-[源码 / Source](../src/easyattrib_echo/prompts.py#L110)
+[源码 / Source](../src/easyattrib_echo/prompts.py#L163)

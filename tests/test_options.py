@@ -1,74 +1,100 @@
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
+
+import pytest
 import yaml
+
 from easyattrib import (
-    list_options,
-    create_project,
-    configure_method,
-    configure_experiment,
     AllAtOnce,
-    SingleErrorTask,
     Experiment,
+    SingleErrorTask,
+    configure_experiment,
+    configure_method,
+    create_project,
     demo_dataset,
+    list_options,
 )
 
 
 class OptionsTests(unittest.TestCase):
+    """Verify options behavior with isolated offline inputs."""
+
     def test_defaults_choices_and_no_network(self):
+        """Verify defaults choices and no network."""
         options = list_options(display=False)
-        self.assertEqual(options["dataset"]["limit"]["default"], "full")
-        self.assertNotIn("profile", options["task"])
-        self.assertNotIn("on_error", options["dataset"])
-        self.assertEqual(options["task"]["step_tolerance"]["default"], 0)
+        assert options["dataset"]["limit"]["default"] == "full"
+        assert "profile" not in options["task"]
+        assert "on_error" not in options["dataset"]
+        assert options["task"]["step_tolerance"]["default"] == 0
         for group in options.values():
             for field in group.values():
-                self.assertNotIn("advanced", field)
+                assert "advanced" not in field
         for name in options["method"]["name"]["choices"]:
             method = configure_method(name, base_dir=Path.cwd())
-            self.assertTrue(callable(method.predict))
-        self.assertEqual(options["model"]["thinking"]["choices"], ["auto", "enabled", "disabled"])
+            assert callable(method.predict)
+        assert options["model"]["thinking"]["choices"] == [
+            "auto",
+            "enabled",
+            "disabled",
+        ]
         options["dataset"]["name"]["choices"].clear()
-        self.assertEqual(len(list_options("dataset", display=False)["name"]["choices"]), 3)
+        assert len(list_options("dataset", display=False)["name"]["choices"]) == 3
 
     def test_method_options_and_errors(self):
+        """Verify method options and errors."""
         fields = list_options("method", method="echo", display=False)
-        self.assertEqual(fields["parameters"]["fields"]["threshold"]["default"], 0.3)
-        self.assertIn("agent_system", fields["prompts"]["slots"])
-        with self.assertRaises(ValueError):
+        assert fields["parameters"]["fields"]["threshold"]["default"] == 0.3
+        assert "agent_system" in fields["prompts"]["slots"]
+        with pytest.raises(ValueError, match="Unknown section"):
             list_options("wrong", display=False)
-        with self.assertRaises(ValueError):
+        with pytest.raises(ValueError, match="method= requires section"):
             list_options("dataset", method="echo", display=False)
 
     def test_simple_template_and_unnamed_prompt_change(self):
+        """Verify simple template and unnamed prompt change."""
         with tempfile.TemporaryDirectory() as folder:
             root = create_project(Path(folder) / "project")
             base = yaml.safe_load((root / "baseline.yaml").read_text())
             changed = yaml.safe_load((root / "modified.yaml").read_text())
-            self.assertNotIn("profile", base["task"])
-            self.assertEqual(base["task"]["step_tolerance"], 0)
-            self.assertNotIn("variant", changed["method"])
+            assert "profile" not in base["task"]
+            assert base["task"]["step_tolerance"] == 0
+            assert "variant" not in changed["method"]
             variant = configure_method(changed["method"], base_dir=root)
-            self.assertEqual(variant.prompt_templates(), AllAtOnce().prompt_templates())
-            self.assertEqual(variant.name, "all_at_once-variant")
+            assert variant.prompt_templates() == AllAtOnce().prompt_templates()
+            assert variant.name == "all_at_once-variant"
 
     def test_removed_fields_rejected_and_historical_task_readable(self):
-        config = {"dataset": {"name": "whowhen", "limit": 1}, "method": "random", "output": "r"}
-        with self.assertRaisesRegex(ValueError, "on_error has been removed"):
+        """Verify removed fields rejected and historical task readable."""
+        config = {
+            "dataset": {"name": "whowhen", "limit": 1},
+            "method": "random",
+            "output": "r",
+        }
+        with pytest.raises(ValueError, match="on_error has been removed"):
             configure_experiment(
-                {**config, "dataset": {**config["dataset"], "on_error": "raise"}}, base_dir="."
+                {**config, "dataset": {**config["dataset"], "on_error": "raise"}},
+                base_dir=".",
             )
-        with self.assertRaisesRegex(ValueError, "profile has been removed"):
-            configure_experiment({**config, "task": {"profile": "unified"}}, base_dir=".")
-        task = SingleErrorTask.from_record({"profile": "paper-reproduction", "step_tolerance": 3})
-        self.assertEqual(task.step_tolerance, 3)
+        with pytest.raises(ValueError, match="profile has been removed"):
+            configure_experiment(
+                {**config, "task": {"profile": "unified"}}, base_dir="."
+            )
+        task = SingleErrorTask.from_record(
+            {"profile": "paper-reproduction", "step_tolerance": 3}
+        )
+        assert task.step_tolerance == 3
 
     def test_custom_tolerance_is_in_report(self):
+        """Verify custom tolerance is in report."""
         with tempfile.TemporaryDirectory() as folder:
-            result = Experiment(demo_dataset(), task=SingleErrorTask(step_tolerance=2)).run(
-                Path(folder) / "run", progress=False
-            )
+            result = Experiment(
+                demo_dataset(), task=SingleErrorTask(step_tolerance=2)
+            ).run(Path(folder) / "run", progress=False)
             row = result.table()[0]
-            self.assertEqual(row["step_tolerance"], 2)
-            self.assertIn("step_within_k_accuracy", row)
-            self.assertIn("step_within_k_accuracy", (result.directory / "report.csv").read_text())
+            assert row["step_tolerance"] == 2
+            assert "step_within_k_accuracy" in row
+            assert (
+                "step_within_k_accuracy"
+                in (result.directory / "report.csv").read_text()
+            )

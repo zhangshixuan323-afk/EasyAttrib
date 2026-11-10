@@ -1,28 +1,39 @@
 """Python experiment entry point. No method-specific scoring or algorithm logic."""
 
 from __future__ import annotations
-from typing import Any, Callable, TYPE_CHECKING, Literal
-from dataclasses import asdict
+
 import inspect
 import json
-from pathlib import Path
 import platform
 import time
-from collections import Counter
 import traceback
+from collections import Counter
+from collections.abc import Callable
+from dataclasses import asdict
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Literal
+
 from .calls import CallContext, CallLedger
-from .contracts import check_method, check_task, check_model, check_execution_options
-from .models import MockModel, ModelError, ParseError
+from .contracts import check_execution_options, check_method, check_model, check_task
 from .methods import get_method
+from .models import ModelError, ParseError
 from .schema import Dataset, Method, Model
 
 if TYPE_CHECKING:
-    from .results import Results
     from .presentation import RunProgress
-from .storage import atomic_json, append_jsonl, read_jsonl, run_lock, digest, file_hash, dumps
-from .task import SingleErrorTask, _score_repeats
+    from .results import Results
 from .source_identity import local_sources
-from .storage import _verify_snapshot
+from .storage import (
+    _verify_snapshot,
+    append_jsonl,
+    atomic_json,
+    digest,
+    dumps,
+    file_hash,
+    read_jsonl,
+    run_lock,
+)
+from .task import SingleErrorTask, _score_repeats
 
 
 def implementation_identity(obj: Any) -> dict[str, Any]:
@@ -48,7 +59,9 @@ def implementation_identity(obj: Any) -> dict[str, Any]:
                 part in {"__pycache__", ".venv", ".git", "build", "dist"}
                 for part in path.relative_to(root).parts
             ):
-                files[f"{cls.__module__}/{path.relative_to(root).as_posix()}"] = file_hash(path)
+                files[f"{cls.__module__}/{path.relative_to(root).as_posix()}"] = (
+                    file_hash(path)
+                )
     if declared is not None:
         for index, item in enumerate(declared()):
             path = Path(item).resolve()
@@ -65,6 +78,8 @@ def implementation_identity(obj: Any) -> dict[str, Any]:
 
 
 class Experiment:
+    """Configure and execute reproducible failure-attribution experiments."""
+
     _display: RunProgress | None
 
     def __init__(
@@ -78,6 +93,7 @@ class Experiment:
         repeats: int = 1,
         retries: int = 2,
     ) -> None:
+        """Validate and bind the dataset, method, model, task, and execution options."""
         check_execution_options(seed, repeats, retries)
         self.dataset = dataset
         self.method = get_method(method) if isinstance(method, str) else method
@@ -95,6 +111,7 @@ class Experiment:
     def from_config(
         cls, config: str | Path | dict[str, Any], *, base_dir: str | Path | None = None
     ) -> Experiment:
+        """Create an experiment from a configuration file or explicit mapping."""
         from .configuration import _experiment_from_config
 
         return _experiment_from_config(config, base_dir=base_dir)
@@ -113,6 +130,7 @@ class Experiment:
         return instance
 
     def status(self, *, display: bool = True) -> dict[str, Any]:
+        """Return the saved run state and optionally display it in the console."""
         from .lifecycle import status
 
         if self.output is None:
@@ -134,6 +152,7 @@ class Experiment:
         method: Method | None = None,
         model: Model | None = None,
     ) -> Results:
+        """Continue a saved run while validating inputs and recovery overrides."""
         if self.output is None:
             raise ValueError("No output directory; use from_config or open first")
         if self._opened:
@@ -143,7 +162,8 @@ class Experiment:
         else:
             if method is not None or model is not None:
                 raise ValueError(
-                    "Component overrides are only supported for Experiment.open(...).resume(...)"
+                    "Component overrides are only supported for "
+                    "Experiment.open(...).resume(...)"
                 )
             experiment = self
         return experiment.run(
@@ -194,7 +214,7 @@ class Experiment:
         replay_uncertain: bool | None = None,
         progress: bool | Callable[[dict[str, Any]], None] = True,
     ) -> Results:
-        """Use a new directory for an independent experiment; resume replays saved calls.
+        """Run in a new directory or resume by replaying saved calls.
 
         None inherits configuration defaults (False without a config); explicit
         arguments, including False, override them.
@@ -206,21 +226,33 @@ class Experiment:
         """
         defaults = self._description.defaults
         resume = defaults.get("resume", False) if resume is None else resume
-        retry_failed = defaults.get("retry_failed", False) if retry_failed is None else retry_failed
+        retry_failed = (
+            defaults.get("retry_failed", False)
+            if retry_failed is None
+            else retry_failed
+        )
         replay_uncertain = (
             defaults.get("replay_uncertain", False)
             if replay_uncertain is None
             else replay_uncertain
         )
         if type(retry_failed) is not bool or type(replay_uncertain) is not bool:
-            raise ValueError("retry_failed and replay_uncertain must be booleans or None")
+            raise ValueError(
+                "retry_failed and replay_uncertain must be booleans or None"
+            )
         if self._opened:
             if output is not None and Path(output).resolve() != self.output:
-                raise ValueError("Opened experiments cannot be redirected to another directory")
+                raise ValueError(
+                    "Opened experiments cannot be redirected to another directory"
+                )
             if resume not in (True, "auto"):
-                raise ValueError('Use resume() or run(resume="auto") for an opened experiment')
+                raise ValueError(
+                    'Use resume() or run(resume="auto") for an opened experiment'
+                )
             return self.resume(
-                retry_failed=retry_failed, replay_uncertain=replay_uncertain, progress=progress
+                retry_failed=retry_failed,
+                replay_uncertain=replay_uncertain,
+                progress=progress,
             )
         output = self.output if output is None else Path(output).resolve()
         if output is None:
@@ -239,7 +271,9 @@ class Experiment:
         try:
             with run_lock(output):
                 if not resume and (output / "run.json").exists():
-                    raise FileExistsError("Output was created by another run; reopen explicitly")
+                    raise FileExistsError(
+                        "Output was created by another run; reopen explicitly"
+                    )
                 result = self._run(output, resume, retry_failed, replay_uncertain)
         except KeyboardInterrupt:
             if self._display is not None:
@@ -254,20 +288,30 @@ class Experiment:
                     state = self.status(display=False)
                     line(
                         "Progress",
-                        f"{state['progress_percent']:.1f}% ({state['recorded_samples']}/{state['total_samples']})",
+                        (
+                            f"{state['progress_percent']:.1f}"
+                            "% ("
+                            f"{state['recorded_samples']}"
+                            "/"
+                            f"{state['total_samples']}"
+                            ")"
+                        ),
                     )
                     line("Unconfirmed requests", state["unconfirmed_requests"])
                     console.print(
-                        "Keep the configuration and package version unchanged. Run again to resume."
+                        "Keep the configuration and package version "
+                        "unchanged. Run again to resume."
                     )
                     if state["unconfirmed_requests"]:
                         console.print(
-                            "Unconfirmed requests are not resent automatically. "
-                            "Use replay_uncertain=True only if you accept possible duplicate charges."
+                            "Unconfirmed requests are not resent "
+                            "automatically. Use replay_uncertain=True only "
+                            "if you accept possible duplicate charges."
                         )
                 else:
                     console.print(
-                        "No checkpoint was saved. Start again with a new output directory."
+                        "No checkpoint was saved. Start again with a new "
+                        "output directory."
                     )
             # Stop the caller too: an interrupted experiment must not look like
             # a successful return. SystemExit keeps the shell exit code without
@@ -295,14 +339,17 @@ class Experiment:
         }
         if self.model.redact(snapshots) != snapshots:
             raise ValueError(
-                "Active credential appears in input or configuration; remove it before recording"
+                "Active credential appears in input or configuration; remove "
+                "it before recording"
             )
         protocol = {
             "dataset": self.dataset.name,
             "dataset_version": self.dataset.version,
             "sample_ids": [c.id for c in visible],
             "inputs_hash": digest([asdict(c) for c in visible]),
-            "labels_hash": digest({k: asdict(v) for k, v in self.dataset.labels.items()}),
+            "labels_hash": digest(
+                {k: asdict(v) for k, v in self.dataset.labels.items()}
+            ),
             "actor_aliases": self.dataset.actor_aliases,
             "task": asdict(self.task),
             "model": self.model.configuration(),
@@ -311,9 +358,8 @@ class Experiment:
             "missing_policy": "count_wrong",
             "input_policy": "paper_method_no_extra_truncation",
         }
-        from .lifecycle import method_recipe
-
         from . import __version__
+        from .lifecycle import method_recipe
 
         spec = {
             "format_version": 1,
@@ -334,14 +380,16 @@ class Experiment:
         }
         if self.model.redact(spec) != spec:
             raise ValueError(
-                "Active credential appears in method configuration; remove it before recording"
+                "Active credential appears in method configuration; remove "
+                "it before recording"
             )
         fingerprint = digest(spec)
         if resume:
             existing = json.loads((output / "run.json").read_text(encoding="utf-8"))
             if existing["fingerprint"] != fingerprint:
                 raise ValueError(
-                    "Configuration, code, dataset, or model changed; use a new run directory"
+                    "Configuration, code, dataset, or model changed; use a "
+                    "new run directory"
                 )
             _verify_snapshot(output, existing)
         else:
@@ -351,7 +399,9 @@ class Experiment:
             spec.update(
                 fingerprint=fingerprint,
                 created_at=time.time(),
-                evaluation_hashes={n: file_hash(output / n) for n in ("cases.json", "labels.json")},
+                evaluation_hashes={
+                    n: file_hash(output / n) for n in ("cases.json", "labels.json")
+                },
             )
             atomic_json(output / "run.json", self.model.redact(spec))
         rows = read_jsonl(output / "predictions.jsonl", repair=True)
@@ -364,7 +414,9 @@ class Experiment:
             for case in visible:
                 key = repeat, case.id
                 previous = known.get(key)
-                if previous and (not retry_failed or previous["status"] in {"ok", "abstained"}):
+                if previous and (
+                    not retry_failed or previous["status"] in {"ok", "abstained"}
+                ):
                     continue
                 case_seed = int(digest([self.seed, repeat, case.id])[:16], 16)
                 ctx = CallContext(
@@ -383,14 +435,19 @@ class Experiment:
                 stack = None
                 try:
                     prediction = self.method.predict(case, ctx)
-                    status = self.task.validate(prediction, case, self.dataset.actor_aliases)
+                    status = self.task.validate(
+                        prediction, case, self.dataset.actor_aliases
+                    )
                     candidate = self.model.redact(asdict(prediction))
                     dumps(candidate)
                     serialized = candidate
                 except ParseError as exc:
                     status, error = "parse_failed", str(exc)
                 except ModelError as exc:
-                    status, error = ("uncertain" if exc.uncertain else "model_failed"), str(exc)
+                    status, error = (
+                        ("uncertain" if exc.uncertain else "model_failed"),
+                        str(exc),
+                    )
                 except Exception as exc:
                     status, error = "method_failed", f"{type(exc).__name__}: {exc}"
                     stack = "".join(
@@ -406,7 +463,9 @@ class Experiment:
                     "error": error.encode("utf-8", "backslashreplace").decode("utf-8")
                     if error is not None
                     else None,
-                    "traceback": stack.encode("utf-8", "backslashreplace").decode("utf-8")
+                    "traceback": stack.encode("utf-8", "backslashreplace").decode(
+                        "utf-8"
+                    )
                     if stack is not None
                     else None,
                     "elapsed_seconds": time.monotonic() - started,

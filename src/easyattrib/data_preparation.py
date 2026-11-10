@@ -2,12 +2,13 @@
 
 import json
 import os
+from contextvars import ContextVar
 from pathlib import Path
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 from uuid import uuid4
-from contextvars import ContextVar
-from .datasets import load_whowhen, load_tracertraj, load_traceelephant
+
+from .datasets import load_traceelephant, load_tracertraj, load_whowhen
 from .storage import digest, file_hash, run_lock
 
 _DISPLAY = ContextVar("data_preparation_display", default=True)
@@ -17,13 +18,19 @@ ARCHIVES = {
     "tracertraj": {
         "revision": "data-v1.0.0",
         "filename": "agentracer-data-v1.0.0.zip",
-        "url": "https://github.com/bingreeky/AgenTracer/releases/download/data-v1.0.0/agentracer-data-v1.0.0.zip",
+        "url": (
+            "https://github.com/bingreeky/AgenTracer/releases/download/data-v1.0."
+            "0/agentracer-data-v1.0.0.zip"
+        ),
         "sha256": "a4615b2defacc5ec181239da299055e240444b44b414bd7db3d1471c9aa5826d",
     },
     "traceelephant": {
         "revision": "a78a57cdcdf74a080b1bec0f56f85228d86acbac",
         "filename": "data.zip",
-        "url": "https://huggingface.co/datasets/TraceElephant/TraceElephant/resolve/a78a57cdcdf74a080b1bec0f56f85228d86acbac/data.zip",
+        "url": (
+            "https://huggingface.co/datasets/TraceElephant/TraceElephant/resolve/"
+            "a78a57cdcdf74a080b1bec0f56f85228d86acbac/data.zip"
+        ),
         "sha256": "8e5df3e402abfa6666ae1b656a5d516395134163774b5da1a3abae99cb83a582",
     },
 }
@@ -33,7 +40,9 @@ def _download(url, destination, expected):
     if destination.exists():
         if file_hash(destination) != expected:
             raise ValueError(
-                f"Cached data checksum mismatch: {destination}; remove that file and retry"
+                "Cached data checksum mismatch: "
+                f"{destination}"
+                "; remove that file and retry"
             )
         return
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -42,13 +51,14 @@ def _download(url, destination, expected):
         request = Request(url, headers={"User-Agent": "EasyAttrib-data-preparation"})
         with urlopen(request, timeout=120) as response, temporary.open("xb") as stream:
             from rich.progress import (
+                BarColumn,
+                DownloadColumn,
                 Progress,
                 SpinnerColumn,
                 TextColumn,
-                BarColumn,
-                DownloadColumn,
                 TransferSpeedColumn,
             )
+
             from .presentation import console
 
             length = getattr(response, "headers", {}).get("Content-Length")
@@ -68,18 +78,22 @@ def _download(url, destination, expected):
                     stream.write(block)
                     progress.update(task, advance=len(block))
         if file_hash(temporary) != expected:
-            raise ValueError("Downloaded data checksum mismatch; publisher data was not accepted")
+            raise ValueError(
+                "Downloaded data checksum mismatch; publisher data was not accepted"
+            )
         os.replace(temporary, destination)
     finally:
         temporary.unlink(missing_ok=True)
 
 
 def _catalog():
-    return json.loads(Path(__file__).with_name("whowhen_catalog.json").read_text(encoding="utf-8"))
+    return json.loads(
+        Path(__file__).with_name("whowhen_catalog.json").read_text(encoding="utf-8")
+    )
 
 
 def _prepare_dataset(name, *, limit="full", subset=None, cache_dir=None):
-    """Download/cache a pinned dataset and return exactly limit samples (or all if None).
+    """Prepare a pinned dataset with the requested sample limit.
 
     Who&When fetches selected JSON files. Archive datasets fetch the archive once.
     TraceElephant defaults to its explicitly recorded text-only subset.
@@ -101,7 +115,9 @@ def _prepare_dataset(name, *, limit="full", subset=None, cache_dir=None):
         catalog = _catalog()
         allowed = {None, "Algorithm-Generated", "Hand-Crafted"}
         if subset not in allowed:
-            raise ValueError("Who&When subset must be Algorithm-Generated or Hand-Crafted")
+            raise ValueError(
+                "Who&When subset must be Algorithm-Generated or Hand-Crafted"
+            )
         files = sorted(
             (key, value)
             for key, value in catalog["files"].items()
@@ -115,7 +131,7 @@ def _prepare_dataset(name, *, limit="full", subset=None, cache_dir=None):
         with run_lock(root):
             for relative, checksum in selection:
                 url = (
-                    "https://huggingface.co/datasets/Kevin355/Who_and_When/resolve/"
+                    ("https://huggingface.co/datasets/Kevin355/Who_and_When/resolve/")
                     + catalog["revision"]
                     + "/"
                     + quote(relative, safe="/")
@@ -125,7 +141,9 @@ def _prepare_dataset(name, *, limit="full", subset=None, cache_dir=None):
         revision = catalog["revision"]
     else:
         if subset is not None:
-            raise ValueError("Named subset selection is currently supported for Who&When only")
+            raise ValueError(
+                "Named subset selection is currently supported for Who&When only"
+            )
         asset = ARCHIVES[name]
         root = cache / name / asset["revision"]
         root.mkdir(parents=True, exist_ok=True)
@@ -137,7 +155,9 @@ def _prepare_dataset(name, *, limit="full", subset=None, cache_dir=None):
         revision = asset["revision"]
     if limit is not None:
         if len(data.cases) < limit:
-            raise ValueError(f"Requested {limit} valid samples; only {len(data.cases)} available")
+            raise ValueError(
+                f"Requested {limit} valid samples; only {len(data.cases)} available"
+            )
         data = data.subset([case.id for case in data.cases[:limit]])
     data.provenance = {
         **data.provenance,
@@ -153,18 +173,23 @@ def _prepare_dataset(name, *, limit="full", subset=None, cache_dir=None):
 
 
 def prepare_dataset(name, *, limit="full", subset=None, cache_dir=None, progress=True):
-    """Download, verify and prepare the selected samples, with optional terminal progress."""
-    from .presentation import console, line
+    """Download and verify selected samples, optionally showing progress."""
     from contextlib import nullcontext
+
+    from .presentation import console, line
 
     token = _DISPLAY.set(progress)
     try:
         with (
-            console.status(f"Preparing {name}: downloading, verifying and loading data...")
+            console.status(
+                f"Preparing {name}: downloading, verifying and loading data..."
+            )
             if progress
             else nullcontext()
         ):
-            data = _prepare_dataset(name, limit=limit, subset=subset, cache_dir=cache_dir)
+            data = _prepare_dataset(
+                name, limit=limit, subset=subset, cache_dir=cache_dir
+            )
         if progress:
             line("Dataset", name)
             line("Selected samples", len(data.cases))

@@ -119,9 +119,7 @@ from pathlib import Path
 from easyattrib import Experiment
 
 if __name__ == "__main__":
-    experiment = Experiment.from_config(
-        Path(__file__).with_name("config.yaml")
-    )
+    experiment = Experiment.from_config(Path(__file__).with_name("config.yaml"))
     experiment.run(resume="auto")
 ```
 
@@ -379,11 +377,13 @@ def load_my_benchmark(path):
     cases = []
     labels = {}
     for row in rows:
-        cases.append(Case(
-            id=row["id"],
-            question=row["question"],
-            events=tuple(Event(**event) for event in row["events"]),
-        ))
+        cases.append(
+            Case(
+                id=row["id"],
+                question=row["question"],
+                events=tuple(Event(**event) for event in row["events"]),
+            )
+        )
         labels[row["id"]] = Label(**row["label"])
     return Dataset(
         name="my_benchmark",

@@ -1,31 +1,49 @@
 """Public, immutable inference inputs. Attribution labels are separate objects."""
 
-from dataclasses import dataclass, field, asdict, replace
-from typing import Protocol, TypeAlias, TYPE_CHECKING, Any
 import random
+from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING, Any, Protocol, TypeAlias
 
 if TYPE_CHECKING:
     from .models import ModelResponse
 
-JSONValue: TypeAlias = str | int | float | bool | None | list["JSONValue"] | dict[str, "JSONValue"]
+JSONValue: TypeAlias = (
+    str | int | float | bool | list["JSONValue"] | dict[str, "JSONValue"] | None
+)
 
 
 class Context(Protocol):
+    """Expose deterministic randomness and chat calls to attribution methods."""
+
     rng: random.Random
 
-    def chat(self, messages: list[dict[str, str]], **parameters: Any) -> str: ...
+    def chat(self, messages: list[dict[str, str]], **parameters: Any) -> str:
+        """Submit chat messages and return the response text."""
+        ...
 
 
 class Model(Protocol):
-    def configuration(self) -> dict: ...
+    """Define the configuration, redaction, and completion interface for models."""
 
-    def redact(self, value: Any) -> Any: ...
+    def configuration(self) -> dict:
+        """Return the serializable settings that identify this implementation."""
+        ...
 
-    def complete(self, messages: list[dict[str, str]], **parameters: Any) -> "ModelResponse": ...
+    def redact(self, value: Any) -> Any:
+        """Remove configured secrets from values before recording model activity."""
+        ...
+
+    def complete(
+        self, messages: list[dict[str, str]], **parameters: Any
+    ) -> "ModelResponse":
+        """Execute a model request and return its response and usage metadata."""
+        ...
 
 
 @dataclass(frozen=True)
 class Event:
+    """Represent one visible action and its original trace identity."""
+
     id: str
     actor: str
     text: str
@@ -36,6 +54,8 @@ class Event:
 
 @dataclass(frozen=True)
 class Case:
+    """Hold immutable inference inputs independently of attribution labels."""
+
     id: str
     events: tuple[Event, ...]
     question: str = ""
@@ -43,21 +63,27 @@ class Case:
     context: str = ""
 
     def __post_init__(self):
+        """Validate and normalize the configured fields after construction."""
         object.__setattr__(self, "events", tuple(self.events))
         if not self.id or not self.events:
             raise ValueError("A case needs an ID and nonempty events")
         ids = [e.id for e in self.events]
-        if len(set(ids)) != len(ids) or any(not isinstance(i, str) or not i for i in ids):
+        if len(set(ids)) != len(ids) or any(
+            not isinstance(i, str) or not i for i in ids
+        ):
             raise ValueError("Event IDs must be unique nonempty strings")
         if any(not isinstance(e.text, str) or not e.actor for e in self.events):
             raise ValueError("Events need text and an actor")
 
     def visible(self, reveal_answer: bool):
+        """Return the case with its reference answer included only when requested."""
         return self if reveal_answer else replace(self, reference_answer=None)
 
 
 @dataclass(frozen=True)
 class Label:
+    """Identify the gold actor and event used only during evaluation."""
+
     actor: str
     event_id: str
     reason: str = ""
@@ -65,6 +91,8 @@ class Label:
 
 @dataclass(frozen=True)
 class Prediction:
+    """Record an attribution or abstention with its supporting explanation."""
+
     actor: str | None = None
     event_id: str | None = None
     reason: str = ""
@@ -73,23 +101,36 @@ class Prediction:
 
     @classmethod
     def abstain(cls, reason="No decisive error found"):
+        """Construct a prediction that explicitly declines to attribute a failure."""
         return cls(reason=reason, status="abstained")
 
 
 class Method(Protocol):
-    @property
-    def name(self) -> str: ...
+    """Define the configuration and prediction interface for attribution methods."""
 
     @property
-    def version(self) -> str: ...
+    def name(self) -> str:
+        """Return the stable method name recorded with each experiment."""
+        ...
 
-    def configuration(self) -> dict: ...
+    @property
+    def version(self) -> str:
+        """Return the implementation version recorded with each experiment."""
+        ...
 
-    def predict(self, case: Case, ctx: Context) -> Prediction: ...
+    def configuration(self) -> dict:
+        """Return the serializable settings that identify this implementation."""
+        ...
+
+    def predict(self, case: Case, ctx: Context) -> Prediction:
+        """Attribute a failure using the visible case and execution context."""
+        ...
 
 
 @dataclass
 class Dataset:
+    """Pair validated cases with labels, provenance, and explicit actor aliases."""
+
     name: str
     version: str
     cases: tuple[Case, ...]
@@ -99,6 +140,7 @@ class Dataset:
     actor_aliases: dict[str, str] = field(default_factory=dict)
 
     def __post_init__(self):
+        """Validate and normalize the configured fields after construction."""
         self.cases = tuple(self.cases)
         ids = [c.id for c in self.cases]
         if not ids or len(set(ids)) != len(ids):
@@ -109,6 +151,7 @@ class Dataset:
             validate_label(case, self.labels[case.id], self.actor_aliases)
 
     def subset(self, ids):
+        """Select nonempty, unique sample IDs in the requested order."""
         ids = tuple(ids)
         if not ids or len(set(ids)) != len(ids) or not set(ids) <= set(self.labels):
             raise ValueError("Subset IDs must be nonempty, unique and present")

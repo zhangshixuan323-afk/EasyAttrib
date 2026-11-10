@@ -1,8 +1,9 @@
 """Shared editing and snapshot helpers; algorithms remain in their method classes."""
 
+import re
 from copy import deepcopy
 from dataclasses import dataclass, field, fields, replace
-import re
+
 from .storage import digest
 
 _FIELD = re.compile(r"\{\{([a-zA-Z_][a-zA-Z_0-9]*)\}\}")
@@ -18,19 +19,25 @@ def fill_template(template, values):
 
 @dataclass(frozen=True, kw_only=True)
 class EditableMethod:
+    """Support validated parameter and prompt overrides for attribution methods."""
+
     prompts: dict = field(default_factory=dict)
     origin: dict = field(default_factory=dict)
 
     def default_prompts(self):
+        """Return the default templates for each supported prompt slot."""
         return {}
 
     def prompt_variables(self):
+        """Return the variable names accepted by this method's templates."""
         return set()
 
     def prompt_variables_for(self, slot):
+        """Return the variable names accepted by the selected prompt slot."""
         return self.prompt_variables()
 
     def __post_init__(self):
+        """Validate and normalize the configured fields after construction."""
         if not isinstance(self.prompts, dict) or not isinstance(self.origin, dict):
             raise ValueError("prompts and origin must be mappings")
         object.__setattr__(self, "prompts", deepcopy(self.prompts))
@@ -46,12 +53,15 @@ class EditableMethod:
                 raise ValueError(f"Prompt {key}: unknown variables {sorted(missing)}")
 
     def prompt_templates(self):
+        """Return the effective templates with user overrides applied."""
         return {**self.default_prompts(), **self.prompts}
 
     def prompt(self, slot, **values):
+        """Substitute variables once into the selected prompt template."""
         return fill_template(self.prompt_templates()[slot], values)
 
     def configuration(self):
+        """Return the serializable settings that identify this implementation."""
         parameters = {
             f.name: deepcopy(getattr(self, f.name))
             for f in fields(self)
@@ -66,6 +76,7 @@ class EditableMethod:
         }
 
     def with_overrides(self, *, name=None, prompts=None, **parameters):
+        """Return a method variant with validated parameters and prompt overrides."""
         origin = {
             "name": self.name,
             "version": self.version,

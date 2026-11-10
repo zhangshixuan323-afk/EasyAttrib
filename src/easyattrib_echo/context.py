@@ -7,77 +7,88 @@ Original-index preservation and terminal recognition are local adapters.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import re
-
+from dataclasses import dataclass
 
 PATTERNS = {
     "decision": {
         "handoff": [
-            r"(?:received|got|obtained|from)\s+([^.!?]*[.!?])",
-            r"(?:passing|providing|sending|to)\s+([^.!?]*[.!?])",
-            r"(?:based on|using)\s+([^.!?]*[.!?])",
-            r"(?:will|need to|should)\s+([^.!?]*(?:next|continue)[^.!?]*[.!?])",
+            "(?:received|got|obtained|from)\\s+([^.!?]*[.!?])",
+            "(?:passing|providing|sending|to)\\s+([^.!?]*[.!?])",
+            "(?:based on|using)\\s+([^.!?]*[.!?])",
+            "(?:will|need to|should)\\s+([^.!?]*(?:next|continue)[^.!?]*[.!?])",
         ],
         "decision_quality": [
-            r"(?:I (?:conclude|determine|decide|believe|think))\s+([^.!?]*[.!?])",
-            r"(?:Therefore|Thus|So|Hence),?\s+([^.!?]*[.!?])",
-            r"(?:The (?:answer|solution|result))\s+(?:is|appears)\s+([^.!?]*[.!?])",
-            r"(?:Based on|Given)\s+([^.!?]*[.!?])",
+            "(?:I (?:conclude|determine|decide|believe|think))\\s+([^.!?]*[.!?])",
+            "(?:Therefore|Thus|So|Hence),?\\s+([^.!?]*[.!?])",
+            "(?:The (?:answer|solution|result))\\s+(?:is|appears)\\s+([^.!?]*[.!?])",
+            "(?:Based on|Given)\\s+([^.!?]*[.!?])",
         ],
         "error_propagation": [
-            r"(?:error|mistake|wrong|incorrect|failed)\s+([^.!?]*[.!?])",
-            r"(?:cannot|unable|couldn't|can't)\s+([^.!?]*[.!?])",
-            r"(?:However|But|Unfortunately)\s+([^.!?]*[.!?])",
+            "(?:error|mistake|wrong|incorrect|failed)\\s+([^.!?]*[.!?])",
+            "(?:cannot|unable|couldn't|can't)\\s+([^.!?]*[.!?])",
+            "(?:However|But|Unfortunately)\\s+([^.!?]*[.!?])",
         ],
         "general": [
-            r"(?:I (?:will|should|need to|decided to|conclude that|believe|think|determine)) ([^.!?]*[.!?])",
-            r"(?:Therefore|Thus|So|Hence),? ([^.!?]*[.!?])",
-            r"(?:The answer|The result|The solution) (?:is|appears to be|seems to be) ([^.!?]*[.!?])",
+            (
+                "(?:I (?:will|should|need to|decided to|conclude "
+                "that|believe|think|determine)) ([^.!?]*[.!?])"
+            ),
+            "(?:Therefore|Thus|So|Hence),? ([^.!?]*[.!?])",
+            (
+                "(?:The answer|The result|The solution) (?:is|appears to "
+                "be|seems to be) ([^.!?]*[.!?])"
+            ),
             r"Let me ([^.!?]*[.!?])",
-            r"(?:My approach|My strategy|My plan) (?:is|will be) ([^.!?]*[.!?])",
+            "(?:My approach|My strategy|My plan) (?:is|will be) ([^.!?]*[.!?])",
         ],
     },
     "summary": {
         "handoff": [
-            r"(?:received|got|obtained)\s+([^.!?]*[.!?])",
-            r"(?:providing|sending)\s+([^.!?]*[.!?])",
+            "(?:received|got|obtained)\\s+([^.!?]*[.!?])",
+            "(?:providing|sending)\\s+([^.!?]*[.!?])",
         ],
         "decision_quality": [
-            r"(?:conclude|determine|decide)\s+([^.!?]*[.!?])",
-            r"(?:Therefore|Thus|So),?\s+([^.!?]*[.!?])",
+            "(?:conclude|determine|decide)\\s+([^.!?]*[.!?])",
+            "(?:Therefore|Thus|So),?\\s+([^.!?]*[.!?])",
         ],
         "error_propagation": [
-            r"(?:error|mistake|failed)\s+([^.!?]*[.!?])",
-            r"(?:cannot|unable)\s+([^.!?]*[.!?])",
+            "(?:error|mistake|failed)\\s+([^.!?]*[.!?])",
+            "(?:cannot|unable)\\s+([^.!?]*[.!?])",
         ],
         "general": [
-            r"(?:In conclusion|To conclude|Therefore|Thus|So|Hence),? ([^.!?]*[.!?])",
-            r"(?:The (?:answer|result|solution|output)) (?:is|appears to be|seems to be) ([^.!?]*[.!?])",
-            r"(?:I (?:found|determined|concluded|calculated)) ([^.!?]*[.!?])",
+            "(?:In conclusion|To conclude|Therefore|Thus|So|Hence),? ([^.!?]*[.!?])",
+            (
+                "(?:The (?:answer|result|solution|output)) (?:is|appears to "
+                "be|seems to be) ([^.!?]*[.!?])"
+            ),
+            "(?:I (?:found|determined|concluded|calculated)) ([^.!?]*[.!?])",
         ],
     },
     "milestone": {
         "handoff": [
-            r"(?:received|obtained|got)\s+([^.!?]*(?:from|data|information)[^.!?]*[.!?])",
-            r"(?:provided|sent|passed)\s+([^.!?]*(?:to|data|information)[^.!?]*[.!?])",
-            r"(?:completed|finished)\s+([^.!?]*(?:handoff|transfer)[^.!?]*[.!?])",
+            (
+                "(?:received|obtained|got)\\s+([^.!?]*(?:from|data|information)[^"
+                ".!?]*[.!?])"
+            ),
+            "(?:provided|sent|passed)\\s+([^.!?]*(?:to|data|information)[^.!?]*[.!?])",
+            "(?:completed|finished)\\s+([^.!?]*(?:handoff|transfer)[^.!?]*[.!?])",
         ],
         "decision_quality": [
-            r"(?:decided|determined|concluded)\s+([^.!?]*[.!?])",
-            r"(?:evaluated|assessed|analyzed)\s+([^.!?]*[.!?])",
-            r"(?:final decision|ultimate choice)\s*[:-]?\s*([^.!?]*[.!?])",
+            "(?:decided|determined|concluded)\\s+([^.!?]*[.!?])",
+            "(?:evaluated|assessed|analyzed)\\s+([^.!?]*[.!?])",
+            "(?:final decision|ultimate choice)\\s*[:-]?\\s*([^.!?]*[.!?])",
         ],
         "error_propagation": [
-            r"(?:error|mistake|failure)\s+(?:occurred|detected)\s+([^.!?]*[.!?])",
-            r"(?:identified|found)\s+(?:error|issue|problem)\s+([^.!?]*[.!?])",
-            r"(?:corrected|fixed|resolved)\s+([^.!?]*[.!?])",
+            "(?:error|mistake|failure)\\s+(?:occurred|detected)\\s+([^.!?]*[.!?])",
+            "(?:identified|found)\\s+(?:error|issue|problem)\\s+([^.!?]*[.!?])",
+            "(?:corrected|fixed|resolved)\\s+([^.!?]*[.!?])",
         ],
         "general": [
-            r"(?:completed|finished|achieved|accomplished)\s+([^.!?]*[.!?])",
-            r"(?:created|generated|produced|built)\s+([^.!?]*[.!?])",
-            r"(?:step\s+\d+|phase\s+\d+|stage\s+\d+)\s*[:-]?\s*([^.!?]*[.!?])",
-            r"(?:successfully|finally)\s+([^.!?]*[.!?])",
+            "(?:completed|finished|achieved|accomplished)\\s+([^.!?]*[.!?])",
+            "(?:created|generated|produced|built)\\s+([^.!?]*[.!?])",
+            "(?:step\\s+\\d+|phase\\s+\\d+|stage\\s+\\d+)\\s*[:-]?\\s*([^.!?]*[.!?])",
+            "(?:successfully|finally)\\s+([^.!?]*[.!?])",
         ],
     },
 }
@@ -86,7 +97,10 @@ TERMINAL_NAMES = {"computer_terminal", "terminal", "tool", "tool_output"}
 
 
 def extract(content, kind, context_type=None):
-    context_type = context_type or ("decision_quality" if kind == "decision" else "general")
+    """Extract a bounded decision, summary, or milestone from turn content."""
+    context_type = context_type or (
+        "decision_quality" if kind == "decision" else "general"
+    )
     text = content if kind == "decision" else " ".join(content.split())
     if not text.strip():
         return "No content available"
@@ -101,11 +115,15 @@ def extract(content, kind, context_type=None):
         if kind == "decision" and not selected.endswith("."):
             selected += "."
     words = selected.split()
-    return " ".join(words[: LIMITS[kind]]) + ("..." if len(words) > LIMITS[kind] else "")
+    return " ".join(words[: LIMITS[kind]]) + (
+        "..." if len(words) > LIMITS[kind] else ""
+    )
 
 
 @dataclass
 class Turn:
+    """Retain original trace positions for a merged conversation turn."""
+
     step: int
     name: str
     role: str
@@ -124,11 +142,15 @@ def preprocess(history):
     for idx, message in enumerate(history):
         name = message.get_agent_name() or message.name or message.role or "unknown"
         role = message.role or ""
-        terminal = role.lower() in {"tool", "function"} or name.lower() in TERMINAL_NAMES
+        terminal = (
+            role.lower() in {"tool", "function"} or name.lower() in TERMINAL_NAMES
+        )
         if terminal and turns and turns[-1].attributable:
             turns[
                 -1
-            ].content += f"\n[Terminal output; original step {idx}; {name}]\n{message.content}"
+            ].content += (
+                f"\n[Terminal output; original step {idx}; {name}]\n{message.content}"
+            )
             turns[-1].source_steps.append(idx)
         else:
             attributable = (
@@ -141,13 +163,20 @@ def preprocess(history):
 
 
 def hierarchical_view(turns, target):
+    """Select a detail level for each turn by its distance from the target."""
     if not 0 <= target < len(turns):
         raise IndexError(target)
     entries = []
     for i, turn in enumerate(turns):
         distance = abs(i - target)
         level = (
-            "L1" if distance <= 1 else "L2" if distance <= 3 else "L3" if distance <= 6 else "L4"
+            "L1"
+            if distance <= 1
+            else "L2"
+            if distance <= 3
+            else "L3"
+            if distance <= 6
+            else "L4"
         )
         kind = {"L2": "decision", "L3": "summary", "L4": "milestone"}.get(level)
         entries.append(
@@ -164,13 +193,31 @@ def hierarchical_view(turns, target):
 
 
 def format_view(turns, target):
-    lines = [f"Target original step {turns[target].step}; distances measured in merged turns."]
+    """Render hierarchical context while retaining original trace step numbers."""
+    lines = [
+        (
+            "Target original step "
+            f"{turns[target].step}"
+            "; distances measured in merged turns."
+        )
+    ]
     for e in hierarchical_view(turns, target):
-        lines.append(f"{e['level']} | Step {e['step']} - {e['name']} ({e['role']}): {e['content']}")
+        lines.append(
+            f"{e['level']}"
+            " | Step "
+            f"{e['step']}"
+            " - "
+            f"{e['name']}"
+            " ("
+            f"{e['role']}"
+            "): "
+            f"{e['content']}"
+        )
     return "\n".join(lines)
 
 
 def prepare_context(sample, mode="appendix", with_reference=False):
+    """Build hierarchical context and eligible actions from a conversation sample."""
     turns = preprocess(sample.history)
     eligible = {t.step: t.name for t in turns if t.attributable}
     if not eligible:
@@ -204,7 +251,8 @@ def prepare_context(sample, mode="appendix", with_reference=False):
     reference = sample.ground_truth_answer if with_reference else None
     if with_reference and not reference:
         raise ValueError(
-            "Reference-answer condition requested but the sample has no reference answer"
+            "Reference-answer condition requested but the sample has no "
+            "reference answer"
         )
     metadata = {
         "context_mode": mode,
@@ -213,11 +261,16 @@ def prepare_context(sample, mode="appendix", with_reference=False):
         "rendered_chars": len(text),
         "attributable_original_steps": list(eligible),
         "original_index_map": {str(t.step): t.source_steps for t in turns},
-        "all_original_steps_represented": sorted(i for t in turns for i in t.source_steps)
+        "all_original_steps_represented": sorted(
+            i for t in turns for i in t.source_steps
+        )
         == list(range(sample.total_steps)),
         "uses_reference_answer": with_reference,
         "uses_attribution_labels": False,
-        "final_answer_policy": "last attributable merged turn; source dataset lacks a separate final_answer field",
+        "final_answer_policy": (
+            "last attributable merged turn; source dataset lacks a separate "
+            "final_answer field"
+        ),
     }
     return {
         "text": text,

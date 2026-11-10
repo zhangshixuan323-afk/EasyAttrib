@@ -1,10 +1,12 @@
-"""Read-only progress and declarative reconstruction; never deserialize executable objects."""
+"""Read progress and reconstruct runs without deserializing executable objects."""
 
-from collections import Counter
-from dataclasses import asdict
 import json
+from collections import Counter
+from contextlib import suppress
+from dataclasses import asdict
 from pathlib import Path
-from .storage import run_lock, _load_run, _load_dataset
+
+from .storage import _load_dataset, _load_run, run_lock
 
 
 def ledger_snapshot(path):
@@ -22,6 +24,7 @@ def ledger_snapshot(path):
 
 
 def status(output):
+    """Read saved progress, outcomes, and usage without making model calls."""
     output = Path(output)
     if not (output / "run.json").exists():
         return {"state": "not_started", "output": str(output)}
@@ -40,7 +43,8 @@ def status(output):
     total = len(spec["protocol"]["sample_ids"]) * spec["protocol"]["repeats"]
     call_states = {c["call_id"]: c for c in calls}
     unconfirmed = sum(
-        c["state"] == "started" or c.get("uncertain", False) for c in call_states.values()
+        c["state"] == "started" or c.get("uncertain", False)
+        for c in call_states.values()
     )
     failed = sum(v for k, v in states.items() if k not in {"ok", "abstained"})
     partial = partial_calls or partial_predictions
@@ -55,10 +59,9 @@ def status(output):
     )
     timestamps = [0]
     for path in output.glob("*.json*"):
-        try:
+        # An atomic writer may rename its temporary file during inspection.
+        with suppress(FileNotFoundError):
             timestamps.append(path.stat().st_mtime)
-        except FileNotFoundError:
-            pass  # Atomic writer renamed its temporary file while we inspected.
     return {
         "state": state,
         "output": str(output),
@@ -78,6 +81,7 @@ def status(output):
 
 
 def method_recipe(method):
+    """Describe how to reconstruct the method from its saved configuration."""
     from .methods import _builtin_name
 
     name = _builtin_name(method)
@@ -87,18 +91,20 @@ def method_recipe(method):
 
 
 def saved_dataset(output):
+    """Restore the dataset from a run directory and its saved snapshots."""
     from .storage import _load_dataset
 
     return _load_dataset(output)
 
 
 def restore(output, *, method=None, model=None):
-    from .experiment import Experiment
-    from .task import SingleErrorTask
-    from .methods import _method_class
+    """Reconstruct an experiment and validate its saved implementation identity."""
     from .configuration import configure_method
     from .development import load_method
-    from .models import MockModel, ScriptedModel, OpenAICompatibleModel
+    from .experiment import Experiment
+    from .methods import _method_class
+    from .models import MockModel, OpenAICompatibleModel, ScriptedModel
+    from .task import SingleErrorTask
 
     output = Path(output)
     spec = _load_run(output)
@@ -107,13 +113,17 @@ def restore(output, *, method=None, model=None):
     if method is None:
         m = recipe.get("method")
         if not m:
-            raise ValueError("No method reconstruction recipe; supply resume(method=your_method)")
+            raise ValueError(
+                "No method reconstruction recipe; supply resume(method=your_method)"
+            )
         if "builtin" in m:
             method = _method_class(m["builtin"])(**m["parameters"])
         elif "configured" in m:
             method = configure_method(m["configured"], base_dir=m["base_dir"])
         else:
-            method = load_method(m["entry"], parameters=m["parameters"], base_dir=m["base_dir"])
+            method = load_method(
+                m["entry"], parameters=m["parameters"], base_dir=m["base_dir"]
+            )
     if model is None:
         m = dict(spec["protocol"]["model"])
         transport = m.pop("transport", None)

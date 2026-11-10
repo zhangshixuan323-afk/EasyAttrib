@@ -1,14 +1,16 @@
 """Editable methods with pinned Who&When API prompts and explicit extensions."""
 
-from dataclasses import dataclass
 import re
-from .schema import Prediction
-from .models import ParseError
-from .method_support import EditableMethod, fill_template
+from dataclasses import dataclass
+
 from . import whowhen_prompts as ww
+from .method_support import EditableMethod, fill_template
+from .models import ParseError
+from .schema import Prediction
 
 
 def render(case, start=0, end=None, numbered=True):
+    """Render a slice of the case trace, optionally with zero-based step numbers."""
     end = len(case.events) if end is None else end
     return "\n".join(
         (f"Step {i} - " if numbered else "") + f"{e.actor}: {e.text}"
@@ -18,6 +20,7 @@ def render(case, start=0, end=None, numbered=True):
 
 
 def parse_attribution(text, case):
+    """Parse an actor, trace step, and explanation from the model response."""
     agent = re.search(r"(?:^|\n)\s*Agent Name:\s*([^\r\n]+)", text, re.I)
     step = re.search(r"(?:^|\n)\s*Step Number:\s*(\d+)\s*(?:\r?\n|$)", text, re.I)
     reason = re.search(r"Reason for Mistake:\s*(.+)", text, re.I | re.S)
@@ -30,15 +33,19 @@ def parse_attribution(text, case):
 
 
 def messages(system, prompt):
+    """Build the system and user messages for a model request."""
     return [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
 
 
 @dataclass(frozen=True)
 class Random(EditableMethod):
+    """Draw an actor and event independently using deterministic run randomness."""
+
     name: str = "random"
     version: str = "1"
 
     def predict(self, case, ctx):
+        """Attribute a failure using the visible case and execution context."""
         events = [e for e in case.events if e.attributable]
         actors = sorted({e.actor for e in events})
         return Prediction(
@@ -49,7 +56,10 @@ class Random(EditableMethod):
 
 
 class WhoWhenMethod(EditableMethod):
+    """Share trace rendering and pinned Who&When prompt conventions."""
+
     def prompt_variables_for(self, slot):
+        """Return the variable names accepted by the selected prompt slot."""
         if slot == "system":
             return set()
         from .method_support import _FIELD
@@ -57,6 +67,7 @@ class WhoWhenMethod(EditableMethod):
         return set(_FIELD.findall(self.default_prompts()["user"]))
 
     def prompt_variables(self):
+        """Return the variable names accepted by this method's templates."""
         return {
             "problem",
             "ground_truth",
@@ -72,15 +83,21 @@ class WhoWhenMethod(EditableMethod):
         }
 
     def format_trace(self, case, start=0, end=None, numbered=False):
+        """Render the visible trace in the format expected by this method."""
         return render(case, start, end, numbered)
 
     def build_messages(self, case, **values):
+        """Build model messages from the visible case and effective templates."""
         answer = case.reference_answer
         template = self.prompt_templates()["user"]
         # Explicit closed-book adaptation; with-answer Who&When is byte-identical.
         if answer is None:
-            template = template.replace("The Answer for the problem is: {{ground_truth}}\n", "")
-            template = template.replace("The Answer for the problem is: {{answer}}\n", "")
+            template = template.replace(
+                "The Answer for the problem is: {{ground_truth}}\n", ""
+            )
+            template = template.replace(
+                "The Answer for the problem is: {{answer}}\n", ""
+            )
         body = fill_template(
             template,
             {
@@ -95,6 +112,7 @@ class WhoWhenMethod(EditableMethod):
         return messages(self.prompt("system"), body)
 
     def configuration(self):
+        """Return the serializable settings that identify this implementation."""
         return {
             **super().configuration(),
             "upstream_commit": ww.UPSTREAM_COMMIT,
@@ -104,42 +122,53 @@ class WhoWhenMethod(EditableMethod):
 
 @dataclass(frozen=True)
 class AllAtOnce(WhoWhenMethod):
+    """Attribute a failure from one model request containing the full trace."""
+
     name: str = "all_at_once"
     version: str = "whowhen-api-1bcbbd96-2"
 
     def default_prompts(self):
+        """Return the default templates for each supported prompt slot."""
         return {
             "system": "You are a helpful assistant skilled in analyzing conversations.",
             "user": ww.ALL_AT_ONCE,
         }
 
     def parse(self, text, case):
+        """Parse a complete actor-and-step attribution from the model response."""
         return parse_attribution(text, case)
 
     def predict(self, case, ctx):
+        """Attribute a failure using the visible case and execution context."""
         return self.parse(
-            ctx.chat(self.build_messages(case, chat_content=self.format_trace(case))), case
+            ctx.chat(self.build_messages(case, chat_content=self.format_trace(case))),
+            case,
         )
 
 
 @dataclass(frozen=True)
 class StepByStep(WhoWhenMethod):
+    """Inspect trace prefixes and stop at the first reported error."""
+
     unexpected_response: str = "continue"
     name: str = "step_by_step"
     version: str = "whowhen-api-1bcbbd96-2"
 
     def __post_init__(self):
+        """Validate and normalize the configured fields after construction."""
         super().__post_init__()
         if self.unexpected_response not in {"continue", "error"}:
             raise ValueError("unexpected_response must be continue or error")
 
     def default_prompts(self):
+        """Return the default templates for each supported prompt slot."""
         return {
             "system": "You are a precise step-by-step conversation evaluator.",
             "user": ww.STEP_BY_STEP,
         }
 
     def parse(self, text):
+        """Decode a yes/no decision using the configured unexpected-response policy."""
         value = text.lower().strip()
         if value.startswith("1. yes"):
             return True
@@ -150,11 +179,14 @@ class StepByStep(WhoWhenMethod):
         return None
 
     def predict(self, case, ctx):
+        """Attribute a failure using the visible case and execution context."""
         unexpected = []
         for i, event in enumerate(case.events):
             request = self.build_messages(
                 case,
-                current_conversation_history=self.format_trace(case, end=i + 1, numbered=True)
+                current_conversation_history=self.format_trace(
+                    case, end=i + 1, numbered=True
+                )
                 + "\n",
                 idx=i,
                 agent_name=event.actor,
@@ -179,22 +211,30 @@ class StepByStep(WhoWhenMethod):
 
 @dataclass(frozen=True)
 class BinarySearch(WhoWhenMethod):
+    """Locate a failing event by repeatedly querying halves of the trace."""
+
     ambiguous_response: str = "random"
     name: str = "binary_search"
     version: str = "whowhen-api-1bcbbd96-2"
 
     def __post_init__(self):
+        """Validate and normalize the configured fields after construction."""
         super().__post_init__()
         if self.ambiguous_response not in {"random", "error"}:
             raise ValueError("ambiguous_response must be random or error")
 
     def default_prompts(self):
+        """Return the default templates for each supported prompt slot."""
         return {
-            "system": "You are an AI assistant specializing in localizing errors in conversation segments.",
+            "system": (
+                "You are an AI assistant specializing in localizing errors in "
+                "conversation segments."
+            ),
             "user": ww.BINARY_SEARCH,
         }
 
     def parse(self, answer, ctx):
+        """Decode the selected half and flag any random ambiguity resolution."""
         value = answer.lower()
         if "upper half" in value:
             return True, False
@@ -205,6 +245,7 @@ class BinarySearch(WhoWhenMethod):
         return ctx.rng.randint(0, 1) == 0, True
 
     def predict(self, case, ctx):
+        """Attribute a failure using the visible case and execution context."""
         start, end, decisions = 0, len(case.events) - 1, []
         while start < end:
             middle = (start + end) // 2
@@ -242,11 +283,14 @@ class BinarySearch(WhoWhenMethod):
 
 @dataclass(frozen=True)
 class A2P(EditableMethod):
+    """Attribute failures with the abduct-act-predict reasoning scaffold."""
+
     name: str = "a2p"
     version: str = "a2p-paper-v2-2"
 
     def default_prompts(self):
-        from .a2p_prompt import construct_a2p_prompt, SYSTEM_PROMPT
+        """Return the default templates for each supported prompt slot."""
+        from .a2p_prompt import SYSTEM_PROMPT, construct_a2p_prompt
 
         return {
             "system": SYSTEM_PROMPT,
@@ -254,34 +298,45 @@ class A2P(EditableMethod):
         }
 
     def prompt_variables(self):
+        """Return the variable names accepted by this method's templates."""
         return {"problem", "conversation"}
 
     def prompt_variables_for(self, slot):
+        """Return the variable names accepted by the selected prompt slot."""
         return set() if slot == "system" else self.prompt_variables()
 
     def format_trace(self, case):
+        """Render the visible trace in the format expected by this method."""
         return render(case)
 
     def build_messages(self, case):
-        body = self.prompt("user", problem=case.question, conversation=self.format_trace(case))
+        """Build model messages from the visible case and effective templates."""
+        body = self.prompt(
+            "user", problem=case.question, conversation=self.format_trace(case)
+        )
         additions = ""
         if case.context:
             additions += f"SYSTEM CONTEXT:\n{case.context}\n\n"
         if case.reference_answer is not None:
             additions += f"CORRECT ANSWER: {case.reference_answer}\n\n"
-        body = body.replace("CONVERSATION HISTORY:\n", additions + "CONVERSATION HISTORY:\n", 1)
+        body = body.replace(
+            "CONVERSATION HISTORY:\n", additions + "CONVERSATION HISTORY:\n", 1
+        )
         return messages(self.prompt("system"), body)
 
     def parse(self, text, case):
+        """Parse the final attribution from an abduct-act-predict response."""
         return parse_attribution(text, case)
 
     def predict(self, case, ctx):
+        """Attribute a failure using the visible case and execution context."""
         return self.parse(ctx.chat(self.build_messages(case)), case)
 
 
 # Internal registry: load the bundled ECHO module only when the method is selected.
 _BUILTINS = {
-    cls.name: (__name__, cls.__name__) for cls in (Random, AllAtOnce, StepByStep, BinarySearch, A2P)
+    cls.name: (__name__, cls.__name__)
+    for cls in (Random, AllAtOnce, StepByStep, BinarySearch, A2P)
 }
 _BUILTINS["echo"] = ("easyattrib_echo", "Echo")
 
@@ -304,4 +359,5 @@ def _builtin_name(method):
 
 
 def get_method(name, **parameters):
+    """Instantiate the named built-in method with the supplied parameters."""
     return _method_class(name)(**parameters)

@@ -1,18 +1,19 @@
 """Trusted local method loading, export and offline contract validation."""
 
-from dataclasses import asdict, dataclass, field
 import importlib
 import importlib.util
 import inspect
 import json
-from pathlib import Path
 import random
 import shutil
 import sys
-from .schema import Prediction
-from .storage import digest, file_hash
-from .task import SingleErrorTask
+from contextlib import suppress
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
 from .contracts import check_method, check_task
+from .schema import Prediction
+from .storage import digest
 
 
 def load_method(entry, *, parameters=None, base_dir=None):
@@ -27,7 +28,10 @@ def load_method(entry, *, parameters=None, base_dir=None):
     if not attribute.isidentifier():
         raise ValueError("Factory must be a Python identifier")
     is_path = (
-        "/" in location or "\\" in location or location.endswith(".py") or location.startswith(".")
+        "/" in location
+        or "\\" in location
+        or location.endswith(".py")
+        or location.startswith(".")
     )
     if is_path:
         path = Path(location)
@@ -46,12 +50,17 @@ def load_method(entry, *, parameters=None, base_dir=None):
                 del sys.modules[key]
         package = path.name == "__init__.py"
         spec = importlib.util.spec_from_file_location(
-            module_name, path, submodule_search_locations=[str(path.parent)] if package else None
+            module_name,
+            path,
+            submodule_search_locations=[str(path.parent)] if package else None,
         )
         module = importlib.util.module_from_spec(spec)
         sys.modules[module_name] = module
         try:
-            exec(compile(path.read_text(encoding="utf-8-sig"), str(path), "exec"), module.__dict__)
+            exec(
+                compile(path.read_text(encoding="utf-8-sig"), str(path), "exec"),
+                module.__dict__,
+            )
         except BaseException:
             sys.modules.pop(module_name, None)
             raise
@@ -60,7 +69,8 @@ def load_method(entry, *, parameters=None, base_dir=None):
     factory = getattr(module, attribute)
     method = factory(**(parameters or {}))
     check_method(method)
-    try:
+    # Slot-only objects remain usable; configured runs save the recipe separately.
+    with suppress(AttributeError, TypeError):
         object.__setattr__(
             method,
             "_easyattrib_loader",
@@ -70,19 +80,20 @@ def load_method(entry, *, parameters=None, base_dir=None):
                 "base_dir": str(Path(base_dir or ".").resolve()),
             },
         )
-    except (AttributeError, TypeError):
-        pass  # Slot-only custom objects remain usable; configured runs save the recipe separately.
     return method
 
 
 @dataclass
 class ValidationReport:
+    """Collect method validation checks and their diagnostic messages."""
+
     ok: bool
     errors: list = field(default_factory=list)
     samples: list = field(default_factory=list)
     calls: list = field(default_factory=list)
 
     def as_dict(self):
+        """Return the validation result as a JSON-compatible dictionary."""
         return asdict(self)
 
 
@@ -120,9 +131,16 @@ class _ValidationContext:
 
 
 def validate_method(
-    method, cases=(), *, responses=None, task=None, seed=0, max_calls=1000, actor_aliases=None
+    method,
+    cases=(),
+    *,
+    responses=None,
+    task=None,
+    seed=0,
+    max_calls=1000,
+    actor_aliases=None,
 ):
-    """Validate trusted code using caller-supplied responses; never creates an API model.
+    """Validate trusted code offline using caller-supplied responses.
 
     responses maps case IDs to response lists. This is not a sandbox or a quality
     evaluation. With no cases, only the static contract/configuration is checked.
@@ -141,7 +159,9 @@ def validate_method(
         actor_aliases = cases.actor_aliases
         cases = cases.cases
     for original in cases:
-        ctx = _ValidationContext((responses or {}).get(original.id, []), seed, max_calls)
+        ctx = _ValidationContext(
+            (responses or {}).get(original.id, []), seed, max_calls
+        )
         try:
             case = task.input(original)
             prediction = method.predict(case, ctx)
@@ -162,29 +182,22 @@ def create_method_template(destination, *, name="my_method"):
     """Create a standalone, runnable non-LLM starter; never overwrite a file."""
     path = Path(destination)
     path.parent.mkdir(parents=True, exist_ok=True)
-    source = """from easyattrib import Prediction
-
-
-class MyMethod:
-    # Demonstration policy only. Replace predict with your research algorithm.
-    name = NAME
-    version = "1"
-
-    def __init__(self, offset=0):
-        if type(offset) is not int or offset < 0:
-            raise ValueError("offset must be a nonnegative integer")
-        self.offset = offset
-
-    def configuration(self):
-        return {"offset": self.offset, "policy": "demonstration-event-selection"}
-
-    def predict(self, case, ctx):
-        events = [e for e in case.events if e.attributable]
-        if self.offset >= len(events):
-            return Prediction.abstain("No candidate at configured offset")
-        event = events[self.offset]
-        return Prediction(event.actor, event.id, "Demonstration selection; not an LLM attribution.")
-""".replace("NAME", repr(name))
+    source = (
+        "from easyattrib import Prediction\n\n\nclass MyMethod:\n    # "
+        "Demonstration policy only. Replace predict with your research "
+        'algorithm.\n    name = NAME\n    version = "1"\n\n    def '
+        "__init__(self, offset=0):\n        if type(offset) is not int or "
+        'offset < 0:\n            raise ValueError("offset must be a '
+        'nonnegative integer")\n        self.offset = offset\n\n    def '
+        'configuration(self):\n        return {"offset": self.offset, '
+        '"policy": "demonstration-event-selection"}\n\n    def '
+        "predict(self, case, ctx):\n        events = [e for e in case.events "
+        "if e.attributable]\n        if self.offset >= len(events):\n        "
+        '    return Prediction.abstain("No candidate at configured '
+        'offset")\n        event = events[self.offset]\n        return '
+        'Prediction(event.actor, event.id, "Demonstration selection; not an '
+        'LLM attribution.")\n'
+    ).replace("NAME", repr(name))
     with path.open("x", encoding="utf-8", newline="\n") as stream:
         stream.write(source)
     return path
@@ -205,8 +218,8 @@ def _license_path(filename):
 
 def export_baseline(method, destination, *, name=None):
     """Export editable algorithm sources and prompts as an importable package."""
-    from .methods import get_method
     from .experiment import implementation_identity
+    from .methods import get_method
 
     method = get_method(method) if isinstance(method, str) else method
     from .methods import _builtin_name
@@ -215,7 +228,8 @@ def export_baseline(method, destination, *, name=None):
     echo = builtin == "echo"
     if builtin is None:
         raise ValueError(
-            "Export supports shipped baselines; distribute custom methods from their own source"
+            "Export supports shipped baselines; distribute custom methods "
+            "from their own source"
         )
     target = Path(destination)
     identity = implementation_identity(method)
@@ -232,16 +246,21 @@ def export_baseline(method, destination, *, name=None):
         if not echo:
             for module in ("schema", "models", "method_support"):
                 text = text.replace(
-                    "from ." + module + " import", "from easyattrib." + module + " import"
+                    "from ." + module + " import",
+                    "from easyattrib." + module + " import",
                 )
-        dest = "algorithm.py" if path.name in {"__init__.py", "methods.py"} else path.name
+        dest = (
+            "algorithm.py" if path.name in {"__init__.py", "methods.py"} else path.name
+        )
         (target / dest).write_text(text, encoding="utf-8")
     for path in license_paths:
         shutil.copyfile(path, target / path.name)
     if echo:
         shutil.copyfile(_license_path("ECHO-NOTICE.txt"), target / "ECHO-NOTICE.txt")
     parameters = {
-        k: v for k, v in asdict(method).items() if k not in {"prompts", "origin", "name", "version"}
+        k: v
+        for k, v in asdict(method).items()
+        if k not in {"prompts", "origin", "name", "version"}
     }
     config = {
         "name": name or method.name + "-exported",
@@ -253,27 +272,37 @@ def export_baseline(method, destination, *, name=None):
         json.dumps(config, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     (target / "prompts.json").write_text(
-        json.dumps(method.prompt_templates(), ensure_ascii=False, indent=2), encoding="utf-8"
+        json.dumps(method.prompt_templates(), ensure_ascii=False, indent=2),
+        encoding="utf-8",
     )
     (target / "__init__.py").write_text(
-        "from pathlib import Path\nimport json\n"
+        "from pathlib import Path\nimport "
+        "json\n"
         f"from .algorithm import {type(method).__name__}\n\n"
         "def Method(**overrides):\n"
         "    root = Path(__file__).parent\n"
-        '    settings = json.loads((root/"settings.json").read_text(encoding="utf-8-sig"))\n'
-        '    settings["prompts"] = json.loads((root/"prompts.json").read_text(encoding="utf-8-sig"))\n'
+        '    settings = json.loads((root/"sett'
+        'ings.json").read_text(encod'
+        'ing="utf-8-sig"))\n'
+        '    settings["prompts"] = '
+        'json.loads((root/"prompts.json").rea'
+        'd_text(encoding="utf-8-sig"))\n'
         "    settings.update(overrides)\n"
         f"    return {type(method).__name__}(**settings)\n",
         encoding="utf-8",
     )
     (target / "requirements.txt").write_text("easyattrib>=0.2,<0.3\n", encoding="utf-8")
     (target / "README.md").write_text(
-        "# Editable method export\n\n"
-        "Edit algorithm.py and its sibling modules for algorithm changes. Edit prompts.json for prompts; "
-        "edit settings.json for parameters. Keep the origin and license notices.\n\n"
-        'Install requirements.txt. Load with load_method("./this-directory:Method", base_dir=...). '
-        "Run validate_method with your own scripted responses before real API experiments. "
-        "This package depends on public EasyAttrib contracts, not on its Runner.\n",
+        (
+            "# Editable method export\n\nEdit algorithm.py and its sibling "
+            "modules for algorithm changes. Edit prompts.json for prompts; edit "
+            "settings.json for parameters. Keep the origin and license notices.\n"
+            "\nInstall requirements.txt. Load with "
+            'load_method("./this-directory:Method", base_dir=...). Run '
+            "validate_method with your own scripted responses before real API "
+            "experiments. This package depends on public EasyAttrib contracts, "
+            "not on its Runner.\n"
+        ),
         encoding="utf-8",
     )
     return target

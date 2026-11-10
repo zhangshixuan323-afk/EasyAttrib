@@ -67,3 +67,18 @@ Initial dataset downloads and real model calls require network access. Start wit
 You can change prompts or add a custom method. Inspect predictions, model calls, and scores in the run directory.
 
 Use a new run directory after upgrading the package. To resume an old experiment, keep its original package version, configuration, and required source files.
+
+## Development checks
+
+Install the development dependencies before running the offline tests:
+
+```sh
+python -m pip install -e ".[dev]"
+python -m ruff check .
+python -m ruff format --check .
+python -B tools/run_tests.py
+```
+
+The tests retain the unittest runner and use pytest assertions and exception
+checks. The checksum-pinned upstream fixture is stored as `.py.txt` test data;
+its original bytes are verified by the tests.

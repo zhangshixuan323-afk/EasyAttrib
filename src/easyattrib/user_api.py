@@ -1,6 +1,7 @@
 """Small user-facing entry points, sharing the existing experiment kernel."""
 
 from pathlib import Path
+
 from .experiment import Experiment
 from .methods import get_method
 
@@ -24,8 +25,10 @@ def status(root="runs", *, run=None, display=True):
     return [Experiment.open(folder).status(display=display) for folder in folders]
 
 
-def resume(run=None, *, root="runs", retry_failed=False, replay_uncertain=False, progress=True):
-    """Resume a named run below root, or resume(root='/absolute/run/path')."""
+def resume(
+    run=None, *, root="runs", retry_failed=False, replay_uncertain=False, progress=True
+):
+    """Resume a named run below the root or reopen the root directory itself."""
     path = Path(root) if run is None else Path(root) / run
     return Experiment.open(path).resume(
         retry_failed=retry_failed, replay_uncertain=replay_uncertain, progress=progress
@@ -33,7 +36,7 @@ def resume(run=None, *, root="runs", retry_failed=False, replay_uncertain=False,
 
 
 def export_prompts(method, directory):
-    """Export all effective prompt slots, including the full user instruction template."""
+    """Export every effective prompt slot and the full user instructions."""
     method = get_method(method) if isinstance(method, str) else method
     destination = Path(directory)
     destination.mkdir(parents=True, exist_ok=False)
@@ -65,7 +68,11 @@ def create_project(directory):
         "parameters": {"max_tokens": 20000},
     }
     baseline = {
-        "dataset": {"name": "whowhen", "limit": "full", "cache_dir": "./.cache/datasets"},
+        "dataset": {
+            "name": "whowhen",
+            "limit": "full",
+            "cache_dir": "./.cache/datasets",
+        },
         "method": "all_at_once",
         "model": "./backbone.yaml",
         "task": {"reveal_answer": False, "step_tolerance": 0},
@@ -89,25 +96,33 @@ def create_project(directory):
         ("baseline.yaml", baseline),
         ("modified.yaml", modified),
     ):
-        (root / filename).write_text(yaml.safe_dump(value, sort_keys=False), encoding="utf-8")
+        (root / filename).write_text(
+            yaml.safe_dump(value, sort_keys=False), encoding="utf-8"
+        )
     export_prompts("all_at_once", root / "prompts/all_at_once")
     (root / "run.py").write_text(
-        "from pathlib import Path\nfrom easyattrib import Experiment\n\n"
-        'if __name__ == "__main__":\n'
-        '    experiment = Experiment.from_config(Path(__file__).with_name("baseline.yaml"))\n'
-        '    experiment.run(resume="auto")\n',
+        (
+            "from pathlib import Path\nfrom easyattrib import Experiment\n\nif "
+            '__name__ == "__main__":\n    experiment = '
+            'Experiment.from_config(Path(__file__).with_name("baseline.yaml"))'
+            '\n    experiment.run(resume="auto")\n'
+        ),
         encoding="utf-8",
     )
     (root / "status.py").write_text(
-        "from pathlib import Path\nfrom easyattrib import status\n\n"
-        'if __name__ == "__main__":\n'
-        '    status(root=Path(__file__).with_name("runs"))\n',
+        (
+            "from pathlib import Path\nfrom easyattrib import status\n\nif "
+            '__name__ == "__main__":\n    status(root=Path(__file__).with_name('
+            '"runs"))\n'
+        ),
         encoding="utf-8",
     )
     (root / "resume.py").write_text(
-        "from pathlib import Path\nfrom easyattrib import resume\n\n"
-        'if __name__ == "__main__":\n'
-        '    resume("baseline", root=Path(__file__).with_name("runs"))\n',
+        (
+            "from pathlib import Path\nfrom easyattrib import resume\n\nif "
+            '__name__ == "__main__":\n    resume("baseline", '
+            'root=Path(__file__).with_name("runs"))\n'
+        ),
         encoding="utf-8",
     )
     (root / ".gitignore").write_text(

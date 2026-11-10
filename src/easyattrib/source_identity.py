@@ -18,8 +18,14 @@ def local_sources(source: Path, *, explicit: bool = False) -> list[Path]:
     def module_files(base: Path, name: str) -> list[Path]:
         parts = name.split(".") if name else []
         paths = [base.joinpath(*parts).with_suffix(".py")] if parts else []
-        paths += [base.joinpath(*parts[:i], "__init__.py") for i in range(1, len(parts) + 1)]
-        return [p.resolve() for p in paths if p.is_file() and p.resolve().is_relative_to(root)]
+        paths += [
+            base.joinpath(*parts[:i], "__init__.py") for i in range(1, len(parts) + 1)
+        ]
+        return [
+            p.resolve()
+            for p in paths
+            if p.is_file() and p.resolve().is_relative_to(root)
+        ]
 
     while pending:
         path = pending.pop()
@@ -38,7 +44,9 @@ def local_sources(source: Path, *, explicit: bool = False) -> list[Path]:
             elif isinstance(node, ast.ImportFrom):
                 if node.module == "importlib":
                     dynamic_names.update(
-                        a.asname or a.name for a in node.names if a.name == "import_module"
+                        a.asname or a.name
+                        for a in node.names
+                        if a.name == "import_module"
                     )
                 base = path.parent if node.level else root
                 for _ in range(max(0, node.level - 1)):
@@ -48,7 +56,9 @@ def local_sources(source: Path, *, explicit: bool = False) -> list[Path]:
                 for alias in node.names:
                     if alias.name != "*":
                         pending.extend(
-                            module_files(base, ".".join(filter(None, (prefix, alias.name))))
+                            module_files(
+                                base, ".".join(filter(None, (prefix, alias.name)))
+                            )
                         )
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call):
@@ -75,6 +85,8 @@ def local_sources(source: Path, *, explicit: bool = False) -> list[Path]:
                 pending.extend(module_files(root, target.value))
             elif not explicit:
                 raise ValueError(
-                    f"Computed/relative dynamic import in {path.name}; declare source_files()"
+                    "Computed/relative dynamic import in "
+                    f"{path.name}"
+                    "; declare source_files()"
                 )
     return sorted(seen)

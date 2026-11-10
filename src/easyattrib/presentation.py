@@ -2,11 +2,11 @@
 
 from rich.console import Console
 from rich.progress import (
+    BarColumn,
     Progress,
     SpinnerColumn,
-    TextColumn,
-    BarColumn,
     TaskProgressColumn,
+    TextColumn,
     TimeElapsedColumn,
 )
 
@@ -14,16 +14,25 @@ console = Console(highlight=False)
 
 
 def line(label, value):
+    """Print one labeled status value to the console."""
     console.print(f"{label}: {value}", markup=False)
 
 
 def show_status(state):
+    """Display run progress, outcomes, and usage in the console."""
     line("Experiment", state.get("output"))
     line("Status", state["state"])
     if "total_samples" in state:
         line(
             "Progress",
-            f"{state['progress_percent']:.1f}% ({state['recorded_samples']}/{state['total_samples']})",
+            (
+                f"{state['progress_percent']:.1f}"
+                "% ("
+                f"{state['recorded_samples']}"
+                "/"
+                f"{state['total_samples']}"
+                ")"
+            ),
         )
         for key in (
             "successful_samples",
@@ -37,7 +46,10 @@ def show_status(state):
 
 
 class RunProgress:
+    """Render a live console display for experiment execution."""
+
     def __init__(self):
+        """Start a console progress display for the current experiment."""
         self.progress = Progress(
             SpinnerColumn(),
             TextColumn("{task.description}"),
@@ -52,15 +64,18 @@ class RunProgress:
         self.task = self.progress.add_task("Evaluating", total=1)
 
     def update(self, state):
+        """Refresh the progress display from the latest execution state."""
         self.progress.update(
             self.task, total=state["total_samples"], completed=state["recorded_samples"]
         )
 
     def close(self):
+        """Stop the live progress display and release its console resources."""
         self.progress.stop()
 
 
 def show_result(result, state, report):
+    """Display the completed attempt and the location of its report."""
     show_status(state)
     for row in result.table():
         line("Repeat", row["repeat"] + 1)
@@ -80,25 +95,26 @@ def show_result(result, state, report):
         )
         if row["step_tolerance"] not in {0, 1, 3, 5}:
             line(
-                f"Step accuracy +/-{row['step_tolerance']}", f"{row['step_within_k_accuracy']:.2%}"
+                f"Step accuracy +/-{row['step_tolerance']}",
+                f"{row['step_within_k_accuracy']:.2%}",
             )
     line("Report", report)
     if state["failed_samples"]:
         console.print(
-            "Some samples failed. Inspect the report for errors; progress is not accuracy."
+            "Some samples failed. Inspect the report for errors; progress is "
+            "not accuracy."
         )
 
 
 def banner():
+    """Print the command-line application banner."""
     console.print(
-        r"""
-  _____                 _   _   _        _ _
- | ____|__ _ ___ _   _  / \ | |_| |_ _ __(_) |__
- |  _| / _` / __| | | |/ _ \| __| __| '__| | '_ \
- | |__| (_| \__ \ |_| / ___ \ |_| |_| |  | | |_) |
- |_____\__,_|___/\__, /_/   \_\__|\__|_|  |_|_.__/
-                 |___/
-            Agent Failure Attribution
-""",
+        (
+            "\n  _____                 _   _   _        _ _\n | ____|__ _ ___ _  "
+            " _  / \\ | |_| |_ _ __(_) |__\n |  _| / _` / __| | | |/ _ \\| __| "
+            "__| '__| | '_ \\\n | |__| (_| \\__ \\ |_| / ___ \\ |_| |_| |  | | "
+            "|_) |\n |_____\\__,_|___/\\__, /_/   \\_\\__|\\__|_|  |_|_.__/\n    "
+            "             |___/\n            Agent Failure Attribution\n"
+        ),
         markup=False,
     )

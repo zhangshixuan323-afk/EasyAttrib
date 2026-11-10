@@ -13,6 +13,7 @@ from .task import SingleErrorTask
 
 
 def read_recipe(path):
+    """Load a reproduction recipe and resolve its referenced configuration paths."""
     recipe = json.loads(Path(path).read_text(encoding="utf-8"))
     catalog = _catalog()
     expected = recipe["dataset"]
@@ -30,7 +31,10 @@ def read_recipe(path):
 
 
 def run_recipe(recipe_path, output, *, cache_dir=None, resume=False):
-    """Run the selected real model. Invoking this function may incur provider charges."""
+    """Run the selected real model.
+
+    This may incur charges from the configured model provider.
+    """
     recipe = read_recipe(recipe_path)
     # Validate components before downloading the pinned dataset.
     method = get_method(recipe["method"])
@@ -44,21 +48,29 @@ def run_recipe(recipe_path, output, *, cache_dir=None, resume=False):
         verify_recipe_run(recipe, result)
         result = Experiment.open(output).resume()
     else:
-        data = prepare_dataset("whowhen", subset=recipe["dataset"]["subset"], cache_dir=cache_dir)
-        result = Experiment(data, method, model, task=task, **recipe["experiment"]).run(output)
+        data = prepare_dataset(
+            "whowhen", subset=recipe["dataset"]["subset"], cache_dir=cache_dir
+        )
+        result = Experiment(data, method, model, task=task, **recipe["experiment"]).run(
+            output
+        )
     reference_table(recipe_path, result, Path(output) / "reference-comparison.csv")
     result.save_html(Path(output) / "analysis.html")
     return result
 
 
 def verify_recipe_run(recipe, result):
+    """Check that a recorded run matches the reproduction recipe."""
     protocol = result.run["protocol"]
     provenance = result.run["dataset_provenance"]
-    expected_files = {k.removeprefix("Who&When/"): v for k, v in recipe["dataset"]["files"].items()}
+    expected_files = {
+        k.removeprefix("Who&When/"): v for k, v in recipe["dataset"]["files"].items()
+    }
     if (
         protocol["dataset"] != recipe["dataset"]["name"]
         or provenance.get("files") != expected_files
-        or provenance.get("preparation", {}).get("revision") != recipe["dataset"]["revision"]
+        or provenance.get("preparation", {}).get("revision")
+        != recipe["dataset"]["revision"]
         or protocol["sample_ids"] != provenance.get("selected_sample_ids")
         or protocol["task"] != recipe["task"]
         or digest(protocol["model"])
@@ -67,10 +79,13 @@ def verify_recipe_run(recipe, result):
         or any(protocol[k] != recipe["experiment"][k] for k in ("seed", "repeats"))
         or result.run["retries"] != recipe["experiment"]["retries"]
     ):
-        raise ValueError("Run does not match recipe data, method, model or scoring conditions")
+        raise ValueError(
+            "Run does not match recipe data, method, model or scoring conditions"
+        )
 
 
 def reference_table(recipe_path, result=None, output=None):
+    """Compare measured attribution metrics with the recipe's published values."""
     if result is None:
         return _reference_table(recipe_path, output=output)
     result = result if isinstance(result, Results) else Results(result)
@@ -93,7 +108,11 @@ def _reference_table(recipe_path, result=None, output=None):
         measured = result.table()
     rows = []
     for metric, value in recipe["reference"]["metrics"].items():
-        actual = None if measured is None else sum(r[metric] for r in measured) / len(measured)
+        actual = (
+            None
+            if measured is None
+            else sum(r[metric] for r in measured) / len(measured)
+        )
         rows.append(
             {
                 "metric": metric,

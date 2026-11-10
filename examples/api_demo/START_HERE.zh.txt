@@ -1,0 +1,89 @@
+EasyAttrib 0.1.5：同事真实 API 体验包
+
+这个包不使用 mock 或合成数据。每次由你选择一个实验，只评测一个真实样本。
+不要把目录中的所有配置一次性运行。它们是可选步骤。
+本包只验证操作和 API 兼容性，不用单个样本宣称方法优劣。
+
+1. 安装一次
+
+需要 Python 3.11+。打开终端，进入解压后的 easyattrib-api-demo-0.1.5 文件夹：
+
+    python -m pip install easyattrib-0.1.5-py3-none-any.whl
+
+不需要 Git。ECHO 已包含。pip 联网安装必要依赖，不要求虚拟环境。
+安装和运行始终使用同一个 python。
+
+2. 只填写一份 backbone.yaml
+
+本包预填 DeepSeek 官方地址和模型标识。填写自己的 api_key。
+其他平台需改 model 和 base_url；不支持 DeepSeek 开关的平台将 thinking 改为 auto。
+本包为首次体验显式使用 thinking: disabled、max_tokens: 20000。
+密钥只在本地填写。不要分享填写过密钥的 backbone.yaml。
+
+3. 最短体验：三次实验
+
+第一次：保持 run.py 中 CONFIG = "01-baseline.yaml"，运行：
+
+    python run.py
+
+包会自动下载一个 Who&When 样本，真实调用 all-at-once。
+结果在 runs/01-baseline/reports。终端显示指标和报告位置。
+
+第二次：修改 prompts/all_at_once/user.txt，例如增加：
+    Distinguish the root cause from later symptoms.
+不要删掉模板变量和输出格式要求。
+将 run.py 中 CONFIG 改为 "02-prompt.yaml"，再运行 python run.py。
+它使用同一条 Who&When 样本和同一模型。比较：
+
+    python compare.py
+
+得到 comparison.csv 和 comparison.md。比较本身不调用 API。
+
+第三次：将 CONFIG 改为 "03-tracertraj.yaml"，再运行 python run.py。
+它自动准备 TracerTraj，只评测一条。首次下载约 24 MB 归档。
+这一步是换数据集体验，不能与 Who&When 的结果直接作同协议比较。
+
+三次都是单样本 all-at-once，正常无失败时共三次模型请求。
+配置显式 retries=0，避免演示中自动重试。服务仍可能计费失败请求。
+真实价格取决于模型、输入长度、输出长度和缓存。工具包没有预算控制。
+
+4. 查看进度、开销和恢复
+
+    python status.py
+    python usage.py
+
+这些操作不调用模型。usage 显示 token 和模型调用耗时；金额未知时显示 Unknown。
+最终账单以服务商为准。
+
+Ctrl+C 后保持配置、prompt 和代码不变，再运行同一份 run.py 自动恢复。
+已完成的实验直接返回已有结果，不重复购买响应。
+一个样本通常只有 0% 和 100%。需要观察中间百分比，可另建配置，把 limit 改为 5，output 换新目录；会增加请求。
+不要为了演示断点而修改正在恢复的实验配置。
+不确定请求需要先检查；确认接受可能重复费用后，才在 resume.py 中指定 RUN 并设置 REPLAY_UNCERTAIN=True。
+
+5. 其余功能按需体验
+
+- python options.py：查看所有配置选项，不调用 API。
+- python check_config.py：检查所选配置和方法契约，可准备数据，但不调用模型。
+- 04-custom-method.yaml：运行本包 custom_method.py。它仍调用真实模型；这是扩展示例，不是新的已发表 baseline。
+- python export_method.py：导出完整 all-at-once 源码，不调用 API。
+  编辑 exported_method 后，选择 05-exported.yaml 测试。首次测试应先保持导出代码不变。
+- python prepare_custom_benchmark.py：把一个真实 Who&When 样本转换为本地 benchmark.json，不调用模型。
+  python run_custom_benchmark.py：通过自己的数据转换代码评测它，正常发送一次真实模型请求。
+  该数据仍来源于 Who&When，不应宣称为独立新 benchmark。接入自己的数据时替换 benchmark.json 并更新数据名、来源和版本。
+
+可选方法配置：optional-random、optional-step_by_step、optional-binary_search、optional-a2p、optional-echo。
+选择时把 run.py 的 CONFIG 改为对应 .yaml 文件名。
+random 不调用模型；A2P 通常一次；ECHO 默认六次；逐步与二分方法的调用数随轨迹变化。
+它们都使用同一条真实 Who&When 样本，不自动跑全量。
+optional-traceelephant.yaml 可体验第三个数据集，但首次归档约 597 MB。需要时再运行。
+
+6. 修改规则
+
+同一次实验的恢复：保持配置和代码不变。
+改变 prompt、参数、数据或算法的新实验：使用新 output。
+package 0.1.5 不包含并发、CLI、Web UI、本地权重推理或自动金额计算。
+完整说明在 docs/user-guide.zh.md；英文版在 docs/user-guide.en.md；函数说明在 docs/api-reference.md。
+
+本 demo 的代码和配置已按发布 wheel 做静态检查。发布者没有代替你执行真实模型请求。
+请在自己的账号上从第一条样本开始验证。

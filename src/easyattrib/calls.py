@@ -1,17 +1,19 @@
-"""Run-scoped request ledger. Separate repeats and repeated identical prompts stay independent."""
+"""Keep independent call records for repeats and identical model requests."""
 
-from dataclasses import asdict
-from collections import defaultdict
 import random
 import time
+from collections import defaultdict
+from dataclasses import asdict
+
 from .models import ModelError, ModelResponse, ParseError, UncertainCall
 from .storage import append_jsonl, digest, read_jsonl
 
 
 class CallLedger:
-    """One in-memory index per active run; the append-only file remains authoritative."""
+    """Index calls in memory while retaining the append-only log as authority."""
 
     def __init__(self, path):
+        """Load prior call records and build the replay index."""
         self.path = path
         self.by_call = defaultdict(list)
         self.completed_responses = 0
@@ -21,9 +23,11 @@ class CallLedger:
 
     @staticmethod
     def uncertain(record):
+        """Return whether a recorded request has an unconfirmed completion."""
         return record["state"] == "started" or record.get("uncertain", False)
 
     def remember(self, record):
+        """Index a call record for replay and recovery decisions."""
         history = self.by_call[record["call_id"]]
         if history:
             self.unconfirmed_requests -= int(self.uncertain(history[-1]))
@@ -32,11 +36,14 @@ class CallLedger:
         self.unconfirmed_requests += int(self.uncertain(record))
 
     def append(self, record):
+        """Persist a call record and update the in-memory replay index."""
         append_jsonl(self.path, record)
         self.remember(record)
 
 
 class CallContext:
+    """Record model calls and replay completed responses during recovery."""
+
     def __init__(
         self,
         model,
@@ -49,6 +56,7 @@ class CallContext:
         replay_uncertain=False,
         ledger=None,
     ):
+        """Bind the model, call ledger, sample seed, and recovery policy."""
         self.model, self.path, self.sample_id = model, path, sample_id
         self.rng = random.Random(seed)
         self.index = 0
@@ -57,6 +65,7 @@ class CallContext:
         self.ledger = ledger if ledger is not None else CallLedger(path)
 
     def chat(self, messages, **parameters):
+        """Submit chat messages and return the response text."""
         index = self.index
         self.index += 1
         call_id = f"{self.sample_id}:{index}"
@@ -75,7 +84,10 @@ class CallContext:
             uncertain = last["state"] == "started" or last.get("uncertain", False)
             if uncertain and not self.replay_uncertain:
                 raise UncertainCall(
-                    "Previous request completion is unknown; explicitly allow a new attempt",
+                    (
+                        "Previous request completion is unknown; explicitly "
+                        "allow a new attempt"
+                    ),
                     uncertain=True,
                 )
             if not uncertain and not self.retry_failed:
@@ -126,7 +138,9 @@ class CallContext:
                         "uncertain": True,
                     }
                 )
-                raise ModelError("Model exception; completion unknown", uncertain=True) from None
+                raise ModelError(
+                    "Model exception; completion unknown", uncertain=True
+                ) from None
             self._write(
                 {
                     **base,
@@ -146,7 +160,9 @@ class CallContext:
         choices = response.raw.get("choices") or []
         if choices and choices[0].get("finish_reason") not in (None, "stop"):
             raise ParseError(
-                f"Incomplete model completion (finish_reason={choices[0].get('finish_reason')}); raw response retained"
+                "Incomplete model completion (finish_reason="
+                f"{choices[0].get('finish_reason')}"
+                "); raw response retained"
             )
         if not isinstance(response.text, str) or not response.text.strip():
             raise ParseError("Empty or non-text completion; raw response retained")

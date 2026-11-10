@@ -1,13 +1,15 @@
 """Run a configuration through the installed EasyAttrib public API."""
-import json
-from pathlib import Path
+
 import sys
+
 from easyattrib import configure_experiment
 
 if __name__ == "__main__":
     try:
         if len(sys.argv) != 2:
-            raise SystemExit("Usage: python examples/configured_run.py configs/experiment.json")
+            raise SystemExit(
+                "Usage: python examples/configured_run.py configs/experiment.json"
+            )
         config = sys.argv[1]
         job = configure_experiment(config)
         result = job.run()
@@ -15,4 +17,4 @@ if __name__ == "__main__":
             raise SystemExit(2)
     except KeyboardInterrupt:
         print("\nInterrupted. Keep settings and output; set resume=true to continue.")
-        raise SystemExit(130)
+        raise SystemExit(130) from None
