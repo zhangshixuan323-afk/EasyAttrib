@@ -10,9 +10,10 @@ import sys
 from contextlib import suppress
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Any
 
 from .contracts import check_method, check_task
-from .schema import Prediction
+from .schema import Dataset, Method, Model, Prediction
 from .storage import digest
 
 _CREDENTIAL_WORDS = (
@@ -63,6 +64,8 @@ def _import_entry(entry, base_dir, kind):
             path,
             submodule_search_locations=[str(path.parent)] if package else None,
         )
+        if spec is None:
+            raise ValueError("Cannot load factory module")
         module = importlib.util.module_from_spec(spec)
         sys.modules[module_name] = module
         try:
@@ -96,7 +99,7 @@ def _remember(obj, recipe):
         object.__setattr__(obj, "_easyattrib_loader", recipe)
 
 
-def factory_sources(factory):
+def factory_sources(factory) -> dict[str, str]:
     """Hash the source files that define a factory, using the method rules.
 
     A factory inside a package hashes the package tree. A standalone module
@@ -117,7 +120,7 @@ def factory_sources(factory):
     return source_hashes(source)
 
 
-def load_method(entry, *, parameters=None, base_dir=None):
+def load_method(entry, *, parameters=None, base_dir=None) -> Method:
     """Load module:factory, file.py:factory, or package-directory:factory.
 
     Executes trusted Python code. Relative paths require base_dir. Imported
@@ -137,7 +140,7 @@ def load_method(entry, *, parameters=None, base_dir=None):
     return method
 
 
-def load_dataset(entry, *, path=None, parameters=None, base_dir=None):
+def load_dataset(entry, *, path=None, parameters=None, base_dir=None) -> Dataset:
     """Load a user dataset from module:factory or file.py:factory.
 
     The factory receives ``path=`` (when given) and the parameters as keyword
@@ -195,7 +198,7 @@ def load_dataset(entry, *, path=None, parameters=None, base_dir=None):
     return dataset
 
 
-def load_model(entry, *, parameters=None, base_dir=None):
+def load_model(entry, *, parameters=None, base_dir=None) -> Model:
     """Load a user model transport from module:factory or file.py:factory.
 
     The factory receives the parameters as keyword arguments. The model must
@@ -249,7 +252,7 @@ class ValidationReport:
     samples: list = field(default_factory=list)
     calls: list = field(default_factory=list)
 
-    def as_dict(self):
+    def as_dict(self) -> dict[str, Any]:
         """Return the validation result as a JSON-compatible dictionary."""
         return asdict(self)
 
@@ -261,7 +264,7 @@ class _ValidationContext:
         self.calls = []
         self.max_calls = max_calls
 
-    def chat(self, messages, **parameters):
+    def chat(self, messages, **parameters) -> str:
         if len(self.calls) >= self.max_calls:
             raise ValueError("Offline validation call limit exceeded")
         if (
@@ -296,7 +299,7 @@ def validate_method(
     seed=0,
     max_calls=1000,
     actor_aliases=None,
-):
+) -> ValidationReport:
     """Validate trusted code offline using caller-supplied responses.
 
     responses maps case IDs to response lists. This is not a sandbox or a quality
@@ -335,7 +338,7 @@ def validate_method(
     return report
 
 
-def create_method_template(destination, *, name="my_method"):
+def create_method_template(destination, *, name="my_method") -> Path:
     """Create a standalone, runnable non-LLM starter; never overwrite a file."""
     path = Path(destination)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -369,11 +372,11 @@ def _license_path(filename):
     dist = distribution("easyattrib")
     for item in dist.files or []:
         if str(item).replace("\\", "/").endswith("/licenses/" + filename):
-            return Path(dist.locate_file(item))
+            return Path(str(dist.locate_file(item)))
     raise FileNotFoundError(f"Installed distribution is missing {filename}")
 
 
-def export_baseline(method, destination, *, name=None):
+def export_baseline(method, destination, *, name=None) -> Path:
     """Export editable algorithm sources and prompts as an importable package."""
     from .experiment import implementation_identity
     from .methods import get_method

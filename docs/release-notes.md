@@ -120,3 +120,16 @@ Ruff format/lint, six-file mypy implementation/caller checks, isolated installat
 of the actual release wheel, and the README quickstart. The release guard also
 rejected the historical 0.1.9 wheel. Linux and other Python versions remain covered
 by the configured CI matrix; this local check does not assert a remote CI result.
+
+
+## Development and release verification
+
+Pushes and pull requests build the current source wheel and check it with
+`python tools/verify_release.py --development`. This checks the source version,
+package contents and licenses in `dist/`; it does not require a published release.
+Installation checks use that development wheel.
+
+Version tags (`vX.Y.Z`) additionally run the strict release verification. The tag
+must match `pyproject.toml`, and `releases/vX.Y.Z` must contain the matching wheel,
+delivery archive and checksums, with README links to that release. Run
+`python tools/verify_release.py --install --allow-index` to check release artifacts.

@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import os
 import subprocess
 import sys
 import zipfile
@@ -53,6 +54,9 @@ def verify_release() -> None:
     version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))[
         "project"
     ]["version"]
+    tag = os.environ.get("GITHUB_REF", "")
+    if tag.startswith("refs/tags/") and tag != f"refs/tags/v{version}":
+        raise ValueError("Release tag must match the source version")
     directory = ROOT / "releases" / f"v{version}"
     wheel = directory / f"easyattrib-{version}-py3-none-any.whl"
     bundle = directory / f"easyattrib-{version}-delivery.zip"
@@ -108,8 +112,22 @@ if __name__ == "__main__":
         action="store_true",
         help="Allow dependency downloads for installation checks",
     )
+    parser.add_argument(
+        "--development",
+        action="store_true",
+        help="Verify dist wheel against current source",
+    )
     args = parser.parse_args()
-    verify_release()
+    if args.development:
+        if args.install:
+            parser.error("Use verify_install.py for development installation checks")
+        version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))[
+            "project"
+        ]["version"]
+        verify_wheel(ROOT / "dist" / f"easyattrib-{version}-py3-none-any.whl", version)
+        print(f"Verified development wheel {version}")
+    else:
+        verify_release()
     if args.install:
         version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))[
             "project"

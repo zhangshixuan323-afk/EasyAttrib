@@ -170,10 +170,12 @@ class OpenAICompatibleModel:
         key = self.credential()
         if isinstance(value, str):
             return value.replace(key, "[REDACTED]") if key else value
+        if isinstance(value, tuple):
+            return tuple(self.redact(x) for x in value)
         if isinstance(value, list):
             return [self.redact(x) for x in value]
         if isinstance(value, dict):
-            return {k: self.redact(v) for k, v in value.items()}
+            return {self.redact(k): self.redact(v) for k, v in value.items()}
         return value
 
     def complete(self, messages, **overrides):

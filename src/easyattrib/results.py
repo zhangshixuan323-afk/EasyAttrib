@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import csv
 import json
+import os
+import tempfile
 from collections.abc import Iterable
 from datetime import datetime, timezone
 from pathlib import Path
@@ -238,26 +240,41 @@ def compare(
 def export(rows: list[dict[str, Any]], path: str | Path) -> None:
     """Write result rows as CSV or Markdown according to the file extension."""
     path = Path(path)
+    if path.suffix.lower() not in {".csv", ".md"}:
+        raise ValueError("Report extension must be .csv or .md")
+    if not rows:
+        raise ValueError("Report rows must not be empty")
     path.parent.mkdir(parents=True, exist_ok=True)
     keys = list(rows[0])
-    with path.open("w", encoding="utf-8", newline="") as f:
-        if path.suffix.lower() == ".csv":
-            writer = csv.DictWriter(f, fieldnames=keys)
-            writer.writeheader()
-            writer.writerows(rows)
-        elif path.suffix.lower() == ".md":
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", newline="", dir=path.parent, delete=False
+        ) as f:
+            temporary = Path(f.name)
+            if path.suffix.lower() == ".csv":
+                writer = csv.DictWriter(f, fieldnames=keys)
+                writer.writeheader()
+                writer.writerows(rows)
+            elif path.suffix.lower() == ".md":
 
-            def cell(value: Any) -> str:
-                return str(value).replace("|", "\\|").replace("\n", " ")
+                def cell(value: Any) -> str:
+                    return str(value).replace("|", "\\|").replace("\n", " ")
 
-            f.write(
-                "| "
-                + " | ".join(keys)
-                + " |\n| "
-                + " | ".join("---" for _ in keys)
-                + " |\n"
-            )
-            for row in rows:
-                f.write("| " + " | ".join(cell(row[k]) for k in keys) + " |\n")
-        else:
-            raise ValueError("Report extension must be .csv or .md")
+                f.write(
+                    "| "
+                    + " | ".join(keys)
+                    + " |\n| "
+                    + " | ".join("---" for _ in keys)
+                    + " |\n"
+                )
+                for row in rows:
+                    f.write("| " + " | ".join(cell(row[k]) for k in keys) + " |\n")
+            else:
+                raise ValueError("Report extension must be .csv or .md")
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)

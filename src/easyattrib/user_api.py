@@ -1,12 +1,14 @@
 """Small user-facing entry points, sharing the existing experiment kernel."""
 
 from pathlib import Path
+from typing import Any
 
 from .experiment import Experiment
 from .methods import get_method
+from .results import Results
 
 
-def status(root="runs", *, run=None, display=True):
+def status(root="runs", *, run=None, display=True) -> list[dict[str, Any]]:
     """Show one run, or list saved runs below root. Returns machine-readable states."""
     root = Path(root).resolve()
     folders = (
@@ -27,7 +29,7 @@ def status(root="runs", *, run=None, display=True):
 
 def resume(
     run=None, *, root="runs", retry_failed=False, replay_uncertain=False, progress=True
-):
+) -> Results:
     """Resume a named run below the root or reopen the root directory itself."""
     path = Path(root) if run is None else Path(root) / run
     return Experiment.open(path).resume(
@@ -35,7 +37,7 @@ def resume(
     )
 
 
-def export_prompts(method, directory):
+def export_prompts(method, directory) -> dict[str, str]:
     """Export every effective prompt slot and the full user instructions."""
     method = get_method(method) if isinstance(method, str) else method
     destination = Path(directory)
@@ -50,7 +52,7 @@ def export_prompts(method, directory):
     return result
 
 
-def create_project(directory):
+def create_project(directory) -> Path:
     """Create a self-contained user project. Never overwrite an existing directory."""
     import yaml
 
@@ -67,7 +69,7 @@ def create_project(directory):
         "timeout": 120,
         "parameters": {"max_tokens": 20000},
     }
-    baseline = {
+    baseline: dict[str, Any] = {
         "dataset": {
             "name": "whowhen",
             "limit": "full",
@@ -207,7 +209,7 @@ _DEMO_SAMPLES = (
 )
 
 
-def create_demo_project(directory):
+def create_demo_project(directory) -> Path:
     """Create an offline demo project. Never overwrite an existing directory.
 
     The project contains synthetic traces in the Who&When file format, a Mock
@@ -272,7 +274,7 @@ _EXTENSION_SAMPLES = [
 ]
 
 
-def create_extension_project(directory):
+def create_extension_project(directory) -> Path:
     """Create an offline extension project. Never overwrite an existing directory.
 
     The project loads a user dataset, a user method and a user model through

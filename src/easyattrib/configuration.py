@@ -4,6 +4,7 @@ import json
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, cast
 
 from .contracts import check_execution_options, check_method
 from .datasets import load_traceelephant, load_tracertraj, load_whowhen
@@ -11,11 +12,13 @@ from .development import load_method
 from .experiment import Experiment
 from .methods import get_method
 from .models import MockModel, OpenAICompatibleModel
+from .results import Results
 from .run_description import RunDescription
+from .schema import Dataset, Method
 from .task import SingleErrorTask
 
 
-def read_config(path):
+def read_config(path) -> dict[str, Any]:
     """Load a JSON or YAML experiment configuration from disk."""
     path = Path(path).resolve()
     text = path.read_text(encoding="utf-8-sig")
@@ -35,12 +38,12 @@ class ConfiguredExperiment:
     """Compatibility wrapper; prefer Experiment.from_config(...).run()."""
 
     experiment: Experiment
-    output: Path
+    output: Path | None
     resume: bool = False
     retry_failed: bool = False
     replay_uncertain: bool = False
 
-    def run(self):
+    def run(self) -> Results:
         """Execute the configured experiment with its selected recovery options."""
         return self.experiment.run(
             self.output,
@@ -50,7 +53,7 @@ class ConfiguredExperiment:
         )
 
 
-def configure_method(spec, *, base_dir):
+def configure_method(spec, *, base_dir) -> Method:
     """Construct a built-in or custom method relative to the configuration folder."""
     if isinstance(spec, str):
         return get_method(spec)
@@ -185,7 +188,7 @@ def _experiment_from_config(config, *, base_dir=None):
     return description.bind(experiment, output)
 
 
-def configure_task(config):
+def configure_task(config) -> SingleErrorTask:
     """Build the evaluation task from the task section of a configuration."""
     task_config = config.get("task", {})
     if not isinstance(task_config, dict):
@@ -199,7 +202,7 @@ def configure_task(config):
     return SingleErrorTask(**task_config)
 
 
-def configure_experiment(config, *, base_dir=None):
+def configure_experiment(config, *, base_dir=None) -> ConfiguredExperiment:
     """Compatibility adapter for callers using the mutable job wrapper."""
     experiment = Experiment.from_config(config, base_dir=base_dir)
     return ConfiguredExperiment(
@@ -207,7 +210,7 @@ def configure_experiment(config, *, base_dir=None):
     )
 
 
-def run_config(config, *, base_dir=None):
+def run_config(config, *, base_dir=None) -> Results:
     """Compatibility shortcut for Experiment.from_config(...).run()."""
     return Experiment.from_config(config, base_dir=base_dir).run()
 
@@ -278,7 +281,7 @@ def _check_dataset(source):
     return limit, ids
 
 
-def prepare_from_config(config, *, base_dir=None):
+def prepare_from_config(config, *, base_dir=None) -> Dataset:
     """Prepare only the dataset section of an experiment configuration.
 
     Built-in automatic datasets are downloaded, verified and cached. Local
@@ -310,7 +313,7 @@ def prepare_from_config(config, *, base_dir=None):
 
 def _configure_model(config, method, base):
     """Construct a transport only after configuration validation."""
-    model = None
+    model: Any = None
     from .methods import Random
 
     if type(method) is not Random or "model" in config:
@@ -365,7 +368,7 @@ def _prepare_configured_dataset(source, output, base, limit, ids):
             parameters=source.get("parameters"),
             base_dir=base,
         )
-        loader = dataset._easyattrib_loader
+        loader = cast(Any, dataset)._easyattrib_loader
     elif "path" not in source:
         from .data_preparation import prepare_dataset
 
@@ -401,5 +404,5 @@ def _prepare_configured_dataset(source, output, base, limit, ids):
         dataset = dataset.subset([c.id for c in dataset.cases[:limit]])
     if loader is not None:
         # The selection is recorded separately; the factory identity still applies.
-        dataset._easyattrib_loader = loader
+        cast(Any, dataset)._easyattrib_loader = loader
     return dataset

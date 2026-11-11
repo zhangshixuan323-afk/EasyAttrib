@@ -13,7 +13,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
-from .calls import CallContext, CallLedger
+from .calls import CallContext, CallLedger, PersistenceError
 from .contracts import check_execution_options, check_method, check_model, check_task
 from .methods import get_method
 from .models import ModelError, ParseError
@@ -462,6 +462,8 @@ class Experiment:
                     candidate = self.model.redact(asdict(prediction))
                     dumps(candidate)
                     serialized = candidate
+                except PersistenceError:
+                    raise
                 except ParseError as exc:
                     status, error = "parse_failed", str(exc)
                 except ModelError as exc:

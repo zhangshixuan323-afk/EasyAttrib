@@ -9,6 +9,10 @@ from .models import ModelError, ModelResponse, ParseError, UncertainCall
 from .storage import append_jsonl, digest, read_jsonl
 
 
+class PersistenceError(OSError):
+    """Signal a fatal failure to preserve model-call evidence."""
+
+
 class CallLedger:
     """Index calls in memory while retaining the append-only log as authority."""
 
@@ -152,8 +156,11 @@ class CallContext:
             return self._text(response)
 
     def _write(self, record):
-        record = self.model.redact(record)
-        self.ledger.append(record)
+        try:
+            record = self.model.redact(record)
+            self.ledger.append(record)
+        except Exception as exc:
+            raise PersistenceError("Could not persist model call") from exc
 
     @staticmethod
     def _text(response):

@@ -65,7 +65,7 @@ class Case:
     def __post_init__(self):
         """Validate and normalize the configured fields after construction."""
         object.__setattr__(self, "events", tuple(self.events))
-        if not self.id or not self.events:
+        if not isinstance(self.id, str) or not self.id or not self.events:
             raise ValueError("A case needs an ID and nonempty events")
         ids = [e.id for e in self.events]
         if len(set(ids)) != len(ids) or any(
