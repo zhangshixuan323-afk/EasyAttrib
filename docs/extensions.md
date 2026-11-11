@@ -25,6 +25,28 @@ Run it with `Experiment(dataset, method=..., model=...)`, preserving original ev
 
 完整示例见用户手册第 9 节：[中文](user-guide.zh.md) · [English](user-guide.en.md)。
 
+## 可复用组件的配置入口 / Configuration entries for reusable components
+
+可复用的数据集和模型像方法一样，通过配置中的 `entry: 模块或文件:工厂` 加载。CLI 与 Python 共用同一加载器。
+Reusable datasets and models load like methods, by `entry: module_or_file:factory` in the configuration. The CLI and Python share one loader.
+
+| 组件 / Component | 配置 / Configuration | Python | 工厂返回 / Factory returns |
+| --- | --- | --- | --- |
+| 方法 / Method | `method.entry`, `method.parameters` | `load_method` | `name`, `version`, `configuration()`, `predict()` |
+| 数据集 / Dataset | `dataset.entry`, `dataset.path`, `dataset.parameters` | `load_dataset` | `Dataset` |
+| 模型 / Model | `model.entry`, `model.parameters` | `load_model` | `configuration()`, `redact()`, `complete()` |
+
+- 工厂源码按方法的规则哈希。代码或参数变化后，恢复被拒绝。
+- Factory sources are hashed with the method rules. Changed code or parameters stop a resume.
+- `easyattrib resume RUN_DIR` 在新进程中重建方法和模型；数据使用运行快照。
+- `easyattrib resume RUN_DIR` rebuilds the method and model in a new process; data comes from the run snapshot.
+- 模型参数会写入记录，不得包含凭证。请在工厂内读取环境变量。
+- Model parameters are recorded and must not contain credentials. Read environment variables inside the factory.
+- 示例项目：`easyattrib init DIR --template extension`。用法见 [CLI 教程第 6 至 8 节](cli.zh.md) · [CLI tutorial, sections 6 to 8](cli.en.md)。
+
+临时 Python 对象、运行时替换组件（`Experiment.open(...).resume(method=..., model=...)`）和进度回调只在 Python API 中提供。
+Temporary Python objects, runtime component replacement and progress callbacks remain Python-only.
+
 ## 兼容入口 / Compatibility entry points
 
 已有顶层导入继续可用，不要求立即迁移。新代码优先使用下表推荐方式。

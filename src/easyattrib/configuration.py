@@ -146,43 +146,8 @@ def _experiment_from_config(config, *, base_dir=None):
         raise ValueError("experiment accepts only seed, repeats and retries")
     check_execution_options(**execution)
     source = config["dataset"]
-    if not isinstance(source, dict) or "name" not in source:
-        raise ValueError(
-            "dataset needs a name; path is optional for automatic preparation"
-        )
-    if "on_error" in source:
-        raise ValueError(
-            "dataset.on_error has been removed; dataset handling is automatic"
-        )
-    if set(source) - {"name", "path", "limit", "sample_ids", "subset", "cache_dir"}:
-        raise ValueError("Unknown dataset configuration field")
-    loaders = {
-        "whowhen": load_whowhen,
-        "tracertraj": load_tracertraj,
-        "traceelephant": load_traceelephant,
-    }
-    if source["name"] not in loaders:
-        raise ValueError("Unknown dataset.name")
-    automatic = "path" not in source
-    if not automatic and ("subset" in source or "cache_dir" in source):
-        raise ValueError(
-            "subset/cache_dir apply only to automatically prepared datasets"
-        )
-    limit, ids = source.get("limit", "full"), source.get("sample_ids")
-    if limit == "full":
-        limit = None
-    if limit is not None and (type(limit) is not int or limit < 1):
-        raise ValueError('dataset.limit must be a positive integer or "full"')
-    if ids is not None and (
-        not isinstance(ids, list)
-        or not ids
-        or any(not isinstance(i, str) or not i for i in ids)
-    ):
-        raise ValueError("dataset.sample_ids must be a nonempty list of strings")
-    if ids is not None and len(set(ids)) != len(ids):
-        raise ValueError("dataset.sample_ids must be unique")
-    if limit is not None and ids is not None:
-        raise ValueError("Use sample_ids or limit, not both")
+    limit, ids = _check_dataset(source)
+    automatic = "path" not in source and "entry" not in source
     if not isinstance(config["output"], str) or not config["output"].strip():
         raise ValueError("output must be a nonempty path")
     output = (base / config["output"]).resolve()
@@ -193,16 +158,7 @@ def _experiment_from_config(config, *, base_dir=None):
         raise FileExistsError("Output exists without run.json; use a new run directory")
     method = configure_method(config["method"], base_dir=base)
     check_method(method)
-    task_config = config.get("task", {})
-    if not isinstance(task_config, dict):
-        raise ValueError("task must be an object")
-    if "profile" in task_config:
-        raise ValueError(
-            "task.profile has been removed; remove it from the configuration"
-        )
-    if set(task_config) - {"reveal_answer", "step_tolerance"}:
-        raise ValueError("Unknown task configuration field")
-    task = SingleErrorTask(**task_config)
+    task = configure_task(config)
     model = _configure_model(config, method, base)
     output = (base / config["output"]).resolve()
     dataset = _prepare_configured_dataset(source, output, base, limit, ids)
@@ -229,6 +185,20 @@ def _experiment_from_config(config, *, base_dir=None):
     return description.bind(experiment, output)
 
 
+def configure_task(config):
+    """Build the evaluation task from the task section of a configuration."""
+    task_config = config.get("task", {})
+    if not isinstance(task_config, dict):
+        raise ValueError("task must be an object")
+    if "profile" in task_config:
+        raise ValueError(
+            "task.profile has been removed; remove it from the configuration"
+        )
+    if set(task_config) - {"reveal_answer", "step_tolerance"}:
+        raise ValueError("Unknown task configuration field")
+    return SingleErrorTask(**task_config)
+
+
 def configure_experiment(config, *, base_dir=None):
     """Compatibility adapter for callers using the mutable job wrapper."""
     experiment = Experiment.from_config(config, base_dir=base_dir)
@@ -240,6 +210,102 @@ def configure_experiment(config, *, base_dir=None):
 def run_config(config, *, base_dir=None):
     """Compatibility shortcut for Experiment.from_config(...).run()."""
     return Experiment.from_config(config, base_dir=base_dir).run()
+
+
+_LOADERS = {
+    "whowhen": load_whowhen,
+    "tracertraj": load_tracertraj,
+    "traceelephant": load_traceelephant,
+}
+_DATASET_FIELDS = {
+    "name",
+    "entry",
+    "path",
+    "parameters",
+    "limit",
+    "sample_ids",
+    "subset",
+    "cache_dir",
+}
+
+
+def _check_dataset(source):
+    """Validate a dataset section without reading data; return limit and IDs."""
+    if not isinstance(source, dict) or ("name" not in source and "entry" not in source):
+        raise ValueError(
+            "dataset needs a name; path is optional for automatic preparation. "
+            "User datasets use entry instead of name"
+        )
+    if "on_error" in source:
+        raise ValueError(
+            "dataset.on_error has been removed; dataset handling is automatic"
+        )
+    if set(source) - _DATASET_FIELDS:
+        raise ValueError("Unknown dataset configuration field")
+    if "entry" in source:
+        if "name" in source:
+            raise ValueError("dataset requires exactly one of name or entry")
+        if "subset" in source or "cache_dir" in source:
+            raise ValueError(
+                "subset/cache_dir apply only to automatically prepared datasets"
+            )
+        if not isinstance(source.get("parameters", {}), dict):
+            raise ValueError("dataset.parameters must be an object")
+    else:
+        if "parameters" in source:
+            raise ValueError("dataset.parameters applies only to dataset.entry")
+        if source["name"] not in _LOADERS:
+            raise ValueError("Unknown dataset.name")
+        if "path" in source and ("subset" in source or "cache_dir" in source):
+            raise ValueError(
+                "subset/cache_dir apply only to automatically prepared datasets"
+            )
+    limit, ids = source.get("limit", "full"), source.get("sample_ids")
+    if limit == "full":
+        limit = None
+    if limit is not None and (type(limit) is not int or limit < 1):
+        raise ValueError('dataset.limit must be a positive integer or "full"')
+    if ids is not None and (
+        not isinstance(ids, list)
+        or not ids
+        or any(not isinstance(i, str) or not i for i in ids)
+    ):
+        raise ValueError("dataset.sample_ids must be a nonempty list of strings")
+    if ids is not None and len(set(ids)) != len(ids):
+        raise ValueError("dataset.sample_ids must be unique")
+    if limit is not None and ids is not None:
+        raise ValueError("Use sample_ids or limit, not both")
+    return limit, ids
+
+
+def prepare_from_config(config, *, base_dir=None):
+    """Prepare only the dataset section of an experiment configuration.
+
+    Built-in automatic datasets are downloaded, verified and cached. Local
+    paths and user dataset factories are loaded. No method or model is built,
+    and no run directory is created or read.
+
+    Args:
+        config: Configuration file path, or a mapping with base_dir.
+        base_dir: Base folder for relative paths in a mapping.
+
+    Returns:
+        The selected Dataset.
+    """
+    if isinstance(config, (str, Path)):
+        if base_dir is not None:
+            raise ValueError("base_dir is only used with a mapping")
+        path = Path(config).resolve()
+        base, config = path.parent, read_config(path)
+    else:
+        if base_dir is None:
+            raise ValueError("Mapping configuration requires base_dir")
+        base = Path(base_dir).resolve()
+    if not isinstance(config, dict) or "dataset" not in config:
+        raise ValueError("Missing configuration field: dataset")
+    source = config["dataset"]
+    limit, ids = _check_dataset(source)
+    return _prepare_configured_dataset(source, None, base, limit, ids)
 
 
 def _configure_model(config, method, base):
@@ -255,6 +321,17 @@ def _configure_model(config, method, base):
             m = read_config(credential_file)
         if not isinstance(m, dict):
             raise ValueError("A model configuration is required for this method")
+        if "entry" in m:
+            if set(m) - {"entry", "parameters"}:
+                raise ValueError(
+                    "model.entry accepts only parameters; remove backend and "
+                    "provider settings"
+                )
+            from .development import load_model
+
+            # Paths in a backbone file are relative to that file.
+            root = Path(credential_file).parent if credential_file else base
+            return load_model(m["entry"], parameters=m.get("parameters"), base_dir=root)
         backend = m.pop("backend", None)
         if backend == "mock":
             if m:
@@ -269,22 +346,30 @@ def _configure_model(config, method, base):
                 )
             model = OpenAICompatibleModel(**m)
         else:
-            raise ValueError("model.backend must be openai-compatible or explicit mock")
+            raise ValueError(
+                "model.backend must be openai-compatible or explicit mock, "
+                "or use model.entry for a user model"
+            )
     return model
 
 
 def _prepare_configured_dataset(source, output, base, limit, ids):
     """The only data preparation stage; callers validate options first."""
-    automatic = "path" not in source
-    loaders = {
-        "whowhen": load_whowhen,
-        "tracertraj": load_tracertraj,
-        "traceelephant": load_traceelephant,
-    }
-    if automatic:
+    loader = None
+    if "entry" in source:
+        from .development import load_dataset
+
+        dataset = load_dataset(
+            source["entry"],
+            path=source.get("path"),
+            parameters=source.get("parameters"),
+            base_dir=base,
+        )
+        loader = dataset._easyattrib_loader
+    elif "path" not in source:
         from .data_preparation import prepare_dataset
 
-        if (output / "run.json").is_file():
+        if output is not None and (output / "run.json").is_file():
             saved = json.loads((output / "run.json").read_text(encoding="utf-8"))
             if saved.get("dataset_request") != source:
                 raise ValueError(
@@ -302,11 +387,7 @@ def _prepare_configured_dataset(source, output, base, limit, ids):
                 cache_dir=cache,
             )
     else:
-        if "subset" in source or "cache_dir" in source:
-            raise ValueError(
-                "subset/cache_dir apply only to automatically prepared datasets"
-            )
-        dataset = loaders[source["name"]](
+        dataset = _LOADERS[source["name"]](
             base / source["path"],
             on_error="exclude" if source["name"] == "traceelephant" else "raise",
         )
@@ -318,4 +399,7 @@ def _prepare_configured_dataset(source, output, base, limit, ids):
                 f"Requested {limit} samples; only {len(dataset.cases)} available"
             )
         dataset = dataset.subset([c.id for c in dataset.cases[:limit]])
+    if loader is not None:
+        # The selection is recorded separately; the factory identity still applies.
+        dataset._easyattrib_loader = loader
     return dataset

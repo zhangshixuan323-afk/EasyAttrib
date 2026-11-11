@@ -2,7 +2,15 @@
 
 A Python toolkit for failure attribution in multi-agent systems.
 
+**Interface direction:** CLI is the primary interface.
+The Python API remains supported for integration and method development.
+Local HTML reports remain available.
+The source version 0.2.2 installs the `easyattrib` command and supports `python -m easyattrib`.
+Version 0.2.2 adds research-extension and analysis commands. It is not yet released. The 0.2.0 release wheel provides the Python API only and does not install a CLI command.
+
 **User guides:** [Chinese](docs/user-guide.zh.md) · [English](docs/user-guide.en.md)
+
+**Command-line tutorials (0.2.2 source):** [Chinese](docs/cli.zh.md) · [English](docs/cli.en.md)
 
 **Current release (0.2.0):** [Download wheel](releases/v0.2.0/easyattrib-0.2.0-py3-none-any.whl)
 
@@ -68,7 +76,48 @@ You can change prompts or add a custom method. Inspect predictions, model calls,
 
 Use a new run directory after upgrading the package. To resume an old experiment, keep its original package version, configuration, and required source files.
 
+## Command line (0.2.2 source)
+
+Install from this source tree, or build the wheel with `python tools/build_packages.py`
+and install `dist/easyattrib-0.2.2-py3-none-any.whl`. Then run the offline example.
+It needs no API key and no network:
+
+```sh
+python -m pip install .
+easyattrib init demo-project --template demo
+cd demo-project
+easyattrib run -c demo.yaml
+easyattrib status
+easyattrib report runs/demo --out runs/demo.html
+```
+
+`python -m easyattrib` works the same way. Add `--json` to any command for one
+machine-readable JSON document on stdout. See the command-line tutorial for
+configuration overrides, path rules, resume, comparison and exit codes.
+
+User datasets, methods and models load from the configuration by `entry`.
+This offline project shows them with the method, analysis and recipe commands:
+
+```sh
+easyattrib init ext-project --template extension
+cd ext-project
+easyattrib method validate -c extension.yaml
+easyattrib run -c extension.yaml
+easyattrib resume runs/extension
+easyattrib inspect runs/extension case-001
+easyattrib recipe list
+```
+
+Further commands: `prepare`, `rescore`, `usage`, `summarize`, `diff`,
+`method template|export|prompts|validate` and `recipe show|reference|run`.
+
 ## Development checks
+
+Write all Python code according to the existing Ruff configuration in
+`pyproject.toml`. This includes packages, tests, examples, and tools. Use the
+Ruff version pinned in the development dependencies. Both Ruff checks below
+are required by CI. Do not bypass rules with unjustified exclusions or `noqa`.
+Format changed code with `python -m ruff format .` before checking it.
 
 Install the development dependencies before running the offline tests:
 
@@ -78,6 +127,11 @@ python -m ruff check .
 python -m ruff format --check .
 python -B tools/run_tests.py
 ```
+
+After building the wheel, `python tools/verify_install.py` checks the Python API
+and `python tools/verify_cli_install.py` installs the wheel in a new virtual
+environment outside the repository and checks both command entry points offline,
+including the extension, cross-process resume and analysis workflow.
 
 The tests retain the unittest runner and use pytest assertions and exception
 checks. The checksum-pinned upstream fixture is stored as `.py.txt` test data;

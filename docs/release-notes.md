@@ -1,3 +1,49 @@
+# EasyAttrib 0.2.2 (unreleased source)
+
+This source version adds the research-extension and analysis commands. It is not
+yet published; `releases/` still holds 0.2.0 as the current release.
+
+- User datasets and models load from the configuration by `entry`, like methods:
+  `dataset.entry` (with optional `path` and `parameters`) and `model.entry` (with
+  `parameters`). Python: `load_dataset` and `load_model`.
+- Factory source files are hashed. Model factories are saved in
+  `reconstruction.model`; dataset factories in the new optional
+  `dataset_implementation` field of `run.json`. `easyattrib resume RUN_DIR` rebuilds
+  them in a new process and rejects changed code or parameters. Built-in runs keep
+  their record format.
+- New commands: `prepare`, `rescore`, `usage`, `inspect`, `summarize`, `diff`,
+  `method template|export|prompts|validate`, `recipe list|show|reference|run`, and
+  `init --template extension`. See `docs/cli.en.md`, sections 6 to 9.
+- `method validate` separates the static contract check (default) from the sample
+  check with scripted `--responses`.
+- `compare` remains the strict same-protocol comparison. `summarize` requires
+  explicit `--vary` variables.
+- The pinned recipe is shipped inside the package (`easyattrib/recipes/`). The copy
+  in `configs/recipes/` remains for `tools/run_benchmark.py`.
+- Scoring, prompts, method behavior and the recovery checks are unchanged. Runs
+  created with 0.2.1 cannot be resumed with 0.2.2 because the engine files changed.
+
+# EasyAttrib 0.2.1 (unreleased source)
+
+This source version adds the command-line interface. It is not yet published as a
+release artifact; `releases/` still holds 0.2.0 as the current release.
+
+- `easyattrib` is installed as a console command. `python -m easyattrib` is identical.
+- Commands: `version`, `init` (`baseline` or offline `demo` template), `options`,
+  `run`, `status`, `resume`, `compare` and `report`. See `docs/cli.en.md`.
+- The CLI calls the existing configuration, execution, recovery, comparison and
+  report APIs. Scoring, prompts, method behavior and record formats are unchanged.
+- `--set KEY=VALUE` overrides configuration fields. Omitted boolean options inherit
+  the configuration; `--no-...` options set an explicit false.
+- `--json` writes one JSON document to stdout; progress, data preparation messages
+  and diagnostics go to stderr. `--quiet` suppresses them.
+- Exit codes: 0 success, 1 runtime error, 2 usage or input error, 3 finished with
+  failed samples or unconfirmed requests, 130 interrupted.
+- `create_project` also writes a `README.md` with the CLI commands. Other generated
+  files are unchanged. Python API signatures are unchanged.
+- Runs created with 0.2.0 cannot be resumed with 0.2.1 because the engine files
+  changed. Use a new run directory.
+
 # EasyAttrib 0.2.0
 
 This release includes the review fixes and the consolidated ECHO source layout.

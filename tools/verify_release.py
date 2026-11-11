@@ -19,7 +19,7 @@ def verify_wheel(wheel: Path, version: str) -> None:
         path.relative_to(ROOT / "src").as_posix(): path.read_bytes()
         for package in ("easyattrib", "easyattrib_echo")
         for path in (ROOT / "src" / package).rglob("*")
-        if path.is_file() and path.suffix in {".py", ".json", ".typed"}
+        if path.is_file() and path.suffix in {".py", ".json", ".typed", ".md"}
     }
     with zipfile.ZipFile(wheel) as archive:
         actual = {

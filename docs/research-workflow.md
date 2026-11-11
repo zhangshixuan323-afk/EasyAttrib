@@ -36,6 +36,20 @@ choices; their equivalence to the original evaluation is not established.
 | Agent accuracy | 55.17% | Not run | Not available |
 | Step accuracy | 5.26% | Not run | Not available |
 
+The recipe is shipped with the package. From 0.2.2 the installed command runs the
+same functions as `tools/run_benchmark.py`:
+
+```sh
+easyattrib recipe list
+easyattrib recipe reference whowhen-hand-crafted --out runs/reference.csv
+easyattrib recipe run whowhen-hand-crafted --output runs/whowhen-hand-crafted
+easyattrib recipe run whowhen-hand-crafted --output runs/whowhen-hand-crafted --resume
+easyattrib recipe reference whowhen-hand-crafted --results runs/whowhen-hand-crafted --out runs/measured.csv
+```
+
+Only `recipe run` downloads data and calls the model. The repository script below
+remains available.
+
 Generate the reference table without downloading or calling a model:
 
 ```sh
@@ -68,6 +82,8 @@ reproduction. No real-model benchmark was executed as part of these code changes
 
 ## Explicit-variable ablations
 
+Command line: `easyattrib summarize RUN... --vary model.model --vary seed --out runs/backbone-summary.csv`.
+
 ```python
 from easyattrib import Results, summarize
 
@@ -91,6 +107,9 @@ variables you actually changed; broad `model`/`method` declarations intentionall
 permit more differences. `compare()` remains the strict same-protocol entry.
 
 ## Offline error analysis
+
+Command line: `easyattrib inspect RUN SAMPLE_ID`, `easyattrib diff RUN BASELINE --out runs/differences.html`,
+`easyattrib report RUN --out runs/analysis.html`, `easyattrib usage RUN` and `easyattrib rescore RUN`.
 
 ```python
 result = Results("runs/experiment")

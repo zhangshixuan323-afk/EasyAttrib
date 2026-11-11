@@ -52,9 +52,12 @@ def list_options(section=None, *, method=None, display=True):
         },
         "dataset": {
             "name": option(
-                "Built-in dataset.",
-                required=True,
+                "Built-in dataset. Select name or entry, not both.",
                 choices=["whowhen", "tracertraj", "traceelephant"],
+            ),
+            "entry": option(
+                "Trusted module_or_path:factory returning a Dataset; relative to "
+                "experiment config."
             ),
             "limit": option(
                 (
@@ -64,7 +67,11 @@ def list_options(section=None, *, method=None, display=True):
                 default="full",
             ),
             "path": option(
-                "Optional local data path; omission enables automatic preparation."
+                "Optional local data path; omission enables automatic preparation. "
+                "With entry, passed to the factory as path=."
+            ),
+            "parameters": option(
+                "Keyword arguments for a dataset entry factory.", default={}
             ),
             "cache_dir": option(
                 "Automatic download cache.", default="~/.cache/easyattrib/datasets"
@@ -92,10 +99,13 @@ def list_options(section=None, *, method=None, display=True):
         },
         "model": {
             "backend": option(
-                "mock accepts no additional settings.",
-                required=True,
+                "mock accepts no additional settings. Select backend or entry.",
                 choices=["openai-compatible", "mock"],
-            )
+            ),
+            "entry": option(
+                "Trusted module_or_path:factory returning a model; accepts only "
+                "parameters. Relative to the file that contains it."
+            ),
         },
         "task": {},
         "experiment": {
@@ -114,7 +124,7 @@ def list_options(section=None, *, method=None, display=True):
         "api_key": "Private local credential; never written into run records.",
         "parameters": (
             "Provider-native fields. Default output limit: 20000 unless "
-            "explicitly overridden."
+            "explicitly overridden. With entry: factory keyword arguments."
         ),
         "timeout": "Positive request timeout in seconds.",
         "thinking": (
@@ -297,14 +307,8 @@ def list_options(section=None, *, method=None, display=True):
                         )
                     console.print("Export command:", markup=False)
                     console.print(
-                        (
-                            '  python -c "from easyattrib import export_prompts;'
-                            " export_prompts("
-                        )
-                        + repr(method)
-                        + ", "
-                        + repr("prompts/" + method)
-                        + ')"',
+                        f"  easyattrib method prompts prompts/{method} "
+                        f"--method {method}",
                         markup=False,
                     )
     return result

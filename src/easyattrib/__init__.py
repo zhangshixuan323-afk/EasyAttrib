@@ -1,6 +1,6 @@
 """EasyAttrib public API. No model credentials or network are needed at import."""
 
-__version__ = "0.2.0"
+__version__ = "0.2.2"
 from .analysis import summarize
 from .configuration import (
     ConfiguredExperiment,
@@ -14,7 +14,9 @@ from .development import (
     ValidationReport,
     create_method_template,
     export_baseline,
+    load_dataset,
     load_method,
+    load_model,
     validate_method,
 )
 from .experiment import Experiment
@@ -66,7 +68,9 @@ _PUBLIC_API = {
         "prepare_dataset",
         "demo_dataset",
         "get_method",
+        "load_dataset",
         "load_method",
+        "load_model",
         "validate_method",
         "export_baseline",
         "create_method_template",
@@ -109,7 +113,9 @@ __all__ = [
     "fill_template",
     "get_method",
     "list_options",
+    "load_dataset",
     "load_method",
+    "load_model",
     "load_traceelephant",
     "load_tracertraj",
     "load_whowhen",

@@ -4,12 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "easyattrib"
-version = "0.2.0"
+version = "0.2.2"
 description = "Auditable, paper-based failure attribution experiments"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = ["PyYAML>=6.0,<7", "pyarrow>=16", "rich>=13,<15"]
 license-files = ["licenses/*.txt", "THIRD_PARTY_NOTICES.txt"]
+
+[project.scripts]
+easyattrib = "easyattrib.cli:main"
 
 [project.optional-dependencies]
 parquet = []
@@ -23,7 +26,7 @@ where = ["src"]
 include = ["easyattrib", "easyattrib.*", "easyattrib_echo", "easyattrib_echo.*"]
 
 [tool.setuptools.package-data]
-easyattrib = ["whowhen_catalog.json", "py.typed"]
+easyattrib = ["whowhen_catalog.json", "py.typed", "recipes/*.json", "templates/extension/*"]
 easyattrib_echo = ["py.typed"]
 
 
@@ -46,6 +49,11 @@ python_version = "3.11"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-module = ["easyattrib.experiment", "easyattrib.results", "easyattrib.analysis"]
+module = [
+    "easyattrib.experiment",
+    "easyattrib.results",
+    "easyattrib.analysis",
+    "easyattrib.cli",
+]
 disallow_untyped_defs = true
 check_untyped_defs = true

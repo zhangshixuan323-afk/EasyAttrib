@@ -5,7 +5,11 @@
 
 ## 1. 关于EasyAttrib
 
-EasyAttrib是面向failure attribution研究者的工具和实验平台。当前提供Python工具包，cli和webui属于后续计划。
+EasyAttrib 是面向 failure attribution 研究者的工具和实验平台。
+CLI 是主要入口，保留 Python API。
+已发布的 0.2.0 wheel 只提供 Python 工具包与 Python API，不安装 CLI 命令。
+源码版本 0.2.2（尚未发布）提供 `easyattrib` 命令和 `python -m easyattrib`，用法见 [命令行教程](cli.zh.md)。
+本手册继续说明 Python 用法。第 3、5 至 8 节的配置文件写法同样适用于命令行。本地 HTML 报告保留。
 内置多种可以直接运行的baseline和用于测试的benchmarks。
 可以修改baseline，也可以在自己的项目中接入新方法并测试、对比结果。
 
@@ -335,7 +339,8 @@ benchmark 的文件保存在本地。当前任务仍是静态文本日志上的�
 这表示复用数据格式，不表示这些文件属于官方 Who&When benchmark。
 
 任意自定义格式需要先转换为 Dataset。
-当前不能只在 YAML 中填写一个新 dataset.name，就自动识别该格式。
+不能只在 YAML 中填写一个新 dataset.name，就自动识别该格式。
+0.2.2 起，可在配置中用 `dataset.entry` 指定转换函数，命令行和 Python 都能加载并恢复，见[命令行教程第 6 节](cli.zh.md)。
 下面演示自定义 JSON 的完整接入过程。
 
 ### 9.1 新建 benchmark.json

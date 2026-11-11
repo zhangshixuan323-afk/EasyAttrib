@@ -35,6 +35,32 @@ from .storage import (
 )
 from .task import SingleErrorTask, _score_repeats
 
+_SKIPPED_PARTS = {"__pycache__", ".venv", ".git", "build", "dist"}
+
+
+def source_hashes(source: Path, *, explicit: bool = False) -> dict[str, str]:
+    """Hash a package tree, or a standalone module and its static local imports.
+
+    Args:
+        source: The Python file that defines a component.
+        explicit: True when the component declares extra files with source_files().
+
+    Returns:
+        A mapping from paths relative to the package or module folder to SHA256.
+    """
+    root = source.parent
+    if not explicit and (root / "__init__.py").is_file():
+        while (root.parent / "__init__.py").is_file():
+            root = root.parent
+        paths = sorted(root.rglob("*.py"))
+    else:
+        paths = local_sources(source, explicit=explicit)
+    return {
+        path.relative_to(root).as_posix(): file_hash(path)
+        for path in paths
+        if not any(part in _SKIPPED_PARTS for part in path.relative_to(root).parts)
+    }
+
 
 def implementation_identity(obj: Any) -> dict[str, Any]:
     """Hash a package boundary, or a standalone module plus declared resources."""
@@ -47,21 +73,10 @@ def implementation_identity(obj: Any) -> dict[str, Any]:
             source = Path(inspect.getfile(cls)).resolve()
         except (OSError, TypeError):
             raise ValueError("Define components in importable source files") from None
-        root = source.parent
-        if declared is None and (root / "__init__.py").is_file():
-            while (root.parent / "__init__.py").is_file():
-                root = root.parent
-            paths = sorted(root.rglob("*.py"))
-        else:
-            paths = local_sources(source, explicit=declared is not None)
-        for path in paths:
-            if not any(
-                part in {"__pycache__", ".venv", ".git", "build", "dist"}
-                for part in path.relative_to(root).parts
-            ):
-                files[f"{cls.__module__}/{path.relative_to(root).as_posix()}"] = (
-                    file_hash(path)
-                )
+        for name, checksum in source_hashes(
+            source, explicit=declared is not None
+        ).items():
+            files[f"{cls.__module__}/{name}"] = checksum
     if declared is not None:
         for index, item in enumerate(declared()):
             path = Path(item).resolve()
@@ -375,9 +390,15 @@ class Experiment:
             "dataset_provenance": self.dataset.provenance,
             "retries": self.retries,
             "dataset_request": self._description.dataset_request,
-            "reconstruction": self._description.reconstruction
-            or {"method": method_recipe(self.method)},
+            "reconstruction": self._reconstruction(method_recipe),
         }
+        dataset_implementation = self._description.dataset_implementation or getattr(
+            self.dataset, "_easyattrib_loader", None
+        )
+        if dataset_implementation is not None:
+            # Only user dataset factories add this field; built-in records keep
+            # their existing format.
+            spec["dataset_implementation"] = dataset_implementation
         if self.model.redact(spec) != spec:
             raise ValueError(
                 "Active credential appears in method configuration; remove "
@@ -492,6 +513,16 @@ class Experiment:
         result._save_report(output / "report.csv")
         self._last_report = result._save_attempt_report()
         return result
+
+    def _reconstruction(self, method_recipe: Callable[[Any], Any]) -> dict[str, Any]:
+        """Return how to rebuild the method and, for factory models, the model."""
+        recipe = dict(
+            self._description.reconstruction or {"method": method_recipe(self.method)}
+        )
+        model = getattr(self.model, "_easyattrib_loader", None)
+        if model is not None and "model" not in recipe:
+            recipe["model"] = model
+        return recipe
 
     def _metrics(
         self, output: Path, known: dict[tuple[int, str], dict[str, Any]]

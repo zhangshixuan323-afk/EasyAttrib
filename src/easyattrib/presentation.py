@@ -1,5 +1,7 @@
 """Human-readable English terminal output; raw research records remain available."""
 
+from contextlib import contextmanager
+
 from rich.console import Console
 from rich.progress import (
     BarColumn,
@@ -11,6 +13,29 @@ from rich.progress import (
 )
 
 console = Console(highlight=False)
+
+
+@contextmanager
+def use_console(*, stderr=False, quiet=False):
+    """Temporarily route all human-readable output to stderr or suppress it.
+
+    Progress, data preparation, status and interruption messages read the shared
+    console when they print, so machine-readable callers can keep stdout clean.
+
+    Args:
+        stderr: Write human-readable output to standard error.
+        quiet: Suppress human-readable output.
+
+    Yields:
+        The console that is active inside the context.
+    """
+    global console
+    previous = console
+    console = Console(highlight=False, stderr=stderr, quiet=quiet)
+    try:
+        yield console
+    finally:
+        console = previous
 
 
 def line(label, value):

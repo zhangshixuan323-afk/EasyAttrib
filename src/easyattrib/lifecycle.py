@@ -124,6 +124,15 @@ def restore(output, *, method=None, model=None):
             method = load_method(
                 m["entry"], parameters=m["parameters"], base_dir=m["base_dir"]
             )
+    if model is None and "model" in recipe:
+        # A model loaded from a user factory is rebuilt the same way. Its source
+        # identity is checked against the saved fingerprint before execution.
+        from .development import load_model
+
+        m = recipe["model"]
+        model = load_model(
+            m["entry"], parameters=m["parameters"], base_dir=m["base_dir"]
+        )
     if model is None:
         m = dict(spec["protocol"]["model"])
         transport = m.pop("transport", None)

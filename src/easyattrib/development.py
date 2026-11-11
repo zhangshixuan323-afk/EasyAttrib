@@ -1,4 +1,4 @@
-"""Trusted local method loading, export and offline contract validation."""
+"""Trusted local component loading, export and offline contract validation."""
 
 import importlib
 import importlib.util
@@ -15,15 +15,24 @@ from .contracts import check_method, check_task
 from .schema import Prediction
 from .storage import digest
 
+_CREDENTIAL_WORDS = (
+    "api_key",
+    "apikey",
+    "secret",
+    "token",
+    "password",
+    "authorization",
+)
 
-def load_method(entry, *, parameters=None, base_dir=None):
-    """Load module:factory, file.py:factory, or package-directory:factory.
 
-    Executes trusted Python code. Relative paths require base_dir. Imported
-    methods use only public contracts; no global method registry is modified.
+def _import_entry(entry, base_dir, kind):
+    """Import the module of a module_or_path:factory entry and return the factory.
+
+    Executes trusted Python code. Relative paths require base_dir. No global
+    registry is modified.
     """
     if not isinstance(entry, str) or ":" not in entry:
-        raise ValueError("Method entry must be module_or_path:factory")
+        raise ValueError(f"{kind} entry must be module_or_path:factory")
     location, attribute = entry.rsplit(":", 1)
     if not attribute.isidentifier():
         raise ValueError("Factory must be a Python identifier")
@@ -37,13 +46,13 @@ def load_method(entry, *, parameters=None, base_dir=None):
         path = Path(location)
         if not path.is_absolute():
             if base_dir is None:
-                raise ValueError("Relative method path requires base_dir")
+                raise ValueError(f"Relative {kind.lower()} path requires base_dir")
             path = Path(base_dir) / path
         path = path.resolve()
         if path.is_dir():
             path = path / "__init__.py"
         if not path.is_file():
-            raise ValueError(f"Method source does not exist: {path}")
+            raise ValueError(f"{kind} source does not exist: {path}")
         module_name = "_easyattrib_user_" + digest(str(path))[:20]
         for key in list(sys.modules):
             if key == module_name or key.startswith(module_name + "."):
@@ -66,21 +75,169 @@ def load_method(entry, *, parameters=None, base_dir=None):
             raise
     else:
         module = importlib.import_module(location)
-    factory = getattr(module, attribute)
-    method = factory(**(parameters or {}))
-    check_method(method)
+    factory = getattr(module, attribute, None)
+    if not callable(factory):
+        raise ValueError(f"{kind} factory {attribute!r} is not callable in {location}")
+    return factory
+
+
+def _check_parameters(parameters, kind):
+    if parameters is None:
+        return {}
+    if not isinstance(parameters, dict):
+        raise ValueError(f"{kind} parameters must be an object")
+    json.dumps(parameters, allow_nan=False)
+    return dict(parameters)
+
+
+def _remember(obj, recipe):
     # Slot-only objects remain usable; configured runs save the recipe separately.
     with suppress(AttributeError, TypeError):
-        object.__setattr__(
-            method,
-            "_easyattrib_loader",
-            {
-                "entry": entry,
-                "parameters": parameters or {},
-                "base_dir": str(Path(base_dir or ".").resolve()),
-            },
-        )
+        object.__setattr__(obj, "_easyattrib_loader", recipe)
+
+
+def factory_sources(factory):
+    """Hash the source files that define a factory, using the method rules.
+
+    A factory inside a package hashes the package tree. A standalone module
+    hashes itself and its statically imported local modules.
+
+    Args:
+        factory: A function or class defined in an importable source file.
+
+    Returns:
+        A mapping from relative source names to SHA256 checksums.
+    """
+    from .experiment import source_hashes
+
+    try:
+        source = Path(inspect.getfile(factory)).resolve()
+    except (OSError, TypeError):
+        raise ValueError("Define factories in importable source files") from None
+    return source_hashes(source)
+
+
+def load_method(entry, *, parameters=None, base_dir=None):
+    """Load module:factory, file.py:factory, or package-directory:factory.
+
+    Executes trusted Python code. Relative paths require base_dir. Imported
+    methods use only public contracts; no global method registry is modified.
+    """
+    factory = _import_entry(entry, base_dir, "Method")
+    method = factory(**(parameters or {}))
+    check_method(method)
+    _remember(
+        method,
+        {
+            "entry": entry,
+            "parameters": parameters or {},
+            "base_dir": str(Path(base_dir or ".").resolve()),
+        },
+    )
     return method
+
+
+def load_dataset(entry, *, path=None, parameters=None, base_dir=None):
+    """Load a user dataset from module:factory or file.py:factory.
+
+    The factory receives ``path=`` (when given) and the parameters as keyword
+    arguments and must return a ``Dataset``. Relative entry and data paths use
+    base_dir. The dataset records the factory, its arguments and the hashes of
+    its source files, so a saved run can detect changed loader code.
+
+    Args:
+        entry: ``module_or_path:factory`` of trusted Python code.
+        path: Optional data file or folder passed to the factory as ``path``.
+        parameters: Keyword arguments for the factory. Values must be JSON data.
+        base_dir: Base folder for relative entry and data paths.
+
+    Returns:
+        The Dataset returned by the factory.
+
+    Raises:
+        ValueError: The entry, parameters or returned value are invalid.
+        FileNotFoundError: The data path does not exist.
+    """
+    from .schema import Dataset
+
+    parameters = _check_parameters(parameters, "Dataset")
+    if "path" in parameters:
+        raise ValueError("Use dataset.path for the data location, not a parameter")
+    resolved = None
+    if path is not None:
+        if not isinstance(path, (str, Path)) or not str(path).strip():
+            raise ValueError("dataset.path must be a nonempty path")
+        resolved = Path(path)
+        if not resolved.is_absolute():
+            if base_dir is None:
+                raise ValueError("Relative dataset path requires base_dir")
+            resolved = Path(base_dir) / resolved
+        resolved = resolved.resolve()
+        if not resolved.exists():
+            raise FileNotFoundError(f"Dataset path does not exist: {resolved}")
+    factory = _import_entry(entry, base_dir, "Dataset")
+    arguments = dict(parameters)
+    if resolved is not None:
+        arguments["path"] = resolved
+    dataset = factory(**arguments)
+    if not isinstance(dataset, Dataset):
+        raise ValueError("Dataset factory must return an easyattrib Dataset")
+    _remember(
+        dataset,
+        {
+            "entry": entry,
+            "path": None if resolved is None else str(resolved),
+            "parameters": parameters,
+            "base_dir": str(Path(base_dir or ".").resolve()),
+            "files": factory_sources(factory),
+        },
+    )
+    return dataset
+
+
+def load_model(entry, *, parameters=None, base_dir=None):
+    """Load a user model transport from module:factory or file.py:factory.
+
+    The factory receives the parameters as keyword arguments. The model must
+    provide ``configuration()``, ``redact(value)`` and ``complete(messages,
+    **parameters)``. Read credentials inside the factory, for example from an
+    environment variable. Parameter names that look like credentials are
+    rejected, because parameters are saved in run records.
+
+    Args:
+        entry: ``module_or_path:factory`` of trusted Python code.
+        parameters: Keyword arguments for the factory. Values must be JSON data.
+        base_dir: Base folder for a relative entry path.
+
+    Returns:
+        The model object. Saved runs record how to rebuild it.
+
+    Raises:
+        ValueError: The entry, parameters or model interface are invalid.
+    """
+    from .contracts import check_model
+    from .methods import Random
+
+    parameters = _check_parameters(parameters, "Model")
+    if any(word in key.lower() for key in parameters for word in _CREDENTIAL_WORDS):
+        raise ValueError(
+            "Model parameters are saved in run records; read credentials from "
+            "the environment inside the factory"
+        )
+    factory = _import_entry(entry, base_dir, "Model")
+    model = factory(**parameters)
+    if model is None:
+        raise ValueError("Model factory returned None")
+    check_model(Random(), model)
+    _remember(
+        model,
+        {
+            "entry": entry,
+            "parameters": parameters,
+            "base_dir": str(Path(base_dir or ".").resolve()),
+        },
+    )
+    return model
 
 
 @dataclass

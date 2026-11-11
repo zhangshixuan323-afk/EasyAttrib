@@ -6,7 +6,11 @@ Version: 0.2.0. For users who have their own Python file but no experiment confi
 ## 1. About EasyAttrib
 
 EasyAttrib is a tool and experiment platform for failure-attribution researchers.
-The Python package is available now. CLI and Web UI are planned for later work.
+CLI is the primary interface. The Python API remains supported.
+Local HTML reports remain available.
+The released 0.2.0 wheel provides the Python package and API only. It does not install a CLI command.
+The source version 0.2.2 (not yet released) provides the `easyattrib` command and `python -m easyattrib`. See the [command-line tutorial](cli.en.md).
+This guide describes the Python workflow. The configuration files in sections 3 and 5 to 8 also apply to the command line.
 It includes ready-to-run baselines and evaluation benchmarks.
 You can modify baselines or integrate your own method in your project, then evaluate and compare results.
 
@@ -337,6 +341,7 @@ This reuses a format; it does not identify your files as the official Who&When b
 
 An arbitrary custom format must first be converted to Dataset.
 Writing a new dataset.name in YAML does not automatically register or recognize that format.
+From 0.2.2, `dataset.entry` in the configuration names the conversion function. The command line and Python both load and resume it; see [section 6 of the command-line tutorial](cli.en.md).
 The following steps show a complete custom JSON integration.
 
 ### 9.1 Create benchmark.json

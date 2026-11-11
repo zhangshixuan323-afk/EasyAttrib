@@ -1,6 +1,6 @@
 # EasyAttrib API 参考 / API reference
 
-对应 0.2.0 源码。此页只列推荐公共 API；内部函数及兼容入口见 [开发者参考](developer-reference.md)。
+对应 0.2.2 源码。此页只列推荐公共 API；内部函数及兼容入口见 [开发者参考](developer-reference.md)。
 Recommended public APIs only. See the developer reference for implementation details and compatibility APIs.
 Python 自动生成的通用 repr/eq 等特殊方法不重复列出。下划线名称是实现细节，不是另一类用户接口；通常无需直接调用。
 Generic Python-generated repr/eq methods are not repeated. Underscore helpers are implementation details, not a separate user tier.
@@ -1165,7 +1165,48 @@ easyattrib.development.load_method(entry, *, parameters=None, base_dir=None)
 
 **输出 / Output：** 方法实例；会执行导入代码，无沙箱。 / Method instance; executes trusted code.
 
-[源码 / Source](../src/easyattrib/development.py#L19)
+[源码 / Source](../src/easyattrib/development.py)
+
+### `easyattrib.development.load_dataset`
+
+```python
+easyattrib.development.load_dataset(entry, *, path=None, parameters=None, base_dir=None)
+```
+
+**功能 / Purpose：** 导入受信任的数据集工厂，配置字段为 `dataset.entry`（0.2.2）。 / Import a trusted dataset factory; configuration field `dataset.entry` (0.2.2).
+
+**输入 / Inputs：**
+
+| 参数 / Parameter | 默认值 / Default | 说明 / Meaning |
+| --- | --- | --- |
+| `entry` | `必填 / required` | module_or_path:factory；受信任代码 / trusted factory entry |
+| `path` | `None` | 数据文件或目录，以 `path=` 传给工厂 / data path passed as `path=` |
+| `parameters` | `None` | 工厂的其余关键字参数，须为 JSON 数据 / other factory keyword arguments, JSON data |
+| `base_dir` | `None` | 相对入口和数据路径的基准 / base for relative entry and data paths |
+
+**输出 / Output：** `Dataset`；工厂、参数与源码哈希随运行记录保存。 / `Dataset`; factory, arguments and source hashes are saved with runs.
+
+[源码 / Source](../src/easyattrib/development.py)
+
+### `easyattrib.development.load_model`
+
+```python
+easyattrib.development.load_model(entry, *, parameters=None, base_dir=None)
+```
+
+**功能 / Purpose：** 导入受信任的模型工厂，配置字段为 `model.entry`（0.2.2）。 / Import a trusted model factory; configuration field `model.entry` (0.2.2).
+
+**输入 / Inputs：**
+
+| 参数 / Parameter | 默认值 / Default | 说明 / Meaning |
+| --- | --- | --- |
+| `entry` | `必填 / required` | module_or_path:factory；受信任代码 / trusted factory entry |
+| `parameters` | `None` | 工厂关键字参数；拒绝凭证类字段名 / factory keyword arguments; credential-like names rejected |
+| `base_dir` | `None` | 相对入口的路径基准 / path base |
+
+**输出 / Output：** 模型对象（`configuration`、`redact`、`complete`）；运行记录保存其重建方式，恢复时校验源码身份。 / Model object; runs save how to rebuild it and check its source identity on resume.
+
+[源码 / Source](../src/easyattrib/development.py)
 
 ### `easyattrib.development.validate_method`
 

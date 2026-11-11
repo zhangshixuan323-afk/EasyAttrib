@@ -11,6 +11,56 @@ from .results import Results, export
 from .storage import digest, run_lock
 from .task import SingleErrorTask
 
+RECIPE_DIRECTORY = Path(__file__).with_name("recipes")
+
+
+def list_recipes():
+    """List the pinned recipes shipped with the package; no data or model access.
+
+    Returns:
+        One summary per recipe: name, id, file, method, dataset and status.
+    """
+    rows = []
+    for path in sorted(RECIPE_DIRECTORY.glob("*.json")):
+        recipe = json.loads(path.read_text(encoding="utf-8"))
+        rows.append(
+            {
+                "name": path.stem,
+                "id": recipe["id"],
+                "path": str(path),
+                "method": recipe["method"],
+                "dataset": recipe["dataset"]["name"],
+                "subset": recipe["dataset"].get("subset"),
+                "samples": len(recipe["dataset"]["files"]),
+                "model": recipe["model"]["model"],
+                "comparability": recipe["comparability"],
+                "measurement_status": recipe["measurement_status"],
+            }
+        )
+    return rows
+
+
+def recipe_path(name):
+    """Resolve a shipped recipe name or id, or an existing recipe file path.
+
+    Args:
+        name: Recipe file stem, recipe id, or a path to a recipe JSON file.
+
+    Returns:
+        The resolved recipe file path.
+
+    Raises:
+        ValueError: No shipped recipe or file matches the name.
+    """
+    candidate = Path(name)
+    if candidate.suffix.lower() == ".json" and candidate.is_file():
+        return candidate.resolve()
+    for row in list_recipes():
+        if name in {row["name"], row["id"]}:
+            return Path(row["path"])
+    names = ", ".join(row["name"] for row in list_recipes()) or "none"
+    raise ValueError(f"Unknown recipe {name!r}; shipped recipes: {names}")
+
 
 def read_recipe(path):
     """Load a reproduction recipe and resolve its referenced configuration paths."""
