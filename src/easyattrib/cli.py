@@ -318,28 +318,35 @@ def cmd_version(args: argparse.Namespace, out: Output) -> int:
 
 def cmd_init(args: argparse.Namespace, out: Output) -> int:
     """Create a baseline or offline demo project."""
+    from .onboarding import create_cli_project
     from .user_api import (
         create_demo_project,
         create_extension_project,
-        create_project,
     )
 
     target = _cwd_path(args.directory)
     if target.exists():
         raise FileExistsError(f"{target} already exists; choose a new folder")
     create, config = {
-        "baseline": (create_project, "baseline.yaml"),
+        "baseline": (create_cli_project, ""),
         "demo": (create_demo_project, "demo.yaml"),
         "extension": (create_extension_project, "extension.yaml"),
     }[args.template]
     root = create(target)
+    for directory in ("runs", "reports"):
+        (root / directory).mkdir(exist_ok=True)
     files = sorted(
         p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()
     )
     steps = [f'cd "{root}"']
     if args.template == "baseline":
         steps.append("Edit backbone.yaml: model ID, Base URL and API key variable.")
-    steps.append(f"easyattrib run -c {config}")
+    if config:
+        steps.append(f"easyattrib run -c {config}")
+    else:
+        steps.append(
+            "easyattrib experiment new ww-all --dataset whowhen --method all_at_once"
+        )
     out.say(f"Created {args.template} project: {root}")
     for name in files:
         out.say(f"  {name}")
@@ -353,7 +360,7 @@ def cmd_init(args: argparse.Namespace, out: Output) -> int:
             "project": str(root),
             "template": args.template,
             "files": files,
-            "config": str(root / config),
+            "config": str(root / config) if config else None,
             "next_steps": steps,
         },
     )
@@ -689,9 +696,9 @@ def cmd_rescore(args: argparse.Namespace, out: Output) -> int:
         table = result.table()
         rows.extend(table)
         runs.append({"run": str(directory), "metrics": metrics, "rows": table})
-        out.say(f"Rescored: {directory}")
+        out.say(f"Metrics recomputed: {directory / 'metrics.json'}")
     _show_rows(rows)
-    out.document("rescore", EXIT_OK, {"runs": runs})
+    out.document("metrics recompute", EXIT_OK, {"runs": runs})
     return EXIT_OK
 
 
@@ -919,7 +926,6 @@ def cmd_method_validate(args: argparse.Namespace, out: Output) -> int:
             raise UsageError("--responses applies only with --mode samples")
         method = _method_from_args(args)
         report = validate_method(method, seed=args.seed, max_calls=args.max_calls)
-        scope = "Static contract check: no data loaded, no sample executed."
         samples = 0
     else:
         from .configuration import configure_task, prepare_from_config
@@ -947,21 +953,16 @@ def cmd_method_validate(args: argparse.Namespace, out: Output) -> int:
             seed=args.seed,
             max_calls=args.max_calls,
         )
-        scope = (
-            "Sample check with scripted responses: no model was called. "
-            "It checks interface and outputs, not attribution quality."
-        )
         samples = len(dataset.cases)
     code = EXIT_OK if report.ok else EXIT_ATTENTION
     out.say(f"Method: {method.name} {method.version}")
-    out.say(scope)
     for sample in report.samples:
         out.say(f"  {sample['sample_id']}: {sample['status']}")
     for error in report.errors:
         out.say(f"  Error: {error}")
     if args.mode == "samples":
         out.say(f"Model calls answered by scripted responses: {len(report.calls)}")
-    out.say("Validation passed." if report.ok else "Validation failed.")
+    out.say("Method validation: passed." if report.ok else "Method validation: failed.")
     out.document(
         "method validate",
         code,
@@ -975,122 +976,38 @@ def cmd_method_validate(args: argparse.Namespace, out: Output) -> int:
     return code
 
 
-def cmd_recipe_list(args: argparse.Namespace, out: Output) -> int:
-    """List shipped recipes through reproduction.list_recipes."""
-    from .reproduction import list_recipes
+def cmd_experiment_new(args: argparse.Namespace, out: Output) -> int:
+    """Generate one independent experiment configuration."""
+    from .onboarding import create_experiment
 
-    rows = list_recipes()
-    for row in rows:
+    path = create_experiment(
+        Path.cwd(),
+        args.name,
+        dataset=args.dataset,
+        method=args.method,
+        subset=args.subset,
+        limit=args.limit,
+    )
+    out.say(f"Created experiment: {path}")
+    if not args.dataset or not args.method:
         out.say(
-            f"{row['name']}: {row['dataset']} {row['subset'] or ''} "
-            f"({row['samples']} samples), {row['method']}, {row['model']}; "
-            f"{row['measurement_status']}"
+            "Replace [Enter ...] values, removing the brackets and keeping the quotes."
         )
-    out.document("recipe list", EXIT_OK, {"recipes": rows})
+    out.say(f"Run: easyattrib run -c {path.name}")
+    out.document("experiment new", EXIT_OK, {"config": str(path)})
     return EXIT_OK
 
 
-def cmd_recipe_show(args: argparse.Namespace, out: Output) -> int:
-    """Show one recipe after the pinned-catalog check of read_recipe."""
-    from .reproduction import read_recipe, recipe_path
-
-    path = recipe_path(args.recipe)
-    recipe = read_recipe(path)
-    out.say(f"Recipe: {recipe['id']} ({path})")
-    out.say(f"Comparability: {recipe['comparability']}")
-    data = recipe["dataset"]
-    out.say(
-        f"Dataset: {data['name']} {data.get('subset', '')} at revision "
-        f"{data['revision']}, {len(data['files'])} pinned files"
-    )
-    out.say(f"Method: {recipe['method']}")
-    out.say(f"Model: {recipe['model']['model']} at {recipe['model']['base_url']}")
-    out.say(f"Task: {json.dumps(recipe['task'])}")
-    out.say(f"Experiment: {json.dumps(recipe['experiment'])}")
-    out.say(f"Reference: {recipe['reference']['table']}")
-    for note in recipe.get("adaptations", []):
-        out.say(f"  - {note}")
-    out.say("'easyattrib recipe run' downloads data and makes paid model calls.")
-    out.document("recipe show", EXIT_OK, {"path": str(path), "recipe": recipe})
+def cmd_metrics_show(args: argparse.Namespace, out: Output) -> int:
+    """Read persisted metrics without recomputing them."""
+    runs = []
+    for directory in _run_dirs(args.paths):
+        metrics = json.loads((directory / "metrics.json").read_text(encoding="utf-8"))
+        runs.append({"run": str(directory), "metrics": metrics})
+        out.say(f"Metrics: {directory}")
+        out.say(json.dumps(metrics, indent=2))
+    out.document("metrics show", EXIT_OK, {"runs": runs})
     return EXIT_OK
-
-
-def _show_reference(rows: list[dict[str, Any]]) -> None:
-    from rich.table import Table
-
-    from . import presentation
-
-    table = Table()
-    for label in ("Metric", "Paper", "Measured", "Difference", "Status"):
-        table.add_column(label)
-
-    def number(value: Any) -> str:
-        return "not available" if value is None else f"{value:.2%}"
-
-    for row in rows:
-        table.add_row(
-            row["metric"],
-            number(row["paper_reference"]),
-            number(row["project_measured"]),
-            number(row["difference"]),
-            row["status"],
-        )
-    presentation.console.print(table)
-
-
-def cmd_recipe_reference(args: argparse.Namespace, out: Output) -> int:
-    """Build the reference table through reproduction.reference_table."""
-    from .reproduction import recipe_path, reference_table
-
-    path = recipe_path(args.recipe)
-    results = None
-    if args.results is not None:
-        results = _cwd_path(args.results)
-        if not (results / "run.json").is_file():
-            raise FileNotFoundError(f"No saved run at {results}")
-    target = None
-    if args.out:
-        target = _cwd_path(args.out)
-        if target.suffix.lower() not in {".md", ".csv"}:
-            raise ValueError("Reference table must end in .csv or .md")
-        _require_new(target, args.force)
-    rows = reference_table(path, results, target)
-    _show_reference(rows)
-    out.say(f"Comparability: {rows[0]['comparability']}")
-    if target is not None:
-        out.say(f"Saved: {target}")
-    out.document(
-        "recipe reference",
-        EXIT_OK,
-        {
-            "recipe": str(path),
-            "results": None if results is None else str(results),
-            "out": None if target is None else str(target),
-            "rows": rows,
-        },
-    )
-    return EXIT_OK
-
-
-def cmd_recipe_run(args: argparse.Namespace, out: Output) -> int:
-    """Run a pinned recipe through reproduction.run_recipe."""
-    from .reproduction import recipe_path, reference_table, run_recipe
-
-    path = recipe_path(args.recipe)
-    output = _cwd_path(args.output)
-    cache = None if args.cache_dir is None else _cwd_path(args.cache_dir)
-    before = _reports(output)
-    with _interrupt_guard(lambda: output):
-        result = run_recipe(path, output, cache_dir=cache, resume=args.resume)
-    payload = _run_payload(output, before, result)
-    payload.update(
-        recipe=str(path),
-        reference=reference_table(path, result),
-        reference_table=str(output / "reference-comparison.csv"),
-        analysis=str(output / "analysis.html"),
-    )
-    _show_reference(payload["reference"])
-    return _finish_run(out, "recipe run", payload)
 
 
 COMMANDS: dict[str, Callable[[argparse.Namespace, Output], int]] = {
@@ -1103,7 +1020,9 @@ COMMANDS: dict[str, Callable[[argparse.Namespace, Output], int]] = {
     "compare": cmd_compare,
     "report": cmd_report,
     "prepare": cmd_prepare,
-    "rescore": cmd_rescore,
+    "metrics recompute": cmd_rescore,
+    "metrics show": cmd_metrics_show,
+    "experiment new": cmd_experiment_new,
     "usage": cmd_usage,
     "inspect": cmd_inspect,
     "summarize": cmd_summarize,
@@ -1112,10 +1031,6 @@ COMMANDS: dict[str, Callable[[argparse.Namespace, Output], int]] = {
     "method export": cmd_method_export,
     "method prompts": cmd_method_prompts,
     "method validate": cmd_method_validate,
-    "recipe list": cmd_recipe_list,
-    "recipe show": cmd_recipe_show,
-    "recipe reference": cmd_recipe_reference,
-    "recipe run": cmd_recipe_run,
 }
 
 

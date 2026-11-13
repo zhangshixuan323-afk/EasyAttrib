@@ -1640,7 +1640,7 @@ def build():
         "",
         (
             "See [research workflow](research-workflow.md) for ablations, "
-            "offline HTML reports and pinned reproduction recipes."
+            "offline HTML reports."
         ),
         "",
         (

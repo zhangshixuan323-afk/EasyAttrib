@@ -223,7 +223,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _analysis_commands(command)
     _method_commands(commands)
-    _recipe_commands(commands)
+    _experiment_commands(commands)
+    _metrics_commands(commands)
     return parser
 
 
@@ -281,12 +282,6 @@ def _analysis_commands(command: Callable[[str, str], argparse.ArgumentParser]) -
     prepare.add_argument(
         "--cache-dir", help="Built-in name only: cache folder (current folder base)."
     )
-
-    rescore = command(
-        "rescore",
-        "Recompute and save metrics from saved predictions. Never calls a model.",
-    )
-    rescore.add_argument("paths", nargs="+", help="Runs, or folders of runs.")
 
     usage = command(
         "usage",
@@ -419,46 +414,44 @@ def _method_commands(commands: Any) -> None:
     )
 
 
-def _recipe_commands(commands: Any) -> None:
-    recipe = commands.add_parser(
-        "recipe",
-        help="Pinned benchmark recipes and their paper reference tables.",
-        description=(
-            "Pinned benchmark recipes. list, show and reference read local "
-            "files only. run downloads pinned data and calls the recipe's paid "
-            "model."
+def _experiment_commands(commands: Any) -> None:
+    experiment = commands.add_parser(
+        "experiment", help="Create experiment configurations."
+    )
+    actions = experiment.add_subparsers(dest="action", required=True)
+    new = actions.add_parser("new", help="Generate an experiment YAML file.")
+    _common(new)
+    new.add_argument("name", help="Experiment name, used for NAME.yaml and runs/NAME.")
+    new.add_argument("--dataset", choices=["whowhen", "tracertraj", "traceelephant"])
+    new.add_argument(
+        "--method",
+        choices=[
+            "random",
+            "all_at_once",
+            "step_by_step",
+            "binary_search",
+            "a2p",
+            "echo",
+        ],
+    )
+    new.add_argument("--subset", choices=["Hand-Crafted", "Algorithm-Generated"])
+    new.add_argument(
+        "--limit", type=_limit, default=20, help="Sample count (default: 20)."
+    )
+
+
+def _metrics_commands(commands: Any) -> None:
+    metrics = commands.add_parser(
+        "metrics", help="Read or recompute evaluation metrics."
+    )
+    actions = metrics.add_subparsers(dest="action", required=True)
+    for name, description in (
+        ("show", "Read saved evaluation metrics."),
+        (
+            "recompute",
+            "Recompute evaluation metrics from saved predictions and labels.",
         ),
-    )
-    actions = recipe.add_subparsers(dest="action", metavar="ACTION", required=True)
-
-    def action(name: str, text: str) -> argparse.ArgumentParser:
-        sub = actions.add_parser(name, help=text, description=text)
-        _common(sub)
-        return sub
-
-    action("list", "List the recipes shipped with this package.")
-    show = action("show", "Show one recipe: data, method, model, task and reference.")
-    show.add_argument("recipe", help="Recipe name or id, or a recipe JSON file.")
-    reference = action(
-        "reference",
-        "Build the reference table. Without --results the measured column stays "
-        "empty. With --results the run must match the recipe. No model calls.",
-    )
-    reference.add_argument("recipe", help="Recipe name or id, or a recipe JSON file.")
-    reference.add_argument("--results", help="Completed run of this recipe.")
-    _out_option(reference, "Write the table as .csv or .md.")
-    run = action(
-        "run",
-        "Run a recipe: downloads pinned data and makes paid calls to the "
-        "recipe's model, billed by your provider. Writes "
-        "reference-comparison.csv and analysis.html.",
-    )
-    run.add_argument("recipe", help="Recipe name or id, or a recipe JSON file.")
-    run.add_argument("--output", required=True, help="Run directory.")
-    run.add_argument("--cache-dir", help="Dataset cache folder.")
-    run.add_argument(
-        "--resume",
-        action="store_true",
-        help="Continue a saved run of this recipe. Unconfirmed requests are not "
-        "resent.",
-    )
+    ):
+        action = actions.add_parser(name, help=description, description=description)
+        _common(action)
+        action.add_argument("paths", nargs="+", help="Runs, or folders of runs.")

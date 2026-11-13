@@ -16,7 +16,6 @@ from easyattrib import (
     demo_dataset,
     summarize,
 )
-from easyattrib.reproduction import read_recipe, reference_table
 
 
 class NamedModel(MockModel):
@@ -131,71 +130,3 @@ class ResearchTests(unittest.TestCase):
         assert "calls" in record
         with pytest.raises(ValueError, match="HTML report path must end"):
             second.save_html(second.directory / "run.json")
-
-    def test_recipe_reference_remains_unmeasured_and_catalog_is_locked(self):
-        """Verify recipe reference remains unmeasured and catalog is locked."""
-        recipe_path = (
-            Path(__file__).resolve().parents[1]
-            / "configs/recipes/whowhen-hand-crafted.json"
-        )
-        with patch(
-            "easyattrib.reproduction.prepare_dataset",
-            side_effect=AssertionError("download"),
-        ):
-            rows = reference_table(recipe_path)
-        assert rows[0]["paper_reference"] == 0.5517
-        assert all(row["project_measured"] is None for row in rows)
-        recipe = read_recipe(recipe_path)
-        import json
-
-        recipe["dataset"]["revision"] = "changed"
-        altered = self.root / "recipe.json"
-        altered.write_text(json.dumps(recipe))
-        with pytest.raises(ValueError, match="catalog"):
-            read_recipe(altered)
-        result = Experiment(demo_dataset()).run(self.root / "mock", progress=False)
-        with pytest.raises(ValueError, match="does not match"):
-            reference_table(recipe_path, result)
-
-    def test_recipe_execution_with_fake_transport_exports_measured_table(self):
-        """Verify recipe execution with fake transport exports measured table."""
-        import json
-
-        from easyattrib.models import ModelResponse, OpenAICompatibleModel
-        from easyattrib.reproduction import run_recipe
-
-        original_path = (
-            Path(__file__).resolve().parents[1]
-            / "configs/recipes/whowhen-hand-crafted.json"
-        )
-        recipe = read_recipe(original_path)
-        # A synthetic one-file catalog is used only within this test.
-        recipe["dataset"]["files"] = {"Who&When/Hand-Crafted/test.json": "test-hash"}
-        recipe["experiment"]["repeats"] = 1
-        recipe_path = self.root / "synthetic-recipe.json"
-        recipe_path.write_text(json.dumps(recipe))
-        data = demo_dataset()
-        data.name = "whowhen"
-        data.provenance = {
-            "files": {"Hand-Crafted/test.json": "test-hash"},
-            "preparation": {"revision": recipe["dataset"]["revision"]},
-            "selected_sample_ids": ["demo-1"],
-        }
-        catalog = {
-            "revision": recipe["dataset"]["revision"],
-            "files": recipe["dataset"]["files"],
-        }
-        response = ModelResponse(
-            "Agent Name: Solver\nStep Number: 1\nReason for Mistake: arithmetic"
-        )
-        with (
-            patch("easyattrib.reproduction._catalog", return_value=catalog),
-            patch("easyattrib.reproduction.prepare_dataset", return_value=data),
-            patch.object(OpenAICompatibleModel, "ensure_credentials"),
-            patch.object(OpenAICompatibleModel, "complete", return_value=response),
-        ):
-            result = run_recipe(recipe_path, self.root / "recipe-run")
-            rows = reference_table(recipe_path, result)
-        assert (result.directory / "analysis.html").is_file()
-        assert rows[0]["project_measured"] == 1
-        assert rows[0]["difference"] == pytest.approx(1 - 0.5517, abs=5e-8, rel=0)

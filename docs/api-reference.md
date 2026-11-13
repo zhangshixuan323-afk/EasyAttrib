@@ -1495,7 +1495,7 @@ Default baselines retain their own algorithms. Prompt edits create variants, not
 - TraceElephant: [publisher](https://huggingface.co/datasets/TraceElephant/TraceElephant). Text-only scope; explicit multimodal inputs are excluded and recorded. The verified pinned archive yields 147 text cases and 73 exclusions; it is not full multimodal evaluation.
 - [Third-party notices](../THIRD_PARTY_NOTICES.txt) and [ECHO attribution](../licenses/ECHO-NOTICE.txt).
 
-See [research workflow](research-workflow.md) for ablations, offline HTML reports and pinned reproduction recipes.
+See [research workflow](research-workflow.md) for ablations, offline HTML reports.
 
 输入、原始响应、预测和指标保存在各自运行目录中。方法不能读取评测标签。离线验证不证明真实模型效果。
 Inputs, calls, predictions and metrics are saved separately. Methods must not read labels. Offline checks do not establish model quality.

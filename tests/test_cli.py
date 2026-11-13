@@ -218,8 +218,9 @@ class CliBasicsTests(_Workspace):
         assert code == 0
         document = json.loads(out)
         files = set(document["files"])
-        assert {"baseline.yaml", "backbone.yaml", "modified.yaml", "README.md"} <= files
-        assert "prompts/all_at_once/user.txt" in files
+        assert {"backbone.yaml", "README.md"} <= files
+        assert "baseline.yaml" not in files
+        assert (self.base / "baseline/reports").is_dir()
         assert "easyattrib run" in (self.base / "baseline/README.md").read_text()
         code, out, err = invoke("init", "baseline", "--json", cwd=self.base)
         assert code == 2
@@ -229,14 +230,84 @@ class CliBasicsTests(_Workspace):
     def test_baseline_template_requires_model_before_data_preparation(self):
         """Verify the placeholder model fails before any dataset download."""
         invoke("init", "project", cwd=self.base)
+        invoke(
+            "experiment",
+            "new",
+            "baseline",
+            "--dataset",
+            "whowhen",
+            "--method",
+            "all_at_once",
+            cwd=self.base / "project",
+        )
         with patch("easyattrib.data_preparation._prepare_dataset") as prepare:
             code, _, err = invoke(
                 "run", "-c", "baseline.yaml", cwd=self.base / "project"
             )
         assert code == 2
-        assert "Fill in your model ID" in err
-        assert "Hint:" in err
+        assert "Fill in model" in err
         prepare.assert_not_called()
+
+    def test_experiment_generation_and_placeholder_errors(self):
+        """Verify safe generation, editable defaults and actionable errors."""
+        project = self.demo()
+        code, _, err = invoke("experiment", "new", "trial", cwd=project)
+        assert code == 0, err
+        code, _, err = invoke("run", "-c", "trial.yaml", cwd=project)
+        assert code == 2
+        assert "Fill in dataset.name" in err
+        before = (project / "trial.yaml").read_bytes()
+        assert invoke("experiment", "new", "trial", cwd=project)[0] == 2
+        assert (project / "trial.yaml").read_bytes() == before
+        for name in ("../escape", "backbone", "NUL"):
+            assert invoke("experiment", "new", name, cwd=project)[0] == 2
+        assert (
+            invoke(
+                "experiment",
+                "new",
+                "bad",
+                "--dataset",
+                "tracertraj",
+                "--subset",
+                "Hand-Crafted",
+                cwd=project,
+            )[0]
+            == 2
+        )
+        assert not (project / "bad.yaml").exists()
+        for dataset in ("whowhen", "tracertraj", "traceelephant"):
+            assert (
+                invoke(
+                    "experiment",
+                    "new",
+                    dataset,
+                    "--dataset",
+                    dataset,
+                    "--method",
+                    "a2p",
+                    cwd=project,
+                )[0]
+                == 0
+            )
+            config = yaml.safe_load((project / f"{dataset}.yaml").read_text())
+            assert config["dataset"]["limit"] == 20
+            assert config["experiment"]["repeats"] == 1
+            assert ("subset" in config["dataset"]) == (dataset == "whowhen")
+        assert invoke("recipe", "list", cwd=project)[0] == 2
+
+    def test_saved_metrics_read_and_recompute(self):
+        """Verify metrics show is read-only and recompute repairs stale metrics."""
+        project = self.demo()
+        assert invoke("run", "-c", "demo.yaml", "--quiet", cwd=project)[0] == 0
+        path = project / "runs/demo/metrics.json"
+        expected = json.loads(path.read_text())
+        path.write_text('{"stale": true}')
+        code, out, _ = invoke("metrics", "show", "runs/demo", "--json", cwd=project)
+        assert code == 0
+        assert json.loads(out)["runs"][0]["metrics"] == {"stale": True}
+        assert json.loads(path.read_text()) == {"stale": True}
+        assert invoke("metrics", "recompute", "runs/demo", cwd=project)[0] == 0
+        assert json.loads(path.read_text()) == expected
 
     def test_options_share_list_options(self):
         """Verify option queries reuse list_options in both output modes."""
@@ -418,7 +489,6 @@ class CliRunTests(_Workspace):
         )
         assert code == 2
         assert "changed" in json.loads(out)["error"]["message"]
-        assert "Hint:" in err
         code, _, err = invoke(
             "resume", "-c", "demo.yaml", "--set", "dataset.limit=1", cwd=project
         )
@@ -614,7 +684,7 @@ class CliRecoveryTests(_Workspace):
             code, out, err = invoke("run", "-c", "demo.yaml", "--json", cwd=project)
         assert code == 130
         assert json.loads(out)["error"]["category"] == "interrupted"
-        assert not (project / "runs").exists()
+        assert not (project / "runs/demo").exists()
         invoke("run", "-c", "demo.yaml", "--quiet", cwd=project)
         with run_lock(project / "runs/demo"):
             code, out, err = invoke("report", "runs/demo", "--json", cwd=project)

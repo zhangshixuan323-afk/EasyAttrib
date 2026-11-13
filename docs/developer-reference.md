@@ -789,47 +789,10 @@ Print the command-line application banner.
 
 [源码 / Source](../src/easyattrib/presentation.py#L109)
 
-## easyattrib.reproduction.read_recipe
 
-`read_recipe(path)`
 
-Load a reproduction recipe and resolve its referenced configuration paths.
 
-[源码 / Source](../src/easyattrib/reproduction.py#L15)
 
-## easyattrib.reproduction.run_recipe
-
-`run_recipe(recipe_path, output, *, cache_dir=None, resume=False)`
-
-Run the selected real model.
-
-This may incur charges from the configured model provider.
-
-[源码 / Source](../src/easyattrib/reproduction.py#L33)
-
-## easyattrib.reproduction.verify_recipe_run
-
-`verify_recipe_run(recipe, result)`
-
-Check that a recorded run matches the reproduction recipe.
-
-[源码 / Source](../src/easyattrib/reproduction.py#L62)
-
-## easyattrib.reproduction.reference_table
-
-`reference_table(recipe_path, result=None, output=None)`
-
-Compare measured attribution metrics with the recipe's published values.
-
-[源码 / Source](../src/easyattrib/reproduction.py#L87)
-
-## easyattrib.reproduction._reference_table
-
-`_reference_table(recipe_path, result=None, output=None)`
-
-No model calls. Missing measurements stay null, never become mock scores.
-
-[源码 / Source](../src/easyattrib/reproduction.py#L96)
 
 ## easyattrib.results.compare
 

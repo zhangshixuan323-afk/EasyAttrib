@@ -83,7 +83,6 @@ def verify_release() -> None:
             "README.md",
             "docs/research-workflow.md",
             "docs/release-notes.md",
-            "configs/recipes/whowhen-hand-crafted.json",
             "tools/run_benchmark.py",
             "examples/quickstart.py",
             "examples/research_workflow.py",

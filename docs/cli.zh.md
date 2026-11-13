@@ -2,7 +2,7 @@
 
 [English](cli.en.md) · [用户手册](user-guide.zh.md) · [API 与配置参考](api-reference.md)
 
-适用版本：0.2.2 及以后。第 6 至 9 节的命令自 0.2.2 起提供；0.2.0 及更早版本没有命令行入口。
+适用版本：0.2.3 及以后。0.2.0 及更早版本没有命令行入口。
 
 安装工具包后，可以直接用 `easyattrib` 命令配置、运行和管理实验，不需要编写运行脚本。
 `python -m easyattrib` 与 `easyattrib` 完全相同。当 `easyattrib` 不在 PATH 中时，使用前者。
@@ -31,43 +31,26 @@ easyattrib report runs/demo --out runs/demo.html
 分数只用于检查流程，不代表归因效果。
 用浏览器打开 `runs/demo.html` 查看报告。
 
-## 3. 运行真实实验
+## 3. Create and run an experiment
 
-1. 新建项目：
+```sh
+easyattrib init my-project
+cd my-project
+# Edit backbone.yaml with your model ID, API URL and credentials.
+easyattrib experiment new ww-all --dataset whowhen --method all_at_once
+easyattrib prepare -c ww-all.yaml
+easyattrib run -c ww-all.yaml --resume auto
+```
 
-   ```sh
-   easyattrib init my-project
-   cd my-project
-   ```
+`init` creates shared model settings, `runs/` and `reports/`.
+`experiment new NAME` creates `NAME.yaml`, never overwriting an existing file.
+Defaults: 20 samples, one repeat, seed 42; Who&When uses Hand-Crafted.
+Use `--limit`, `--subset`, `--dataset` and `--method` to fill the configuration.
+Without dataset or method, the file contains `[Enter ...]` placeholders.
+Replace their contents and remove the brackets, keeping the quotes.
+Model settings are shared through `backbone.yaml`; keep it private.
 
-2. 编辑 `backbone.yaml`，填写模型 ID、Base URL 和 API Key 的环境变量名。
-   `backbone.yaml` 是私有文件，不要随实验配置分享。
-3. 查询可配置字段：
-
-   ```sh
-   easyattrib options
-   easyattrib options model
-   easyattrib options method --method a2p
-   ```
-
-   `options` 不读取凭证，不准备数据，也不调用模型。
-4. 先用少量样本检查配置：
-
-   ```sh
-   easyattrib run -c baseline.yaml --set dataset.limit=2 --output runs/small
-   ```
-
-5. 正式运行：
-
-   ```sh
-   easyattrib run -c baseline.yaml
-   ```
-
-注意：
-
-- 自动数据集在首次运行时下载、校验并缓存。`run` 加载配置就会准备数据。只想准备数据时用 `easyattrib prepare`；只检查方法契约、不读数据时用 `easyattrib method validate`（见第 7、8 节）。
-- 方法调用模型时会产生费用，由你的模型服务计费。
-- 修改 prompt、方法参数或接入自定义方法，使用配置中的 `method.prompt_files`、`method.prompts`、`method.parameters` 与 `method.entry`。字段说明见[用户手册](user-guide.zh.md)第 5 至 8 节。
+See the [first-run walkthrough](first-run.zh.md) for five experiments across three datasets.
 
 ## 4. 查看进度、恢复与重试
 
@@ -185,7 +168,7 @@ easyattrib method validate -c extension.yaml --mode samples --responses response
 ```sh
 easyattrib prepare whowhen --subset Hand-Crafted --limit 5 --cache-dir .cache/datasets
 easyattrib prepare -c baseline.yaml
-easyattrib rescore runs/a
+easyattrib metrics recompute runs/a
 easyattrib usage runs
 easyattrib inspect runs/a SAMPLE_ID --repeat 0
 easyattrib summarize runs/a runs/b --vary seed --out summary.csv
@@ -196,7 +179,7 @@ easyattrib diff runs/variant runs/baseline --out diff.html
 | --- | --- | --- |
 | `prepare NAME` | 下载、校验并缓存内置数据集的选定样本。 | 联网下载；不调用模型；不写运行目录。 |
 | `prepare -c CONFIG` | 只准备配置的 dataset 部分。 | 内置自动数据集会下载；`dataset.entry` 执行本地代码；不构造方法和模型。 |
-| `rescore RUN...` | 用保存的预测重算并写入 `metrics.json`。 | 不调用模型。活动运行会被拒绝。 |
+| `metrics recompute RUN...` | 用保存的预测重算并写入 `metrics.json`。 | 不调用模型。活动运行会被拒绝。 |
 | `usage RUN...` | 已记录的请求数、token、费用和模型耗时。无法确认的值为空（`unknown`）。 | 只读。 |
 | `inspect RUN ID` | 单个样本的可见轨迹、标签、预测、是否正确和模型调用。 | 只读。`--json` 含完整 prompt 与原始响应。 |
 | `summarize PATH... --vary VAR` | 按声明的变量分组，给出各 repeat 的均值和样本标准差。 | 只读。 |
@@ -209,35 +192,13 @@ easyattrib diff runs/variant runs/baseline --out diff.html
 - `summarize` 给出均值与样本标准差，不是置信区间。
 - `diff` 要求两个运行的评测条件、repeat 数和引擎一致。
 
-## 9. 固定 benchmark 配方
-
-配方随包安装。`list`、`show`、`reference` 只读本地文件，不下载，不调用模型。
-
-```sh
-easyattrib recipe list
-easyattrib recipe show whowhen-hand-crafted
-easyattrib recipe reference whowhen-hand-crafted --out reference.csv
-```
-
-运行配方会下载固定版本的数据，并调用配方指定的模型（付费）：
-
-```sh
-export EASYATTRIB_API_KEY=...
-easyattrib recipe run whowhen-hand-crafted --output runs/whowhen-hand-crafted
-easyattrib recipe run whowhen-hand-crafted --output runs/whowhen-hand-crafted --resume
-easyattrib recipe reference whowhen-hand-crafted --results runs/whowhen-hand-crafted --out measured.csv
-```
-
-- `recipe run` 完成后写入 `reference-comparison.csv` 和 `analysis.html`。退出码规则与 `run` 相同。
-- `--resume` 复用已保存的响应；未确认请求不自动重发。
-- `reference --results` 先校验运行与配方的数据、方法、模型和评分条件一致，不一致时拒绝（退出码 2）。mock 或无关运行不能填入参考表。
-- 配方是统一协议下的适配，不声明精确复现论文。详见[研究流程](research-workflow.md)。
-
 ## 10. 命令一览
 
 | 命令 | 作用 |
 | --- | --- |
 | `easyattrib --version` / `easyattrib version` | 显示版本。 |
+| `easyattrib experiment new NAME` | Generate a new experiment YAML file. |
+| `easyattrib metrics show RUN` | Read saved evaluation metrics. |
 | `easyattrib init DIR [--template baseline\|demo\|extension]` | 新建项目。不覆盖已有目录。 |
 | `easyattrib options [SECTION] [--method NAME]` | 查询配置字段、默认值和选项。 |
 | `easyattrib run -c CONFIG [--output DIR] [--set KEY=VALUE]...` | 准备数据并运行实验。 |
@@ -246,13 +207,12 @@ easyattrib recipe reference whowhen-hand-crafted --results runs/whowhen-hand-cra
 | `easyattrib compare PATH... [--out FILE]` | 严格协议比较。 |
 | `easyattrib report RUN_DIR [--out FILE]` | 导出单次实验报告。 |
 | `easyattrib prepare NAME` / `prepare -c CONFIG` | 只准备数据。不构造方法和模型。 |
-| `easyattrib rescore RUN...` | 离线重算指标。 |
+| `easyattrib metrics recompute RUN...` | 离线重算指标。 |
 | `easyattrib usage RUN...` | 查看已记录的用量。 |
 | `easyattrib inspect RUN SAMPLE_ID [--repeat N]` | 查看单个样本。 |
 | `easyattrib summarize PATH... --vary VAR` | 显式变量汇总（消融）。 |
 | `easyattrib diff CURRENT BASELINE --out F.html` | HTML 差异报告。 |
 | `easyattrib method template\|export\|prompts\|validate` | 方法模板、baseline 导出、prompt 导出、离线校验。 |
-| `easyattrib recipe list\|show\|reference\|run` | 固定 benchmark 配方与参考表。 |
 
 每个子命令都支持 `-h`、`--json`、`--quiet` 和 `--traceback`。
 

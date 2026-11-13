@@ -1,3 +1,15 @@
+# Version 0.2.3
+
+- Add `experiment new NAME` with independent dataset/method selection, editable English placeholders, 20 samples and one repeat by default.
+- CLI project initialization creates model settings, runs/ and reports/; generate experiments separately.
+- Replace CLI `rescore` with `metrics recompute`; add `metrics show` for saved metrics. Python `Results.rescore()` remains available.
+- Remove benchmark recipes, their CLI commands, bundled presets and reference exporter.
+- Shorten method help and validation success messages.
+- New Windows first-run walkthrough covers five methods across three datasets.
+- Existing records remain readable. Resume across package upgrades remains subject to existing compatibility checks; retain the original environment when resuming old experiments.
+
+## Historical releases
+
 # EasyAttrib 0.2.2 (unreleased source)
 
 This source version adds the research-extension and analysis commands. It is not
@@ -12,7 +24,7 @@ yet published; `releases/` still holds 0.2.0 as the current release.
   them in a new process and rejects changed code or parameters. Built-in runs keep
   their record format.
 - New commands: `prepare`, `rescore`, `usage`, `inspect`, `summarize`, `diff`,
-  `method template|export|prompts|validate`, `recipe list|show|reference|run`, and
+  `method template|export|prompts|validate`, (benchmark commands removed in 0.2.3), and
   `init --template extension`. See `docs/cli.en.md`, sections 6 to 9.
 - `method validate` separates the static contract check (default) from the sample
   check with scripted `--responses`.

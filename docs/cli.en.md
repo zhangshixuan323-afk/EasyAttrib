@@ -2,7 +2,7 @@
 
 [中文](cli.zh.md) · [User guide](user-guide.en.md) · [API and configuration reference](api-reference.md)
 
-Version: 0.2.2 and later. The commands in sections 6 to 9 are new in 0.2.2. Version 0.2.0 and earlier have no command-line entry point.
+Version: 0.2.3 and later. Version 0.2.0 and earlier have no command-line entry point.
 
 After installation, use the `easyattrib` command to configure, run and manage experiments without writing a script.
 `python -m easyattrib` is identical to `easyattrib`. Use it when `easyattrib` is not on your PATH.
@@ -31,43 +31,26 @@ The example uses two synthetic traces in the Who&When file format and the offlin
 The scores check the workflow only. They do not measure attribution quality.
 Open `runs/demo.html` in a browser to inspect the report.
 
-## 3. Run a real experiment
+## 3. Create and run an experiment
 
-1. Create a project:
+```sh
+easyattrib init my-project
+cd my-project
+# Edit backbone.yaml with your model ID, API URL and credentials.
+easyattrib experiment new ww-all --dataset whowhen --method all_at_once
+easyattrib prepare -c ww-all.yaml
+easyattrib run -c ww-all.yaml --resume auto
+```
 
-   ```sh
-   easyattrib init my-project
-   cd my-project
-   ```
+`init` creates shared model settings, `runs/` and `reports/`.
+`experiment new NAME` creates `NAME.yaml`, never overwriting an existing file.
+Defaults: 20 samples, one repeat, seed 42; Who&When uses Hand-Crafted.
+Use `--limit`, `--subset`, `--dataset` and `--method` to fill the configuration.
+Without dataset or method, the file contains `[Enter ...]` placeholders.
+Replace their contents and remove the brackets, keeping the quotes.
+Model settings are shared through `backbone.yaml`; keep it private.
 
-2. Edit `backbone.yaml`. Enter the model ID, the Base URL and the name of the API key environment variable.
-   `backbone.yaml` is private. Do not share it with the experiment configs.
-3. Inspect the configurable fields:
-
-   ```sh
-   easyattrib options
-   easyattrib options model
-   easyattrib options method --method a2p
-   ```
-
-   `options` reads no credentials, prepares no data and calls no model.
-4. Check the configuration on a small sample first:
-
-   ```sh
-   easyattrib run -c baseline.yaml --set dataset.limit=2 --output runs/small
-   ```
-
-5. Run the experiment:
-
-   ```sh
-   easyattrib run -c baseline.yaml
-   ```
-
-Notes:
-
-- Automatic datasets are downloaded, verified and cached on the first run. `run` prepares data when it loads a configuration. Use `easyattrib prepare` to prepare data only, and `easyattrib method validate` to check a method contract without reading data (sections 7 and 8).
-- Model-based methods send billed requests to your model service.
-- To edit prompts, change method parameters or add your own method, use `method.prompt_files`, `method.prompts`, `method.parameters` and `method.entry` in the configuration. See sections 5 to 8 of the [user guide](user-guide.en.md).
+See the [first-run walkthrough](first-run.zh.md) for five experiments across three datasets.
 
 ## 4. Progress, resume and retry
 
@@ -136,7 +119,6 @@ model:
 - Use either `model.entry` or `model.backend`. `model.entry` accepts only `parameters`. The model must provide `configuration()`, `redact()` and `complete()`.
 - `model.parameters` is saved in run records. Credential-like names (for example `api_key`, `token`) are rejected. Read credentials from environment variables inside the factory.
 - A backbone file may also contain `entry`. Relative paths in it start from the backbone file's folder.
-- The factory file and its statically imported local modules are hashed. A dataset factory identity is saved as `dataset_implementation` in `run.json`; a model factory recipe as `reconstruction.model`.
 
 Recovery rules:
 
@@ -185,7 +167,7 @@ Recommended flow: `method export` or `method prompts` → edit → `method valid
 ```sh
 easyattrib prepare whowhen --subset Hand-Crafted --limit 5 --cache-dir .cache/datasets
 easyattrib prepare -c baseline.yaml
-easyattrib rescore runs/a
+easyattrib metrics recompute runs/a
 easyattrib usage runs
 easyattrib inspect runs/a SAMPLE_ID --repeat 0
 easyattrib summarize runs/a runs/b --vary seed --out summary.csv
@@ -196,7 +178,7 @@ easyattrib diff runs/variant runs/baseline --out diff.html
 | --- | --- | --- |
 | `prepare NAME` | Download, verify and cache selected samples of a built-in dataset. | Network download. No model call. No run directory. |
 | `prepare -c CONFIG` | Prepare only the dataset section of a configuration. | Built-in automatic datasets download; `dataset.entry` runs local code. No method or model is built. |
-| `rescore RUN...` | Recompute metrics from saved predictions and write `metrics.json`. | No model call. Active runs are rejected. |
+| `metrics recompute RUN...` | Recompute metrics from saved predictions and write `metrics.json`. | No model call. Active runs are rejected. |
 | `usage RUN...` | Recorded requests, tokens, cost and model time. Unconfirmed values are null (`unknown`). | Read-only. |
 | `inspect RUN ID` | One sample: visible trace, label, prediction, correctness and model calls. | Read-only. `--json` includes full prompts and raw responses. |
 | `summarize PATH... --vary VAR` | Group by the declared variables; mean and sample standard deviation over repeats. | Read-only. |
@@ -209,35 +191,13 @@ Strict comparison and explicit-variable summaries stay separate:
 - `summarize` reports means and sample standard deviations. These are not confidence intervals.
 - `diff` requires the same evaluation conditions, repeat count and engine in both runs.
 
-## 9. Pinned benchmark recipes
-
-Recipes are installed with the package. `list`, `show` and `reference` read local files only. They do not download data or call a model.
-
-```sh
-easyattrib recipe list
-easyattrib recipe show whowhen-hand-crafted
-easyattrib recipe reference whowhen-hand-crafted --out reference.csv
-```
-
-Running a recipe downloads pinned data and calls the recipe's model, which your provider bills:
-
-```sh
-export EASYATTRIB_API_KEY=...
-easyattrib recipe run whowhen-hand-crafted --output runs/whowhen-hand-crafted
-easyattrib recipe run whowhen-hand-crafted --output runs/whowhen-hand-crafted --resume
-easyattrib recipe reference whowhen-hand-crafted --results runs/whowhen-hand-crafted --out measured.csv
-```
-
-- `recipe run` writes `reference-comparison.csv` and `analysis.html` after the run. Its exit codes follow `run`.
-- `--resume` reuses saved responses. Unconfirmed requests are not resent automatically.
-- `reference --results` first checks that the run matches the recipe's data, method, model and scoring. A mismatch is rejected with exit code 2. Mock or unrelated runs cannot fill the reference table.
-- A recipe is a unified-protocol adaptation, not a claim of exact paper reproduction. See the [research workflow](research-workflow.md).
-
 ## 10. Commands
 
 | Command | Purpose |
 | --- | --- |
 | `easyattrib --version` / `easyattrib version` | Show the version. |
+| `easyattrib experiment new NAME` | Generate a new experiment YAML file. |
+| `easyattrib metrics show RUN` | Read saved evaluation metrics. |
 | `easyattrib init DIR [--template baseline\|demo\|extension]` | Create a project. Never overwrites a folder. |
 | `easyattrib options [SECTION] [--method NAME]` | List fields, defaults and choices. |
 | `easyattrib run -c CONFIG [--output DIR] [--set KEY=VALUE]...` | Prepare data and run an experiment. |
@@ -246,13 +206,12 @@ easyattrib recipe reference whowhen-hand-crafted --results runs/whowhen-hand-cra
 | `easyattrib compare PATH... [--out FILE]` | Strict protocol comparison. |
 | `easyattrib report RUN_DIR [--out FILE]` | Export the report of one run. |
 | `easyattrib prepare NAME` / `prepare -c CONFIG` | Prepare data only. Builds no method or model. |
-| `easyattrib rescore RUN...` | Recompute metrics offline. |
+| `easyattrib metrics recompute RUN...` | Recompute metrics offline. |
 | `easyattrib usage RUN...` | Show recorded usage. |
 | `easyattrib inspect RUN SAMPLE_ID [--repeat N]` | Show one sample. |
 | `easyattrib summarize PATH... --vary VAR` | Explicit-variable summary (ablation). |
 | `easyattrib diff CURRENT BASELINE --out F.html` | HTML difference report. |
 | `easyattrib method template\|export\|prompts\|validate` | Method template, baseline export, prompt export, offline validation. |
-| `easyattrib recipe list\|show\|reference\|run` | Pinned benchmark recipes and reference tables. |
 
 Every subcommand accepts `-h`, `--json`, `--quiet` and `--traceback`.
 

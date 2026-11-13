@@ -5,18 +5,16 @@ A Python toolkit for failure attribution in multi-agent systems.
 **Interface direction:** CLI is the primary interface.
 The Python API remains supported for integration and method development.
 Local HTML reports remain available.
-The source version 0.2.2 installs the `easyattrib` command and supports `python -m easyattrib`.
-Version 0.2.2 adds research-extension and analysis commands. It is not yet released. The 0.2.0 release wheel provides the Python API only and does not install a CLI command.
+The source version 0.2.3 installs the `easyattrib` command and supports `python -m easyattrib`.
+Version 0.2.3 adds experiment configuration generation and clearer metrics commands.
 
 **User guides:** [Chinese](docs/user-guide.zh.md) · [English](docs/user-guide.en.md)
 
-**Command-line tutorials (0.2.2 source):** [Chinese](docs/cli.zh.md) · [English](docs/cli.en.md)
+**Command-line tutorials (0.2.3 source):** [Chinese](docs/cli.zh.md) · [English](docs/cli.en.md)
 
-**Current release (0.2.0):** [Download wheel](releases/v0.2.0/easyattrib-0.2.0-py3-none-any.whl)
+**Current release (0.2.3):** [Download wheel](releases/v0.2.3/easyattrib-0.2.3-py3-none-any.whl)
 
-**Previous release (0.1.5):** [Download wheel](releases/v0.1.5/easyattrib-0.1.5-py3-none-any.whl) · [Download ZIP with matching guides](releases/v0.1.5/easyattrib-0.1.5-delivery.zip)
-
-The current guides and the example below apply to 0.2.0. For 0.1.5, use the guides in its delivery ZIP.
+**Start from zero:** [Windows walkthrough](docs/first-run.zh.md).
 
 ## Project overview
 
@@ -37,38 +35,37 @@ This repository contains source code, tests, and build tools. The wheel is the i
 
 **1. Download and install.**
 
-Use Python 3.11 or later. Download the 0.2.0 wheel above and place it in your working directory. Open a terminal in that directory and run:
+Use Python 3.11 or later. Download the 0.2.3 wheel above and place it in your working directory. Open a terminal in that directory and run:
 
 ```sh
-python -m pip install --upgrade easyattrib-0.2.0-py3-none-any.whl
+python -m pip install --upgrade easyattrib-0.2.3-py3-none-any.whl
 ```
 
-Use the same Python environment for installation and execution. The delivery ZIP contains the same wheel, user guides, and examples.
+Use the same Python environment for installation and execution.
 
-**2. Run the offline example.**
+**2. Create a project and configure your model.**
 
-Save this code as `quickstart.py`. Then run `python quickstart.py`.
-
-```python
-from easyattrib import Experiment, MockModel, demo_dataset
-
-result = Experiment(
-    demo_dataset(),
-    method="all_at_once",
-    model=MockModel(),
-).run("runs/quickstart", progress=False)
-
-print(result.table())
-result.save_html("runs/quickstart.html")
+```sh
+easyattrib init my-project
+cd my-project
 ```
 
-The run records are saved in `runs/quickstart/`. Open `runs/quickstart.html` in a browser to inspect the report. Use a new output directory name when you run this example again.
+Edit `backbone.yaml`: replace the model ID and API Base URL placeholders, then
+supply credentials. Remove placeholder brackets and keep the quotes.
 
-This example uses synthetic data and a Mock model. It does not download data or call a real model. Its scores check the execution flow. They do not measure real attribution quality.
+**3. Generate and run an experiment.**
 
-**3. Configure your experiment.**
+```sh
+easyattrib experiment new ww-all --dataset whowhen --method all_at_once
+easyattrib prepare -c ww-all.yaml
+easyattrib run -c ww-all.yaml --resume auto
+easyattrib status
+easyattrib report runs/ww-all --out reports/ww-all.html
+```
 
-Follow the Chinese or English user guide linked above. Create `config.yaml` and `backbone.yaml` in your working directory. Select the dataset, sample range, method, and model. Then run the experiment as described in the guide.
+The generated configuration defaults to 20 samples and one repeat. Project
+initialization creates `runs/` and `reports/`. To try the CLI without a model
+service, use the offline demo below.
 
 Initial dataset downloads and real model calls require network access. Start with a small sample to check your configuration. Then increase the sample count.
 
@@ -76,10 +73,10 @@ You can change prompts or add a custom method. Inspect predictions, model calls,
 
 Use a new run directory after upgrading the package. To resume an old experiment, keep its original package version, configuration, and required source files.
 
-## Command line (0.2.2 source)
+## Command line (0.2.3 source)
 
 Install from this source tree, or build the wheel with `python tools/build_packages.py`
-and install `dist/easyattrib-0.2.2-py3-none-any.whl`. Then run the offline example.
+and install `dist/easyattrib-0.2.3-py3-none-any.whl`. Then run the offline example.
 It needs no API key and no network:
 
 ```sh
@@ -96,7 +93,7 @@ machine-readable JSON document on stdout. See the command-line tutorial for
 configuration overrides, path rules, resume, comparison and exit codes.
 
 User datasets, methods and models load from the configuration by `entry`.
-This offline project shows them with the method, analysis and recipe commands:
+This offline project shows them with the method and analysis commands:
 
 ```sh
 easyattrib init ext-project --template extension
@@ -105,11 +102,10 @@ easyattrib method validate -c extension.yaml
 easyattrib run -c extension.yaml
 easyattrib resume runs/extension
 easyattrib inspect runs/extension case-001
-easyattrib recipe list
 ```
 
-Further commands: `prepare`, `rescore`, `usage`, `summarize`, `diff`,
-`method template|export|prompts|validate` and `recipe show|reference|run`.
+Further commands: `experiment new`, `prepare`, `metrics recompute`, `usage`, `summarize`, `diff`,
+`method template|export|prompts|validate`.
 
 ## Development checks
 

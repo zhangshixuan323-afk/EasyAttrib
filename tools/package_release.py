@@ -45,7 +45,6 @@ if __name__ == "__main__":
         )
     ]
     documents += sorted((ROOT / "licenses").glob("*.txt"))
-    documents += sorted((ROOT / "configs/recipes").glob("*.json"))
     documents += [
         ROOT / "tools/run_benchmark.py",
         ROOT / "examples/quickstart.py",

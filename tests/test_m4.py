@@ -31,8 +31,6 @@ from easyattrib import (
     summarize,
     validate_method,
 )
-from easyattrib.models import ModelResponse, OpenAICompatibleModel
-from easyattrib.reproduction import list_recipes, read_recipe, reference_table
 from easyattrib.user_api import create_extension_project, export_prompts
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -316,7 +314,9 @@ class AnalysisCommandTests(_Workspace):
         """Verify rescore, usage and inspect against Results without model calls."""
         run = self.runs / "extension"
         with patch.object(MockModel, "complete", side_effect=AssertionError):
-            rescored = document(invoke("rescore", run, "--json", cwd=self.project))
+            rescored = document(
+                invoke("metrics", "recompute", run, "--json", cwd=self.project)
+            )
             usage = document(invoke("usage", self.runs, "--json", cwd=self.project))
             record = document(
                 invoke("inspect", run, "case-001", "--json", cwd=self.project)
@@ -417,7 +417,7 @@ class PreparationCommandTests(_Workspace):
         payload = document(invoke("prepare", "-c", "unset.yaml", "--json", cwd=project))
         assert payload["sample_ids"] == ["case-001", "case-002"]
         assert payload["factory"]["entry"] == "./my_dataset.py:load"
-        assert not (project / "runs").exists()
+        assert not list((project / "runs").iterdir())
         payload = document(
             invoke(
                 "prepare",
@@ -613,106 +613,18 @@ class MethodCommandTests(_Workspace):
         assert len(payload["rows"]) == 4
 
 
-class RecipeCommandTests(_Workspace):
-    """Verify recipes are shipped and offline commands never call a model."""
-
-    def test_shipped_recipe_matches_repository_copy(self):
-        """Verify the packaged recipe equals configs/recipes."""
-        packaged = ROOT / "src/easyattrib/recipes/whowhen-hand-crafted.json"
-        source = ROOT / "configs/recipes/whowhen-hand-crafted.json"
-        assert packaged.read_bytes() == source.read_bytes()
-        assert [r["name"] for r in list_recipes()] == ["whowhen-hand-crafted"]
-
-    def test_list_show_reference_are_offline(self):
-        """Verify recipe list, show and reference against the Python API."""
-        with (
-            patch("socket.socket.connect", side_effect=AssertionError),
-            patch.object(OpenAICompatibleModel, "complete", side_effect=AssertionError),
-        ):
-            listed = document(invoke("recipe", "list", "--json", cwd=self.base))
-            shown = document(
-                invoke("recipe", "show", "whowhen-hand-crafted", "--json",
-                       cwd=self.base)
-            )  # fmt: skip
-            table = document(
-                invoke("recipe", "reference", "whowhen-hand-crafted", "--out",
-                       "参考.csv", "--json", cwd=self.base)
-            )  # fmt: skip
-        path = Path(listed["recipes"][0]["path"])
-        assert shown["recipe"] == read_recipe(path)
-        assert table["rows"] == reference_table(path)
-        assert all(r["status"] == "not_run" for r in table["rows"])
-        assert (self.base / "参考.csv").is_file()
-        assert invoke("recipe", "show", "missing", cwd=self.base)[0] == 2
-        demo = self.demo()
-        assert invoke("run", "-c", "demo.yaml", "--quiet", cwd=demo)[0] == 0
-        code, _, err = invoke(
-            "recipe", "reference", "whowhen-hand-crafted", "--results",
-            demo / "runs/demo", cwd=self.base,
-        )  # fmt: skip
-        assert code == 2
-        assert "does not match recipe" in err
-
-    def test_recipe_run_with_fake_transport_exports_tables(self):
-        """Verify recipe run calls run_recipe and reports the measured table."""
-        from easyattrib.datasets import demo_dataset
-
-        recipe = read_recipe(ROOT / "configs/recipes/whowhen-hand-crafted.json")
-        recipe["dataset"]["files"] = {"Who&When/Hand-Crafted/test.json": "test-hash"}
-        recipe["experiment"]["repeats"] = 1
-        recipe_path = self.base / "synthetic recipe.json"
-        recipe_path.write_text(json.dumps(recipe), encoding="utf-8")
-        data = demo_dataset()
-        data.name = "whowhen"
-        data.provenance = {
-            "files": {"Hand-Crafted/test.json": "test-hash"},
-            "preparation": {"revision": recipe["dataset"]["revision"]},
-            "selected_sample_ids": ["demo-1"],
-        }
-        catalog = {
-            "revision": recipe["dataset"]["revision"],
-            "files": recipe["dataset"]["files"],
-        }
-        response = ModelResponse(
-            "Agent Name: Solver\nStep Number: 1\nReason for Mistake: arithmetic"
-        )
-        with (
-            patch("easyattrib.reproduction._catalog", return_value=catalog),
-            patch("easyattrib.reproduction.prepare_dataset", return_value=data),
-            patch.object(OpenAICompatibleModel, "ensure_credentials"),
-            patch.object(OpenAICompatibleModel, "complete", return_value=response),
-        ):
-            payload = document(
-                invoke("recipe", "run", recipe_path.name, "--output", "runs/配方",
-                       "--json", cwd=self.base)
-            )  # fmt: skip
-            again = invoke(
-                "recipe", "run", recipe_path.name, "--output", "runs/配方",
-                cwd=self.base,
-            )  # fmt: skip
-            resumed = document(
-                invoke("recipe", "run", recipe_path.name, "--output", "runs/配方",
-                       "--resume", "--json", cwd=self.base)
-            )  # fmt: skip
-        assert payload["status"]["state"] == "completed"
-        assert payload["reference"][0]["project_measured"] == 1
-        assert (self.base / "runs/配方/analysis.html").is_file()
-        assert (self.base / "runs/配方/reference-comparison.csv").is_file()
-        assert again[0] == 2
-        assert resumed["status"]["state"] == "completed"
-
-
 class HelpAndOptionsTests(_Workspace):
     """Verify help and options for the new commands make no model calls."""
 
     def test_help_options_and_hints(self):
         """Verify every new command has help and options list the new fields."""
         commands = (
-            ("prepare",), ("rescore",), ("usage",), ("inspect",), ("summarize",),
+            ("prepare",), ("metrics", "recompute"), ("usage",),
+            ("inspect",), ("summarize",),
             ("diff",), ("method",), ("method", "template"), ("method", "export"),
-            ("method", "prompts"), ("method", "validate"), ("recipe",),
-            ("recipe", "list"), ("recipe", "show"), ("recipe", "reference"),
-            ("recipe", "run"),
+            ("method", "prompts"), ("method", "validate"),
+
+
         )  # fmt: skip
         with patch.object(MockModel, "complete", side_effect=AssertionError):
             for args in commands:
@@ -728,7 +640,6 @@ class HelpAndOptionsTests(_Workspace):
         validate_help = invoke("method", "validate", "--help", cwd=self.base)[1]
         assert "static" in validate_help
         assert "scripted" in validate_help
-        assert "paid" in invoke("recipe", "run", "--help", cwd=self.base)[1]
 
     def test_extension_project_files(self):
         """Verify the extension template creates loadable, self-contained files."""

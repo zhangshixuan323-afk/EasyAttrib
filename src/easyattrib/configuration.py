@@ -30,7 +30,19 @@ def read_config(path) -> dict[str, Any]:
         value = json.loads(text)
     if not isinstance(value, dict):
         raise ValueError(f"Configuration must be an object: {path}")
+    _check_placeholders(value)
     return value
+
+
+def _check_placeholders(value, field=""):
+    """Identify unfilled generated values without echoing credentials."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            _check_placeholders(item, f"{field}.{key}".lstrip("."))
+    elif isinstance(value, str) and value.startswith("[Enter ") and value.endswith("]"):
+        raise ValueError(
+            f"Fill in {field}; replace the placeholder and remove its brackets"
+        )
 
 
 @dataclass

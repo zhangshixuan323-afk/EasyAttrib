@@ -159,18 +159,12 @@ def extension_workflow(check, users):
         (["summarize", "runs/extension", "runs/extension-seed7", "--json"], 2),
         (["inspect", "runs/extension", "case-001", "--json"], 0),
         (["usage", "runs", "--json"], 0),
-        (["rescore", "runs/extension", "--json"], 0),
+        (["metrics", "recompute", "runs/extension", "--json"], 0),
         (["diff", "runs/all_at_once", "runs/extension", "--out", "runs/差异.html",
           "--json"], 0),
         (["method", "template", "my_new_method.py", "--json"], 0),
         (["method", "validate", "--entry", "./my_new_method.py:MyMethod",
           "--json"], 0),
-        (["recipe", "list", "--json"], 0),
-        (["recipe", "show", "whowhen-hand-crafted", "--json"], 0),
-        (["recipe", "reference", "whowhen-hand-crafted", "--out", "参考.csv",
-          "--json"], 0),
-        (["recipe", "reference", "whowhen-hand-crafted", "--results",
-          "runs/extension", "--json"], 2),
         (["options", "dataset", "--json"], 0),
     ]  # fmt: skip
     documents = {}
@@ -184,8 +178,6 @@ def extension_workflow(check, users):
     check.call(["run", "-c", "variant.yaml", "--json"], cwd=project, expect=0)
     if "entry" not in documents["options dataset"]["options"]:
         raise SystemExit("options dataset does not list entry")
-    if documents["recipe list"]["recipes"][0]["name"] != "whowhen-hand-crafted":
-        raise SystemExit("The installed wheel does not ship the recipe")
 
     api = check.python_code(
         "from easyattrib import Experiment\n"
@@ -266,7 +258,9 @@ def main():
     if any(work.iterdir()):
         raise SystemExit(f"Work folder is not empty: {work}")
     venv = work / "venv"
-    subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True)
+    subprocess.run(
+        [sys.executable, "-m", "venv", "--without-pip", str(venv)], check=True
+    )
     scripts = venv / ("Scripts" if os.name == "nt" else "bin")
     python = scripts / ("python.exe" if os.name == "nt" else "python")
     command = scripts / ("easyattrib.exe" if os.name == "nt" else "easyattrib")
@@ -277,14 +271,20 @@ def main():
     )
     subprocess.run(
         [
-            str(python),
+            sys.executable,
             "-m",
             "pip",
+            "--python",
+            str(python),
             "install",
             "--disable-pip-version-check",
             *index,
             str(wheel),
         ],
+        cwd=work,
+        env={
+            k: v for k, v in os.environ.items() if k not in {"PYTHONPATH", "PYTHONHOME"}
+        },
         check=True,
     )
     guard = work / "network-guard"
@@ -398,10 +398,24 @@ def main():
     assert document["status"]["state"] == "completed"
 
     check.call(["init", "model project", "--json"], cwd=users, expect=0)
+    check.call(
+        [
+            "experiment",
+            "new",
+            "baseline",
+            "--dataset",
+            "whowhen",
+            "--method",
+            "all_at_once",
+            "--json",
+        ],
+        cwd=users / "model project",
+        expect=0,
+    )
     _, document = check.call(
         ["run", "-c", "baseline.yaml", "--json"], cwd=users / "model project", expect=2
     )
-    assert "Fill in your model ID" in document["error"]["message"]
+    assert "Fill in model" in document["error"]["message"]
 
     m4 = extension_workflow(check, users)
 

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "easyattrib"
-version = "0.2.2"
+version = "0.2.3"
 description = "Auditable, paper-based failure attribution experiments"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -26,7 +26,7 @@ where = ["src"]
 include = ["easyattrib", "easyattrib.*", "easyattrib_echo", "easyattrib_echo.*"]
 
 [tool.setuptools.package-data]
-easyattrib = ["whowhen_catalog.json", "py.typed", "recipes/*.json", "templates/extension/*"]
+easyattrib = ["whowhen_catalog.json", "py.typed", "templates/extension/*"]
 easyattrib_echo = ["py.typed"]
 
 

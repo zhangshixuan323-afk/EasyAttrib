@@ -41,7 +41,7 @@ def list_options(section=None, *, method=None, display=True):
                 "Run directory, relative to the experiment config.", required=True
             ),
             "resume": option(
-                "Default for run(); explicit run() arguments take precedence.",
+                "Reuse a saved run; auto creates one when needed.",
                 default=False,
                 choices=[False, True, "auto"],
             ),
@@ -86,16 +86,13 @@ def list_options(section=None, *, method=None, display=True):
             "name": option("Select name or entry, not both.", choices=methods),
             "entry": option("Trusted module_or_path:factory."),
             "parameters": option(
-                "Method-specific settings; pass method= to inspect.", default={}
+                "Method settings; inspect with --method NAME.", default={}
             ),
             "prompts": option("Inline prompt slot overrides.", default={}),
             "prompt_files": option(
                 "Slot-to-file mapping, relative to experiment config.", default={}
             ),
-            "variant": option(
-                "Optional display label retained for compatibility; not "
-                "required for edits."
-            ),
+            "variant": option("Optional method display label."),
         },
         "model": {
             "backend": option(
@@ -232,9 +229,7 @@ def list_options(section=None, *, method=None, display=True):
                 parameters = items["parameters"]["fields"]
                 console.print(f"Method parameters for {method}:", markup=False)
                 if not parameters:
-                    console.print(
-                        "  None. This method exposes no extra method parameters."
-                    )
+                    console.print("  None.")
                 for parameter, definition in parameters.items():
                     choices = definition["choices"]
                     console.print(
@@ -246,65 +241,23 @@ def list_options(section=None, *, method=None, display=True):
                         ),
                         markup=False,
                     )
-                console.print(
-                    "Model settings, such as temperature, are separate. See "
-                    "model.parameters."
-                )
+                console.print("Model parameters: see model.parameters.")
                 slots = items["prompts"]["slots"]
                 console.print("Editable prompts:")
                 if not slots:
-                    console.print("  None. This method uses no editable prompts.")
+                    console.print("  None.")
                 for slot, variables in slots.items():
                     description = (
-                        "Supported placeholders: "
-                        + ", ".join("{{" + v + "}}" for v in variables)
+                        "Placeholders: " + ", ".join("{{" + v + "}}" for v in variables)
                         if variables
-                        else "Plain text. No template variables are replaced."
+                        else "Plain text."
                     )
                     console.print(f"  {slot}: {description}", markup=False)
-                meanings = {
-                    "problem": "The question or task description for this sample.",
-                    "chat_content": "The conversation or execution trace to analyze.",
-                    "ground_truth": (
-                        "The reference answer to the original task, controlled "
-                        "by task.reveal_answer. It is not an attribution label."
-                    ),
-                }
-                used = {v for variables in slots.values() for v in variables}
-                for variable, meaning in meanings.items():
-                    if variable in used:
-                        console.print(
-                            "  {{" + variable + "}}: " + meaning, markup=False
-                        )
-                console.print(
-                    "Prompts that can be loaded from files: "
-                    + (", ".join(items["prompt_files"]["slots"]) or "None."),
-                    markup=False,
-                )
                 if slots:
                     console.print(
-                        "Use prompts for inline text, or prompt_files for "
-                        "file paths. Do not use both for the same prompt."
+                        "Keep {{...}} placeholders and the required response format.",
+                        markup=False,
                     )
-                    console.print(
-                        "Relative prompt file paths start from the folder "
-                        "containing the experiment config."
-                    )
-                    console.print(
-                        "Export the built-in prompts first, then edit the "
-                        "instructions. Keep the exported placeholders and "
-                        "required response format."
-                    )
-                    if used:
-                        console.print(
-                            "Placeholders use double braces, for example {{"
-                            + sorted(used)[0]
-                            + (
-                                "}}. The toolkit fills them for each sample. "
-                                "Single braces are not replaced."
-                            ),
-                            markup=False,
-                        )
                     console.print("Export command:", markup=False)
                     console.print(
                         f"  easyattrib method prompts prompts/{method} "
