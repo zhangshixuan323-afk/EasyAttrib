@@ -1,14 +1,12 @@
-# EasyAttrib 用户手册
+# EasyAttrib Python 用户指南
 
-版本：0.2.0。适用于只有自己的 Python 文件、尚未准备实验配置或数据的用户。
-[English](user-guide.en.md) · [API 与配置参考](api-reference.md)
+版本：0.2.3。适用于只有自己的 Python 文件、尚未准备实验配置或数据的用户。
+[English](user-guide.python.en.md) · [API 与配置参考](api-reference.md)
 
 ## 1. 关于EasyAttrib
 
 EasyAttrib 是面向 failure attribution 研究者的工具和实验平台。
 CLI 是主要入口，保留 Python API。
-已发布的 0.2.0 wheel 只提供 Python 工具包与 Python API，不安装 CLI 命令。
-源码版本 0.2.2（尚未发布）提供 `easyattrib` 命令和 `python -m easyattrib`，用法见 [命令行教程](cli.zh.md)。
 本手册继续说明 Python 用法。第 3、5 至 8 节的配置文件写法同样适用于命令行。本地 HTML 报告保留。
 内置多种可以直接运行的baseline和用于测试的benchmarks。
 可以修改baseline，也可以在自己的项目中接入新方法并测试、对比结果。
@@ -17,22 +15,22 @@ CLI 是主要入口，保留 Python API。
 
 需要 Python 3.11+。本版本在 Windows / Python 3.12 上验证。
 
-从仓库 [v0.2.0 下载目录](https://github.com/zhangshixuan323-afk/EasyAttrib/tree/main/releases/v0.2.0)下载 `easyattrib-0.2.0-py3-none-any.whl`。
+从仓库 [v0.2.3 下载目录](https://github.com/zhangshixuan323-afk/EasyAttrib/tree/main/releases/v0.2.3)下载 `easyattrib-0.2.3-py3-none-any.whl`。
 
 选择自己的工作目录。下面以 `D:\my-research` 为例。路径可以更换。
 创建目录，将下载的 wheel 放入其中，然后执行：
 
 ```powershell
 cd D:\my-research
-python -m pip install .\easyattrib-0.2.0-py3-none-any.whl
+python -m pip install .\easyattrib-0.2.3-py3-none-any.whl
 python -c "import easyattrib, easyattrib_echo; print(easyattrib.__version__)"
 ```
 
-预期显示 0.2.0。
+预期显示 0.2.3。
 已安装旧版时，用同一解释器升级：
 
 ```powershell
-python -m pip install --upgrade .\easyattrib-0.2.0-py3-none-any.whl
+python -m pip install --upgrade .\easyattrib-0.2.3-py3-none-any.whl
 ```
 
 首次准备公开数据需要网络；模型 API 调用也需要网络。
@@ -128,7 +126,6 @@ if __name__ == "__main__":
 
 推荐统一使用 `Experiment.from_config(...).run(...)`。配置中的 `resume`、`retry_failed`、`replay_uncertain` 是运行默认值；显式传给 `run()` 的值优先，包括 `False`。省略参数或传 `None` 时继承配置；无配置时均为 `False`。
 
-新方法和数据集的扩展入口见 [扩展开发](extensions.md)，内部实现及旧入口见 [开发者参考](developer-reference.md)。
 
 ## 4. 运行并查看结果
 
@@ -340,7 +337,7 @@ benchmark 的文件保存在本地。当前任务仍是静态文本日志上的�
 
 任意自定义格式需要先转换为 Dataset。
 不能只在 YAML 中填写一个新 dataset.name，就自动识别该格式。
-0.2.2 起，可在配置中用 `dataset.entry` 指定转换函数，命令行和 Python 都能加载并恢复，见[命令行教程第 6 节](cli.zh.md)。
+可在配置中用 `dataset.entry` 指定转换函数，命令行和 Python 都能加载并恢复，见[CLI 参考](cli-reference.md)。
 下面演示自定义 JSON 的完整接入过程。
 
 ### 9.1 新建 benchmark.json

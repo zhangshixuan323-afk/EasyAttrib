@@ -17,7 +17,7 @@ jobs:
       - run: python examples/quickstart.py
       - run: easyattrib --version
       - run: python -m easyattrib --help
-      - run: easyattrib recipe list
+      - run: easyattrib experiment new ci-example --dataset whowhen --method a2p
       - run: easyattrib method validate --method a2p
 
 

@@ -1,11 +1,8 @@
 # EasyAttrib API 参考 / API reference
 
-对应 0.2.2 源码。此页只列推荐公共 API；内部函数及兼容入口见 [开发者参考](developer-reference.md)。
-Recommended public APIs only. See the developer reference for implementation details and compatibility APIs.
-Python 自动生成的通用 repr/eq 等特殊方法不重复列出。下划线名称是实现细节，不是另一类用户接口；通常无需直接调用。
-Generic Python-generated repr/eq methods are not repeated. Underscore helpers are implementation details, not a separate user tier.
-签名由代码提取。实例方法通过对象调用；类方法通过类调用。方法详情中的输入不重复列 self/cls。
-Signatures come from code. Call instance methods on an object and class methods on the class. self/cls are omitted.
+Version 0.2.3. Public Python APIs for running experiments, analyzing results and adding custom components.
+
+[Python guide](user-guide.python.en.md) · [CLI guide](user-guide.cli.en.md) · [Custom components](customization-reference.md)
 
 ```python
 from easyattrib import Experiment, list_options
@@ -66,7 +63,6 @@ ValidationReport(ok: bool, errors: list = <factory>, samples: list = <factory>, 
 
 **输出 / Output：** ValidationReport 实例 / instance.
 
-字段保存在同名属性中；若定义 __post_init__，构造时自动调用。 / Fields use the same attribute names; a defined __post_init__ runs automatically after construction.
 
 ### `ValidationReport.as_dict`
 
@@ -84,7 +80,7 @@ ValidationReport.as_dict()
 
 **输出 / Output：** dict：ok、errors、samples、calls。
 
-[源码 / Source](../src/easyattrib/development.py#L95)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/development.py#L95)
 
 ## easyattrib.experiment.Experiment
 
@@ -129,7 +125,7 @@ Experiment.from_config(config: 'str | Path | dict[str, Any]', *, base_dir: 'str 
 
 **输出 / Output：** Experiment；已绑定 output。 / Experiment with output bound.
 
-[源码 / Source](../src/easyattrib/experiment.py#L110)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/experiment.py#L110)
 
 ### `Experiment.open`
 
@@ -147,7 +143,7 @@ Experiment.open(output: 'str | Path') -> 'Experiment'
 
 **输出 / Output：** Experiment；元数据句柄，resume 时重建组件。 / Metadata handle; resume reconstructs components.
 
-[源码 / Source](../src/easyattrib/experiment.py#L119)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/experiment.py#L119)
 
 ### `Experiment.status`
 
@@ -165,7 +161,7 @@ Experiment.status(*, display: 'bool' = True) -> 'dict[str, Any]'
 
 **输出 / Output：** dict：state、样本计数、progress_percent、响应计数、partial_record、last_updated；未启动时只有 state/output。 / State dictionary; not_started has only state/output.
 
-[源码 / Source](../src/easyattrib/experiment.py#L132)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/experiment.py#L132)
 
 ### `Experiment.resume`
 
@@ -187,7 +183,7 @@ Experiment.resume(*, retry_failed: 'bool | None' = None, replay_uncertain: 'bool
 
 **输出 / Output：** Results。错误配置、冲突写入或不兼容恢复会抛异常；样本错误写入记录。 / Results; setup conflicts raise; sample errors are recorded. Ctrl+C 时抛 SystemExit(130)，停止程序且不显示调用栈；保留断点。 / Ctrl+C raises SystemExit(130), stopping the program without a traceback and retaining checkpoints.
 
-[源码 / Source](../src/easyattrib/experiment.py#L146)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/experiment.py#L146)
 
 ### `Experiment.run`
 
@@ -209,7 +205,7 @@ Experiment.run(output: 'str | Path | None' = None, *, resume: "bool | Literal['a
 
 **输出 / Output：** Results。错误配置、冲突写入或不兼容恢复会抛异常；样本错误写入记录。 / Results; setup conflicts raise; sample errors are recorded. Ctrl+C 时抛 SystemExit(130)，停止程序且不显示调用栈；保留断点。 / Ctrl+C raises SystemExit(130), stopping the program without a traceback and retaining checkpoints.
 
-[源码 / Source](../src/easyattrib/experiment.py#L208)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/experiment.py#L208)
 
 ## easyattrib.method_support.EditableMethod
 
@@ -232,7 +228,6 @@ EditableMethod(*, prompts: dict = <factory>, origin: dict = <factory>) -> None
 
 **输出 / Output：** EditableMethod 实例 / instance.
 
-字段保存在同名属性中；若定义 __post_init__，构造时自动调用。 / Fields use the same attribute names; a defined __post_init__ runs automatically after construction.
 
 ### `EditableMethod.default_prompts`
 
@@ -250,7 +245,7 @@ EditableMethod.default_prompts()
 
 **输出 / Output：** dict[str, str]：槽名到模板文本；random 为空。 / Slot-to-template mapping; empty for random.
 
-[源码 / Source](../src/easyattrib/method_support.py#L27)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/method_support.py#L27)
 
 ### `EditableMethod.prompt_variables`
 
@@ -268,7 +263,7 @@ EditableMethod.prompt_variables()
 
 **输出 / Output：** set[str]；字面量槽返回空集合。 / Variable names; literal slots return an empty set.
 
-[源码 / Source](../src/easyattrib/method_support.py#L31)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/method_support.py#L31)
 
 ### `EditableMethod.prompt_variables_for`
 
@@ -286,7 +281,7 @@ EditableMethod.prompt_variables_for(slot)
 
 **输出 / Output：** set[str]；字面量槽返回空集合。 / Variable names; literal slots return an empty set.
 
-[源码 / Source](../src/easyattrib/method_support.py#L35)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/method_support.py#L35)
 
 ### `EditableMethod.prompt_templates`
 
@@ -304,7 +299,7 @@ EditableMethod.prompt_templates()
 
 **输出 / Output：** dict[str, str]：槽名到模板文本；random 为空。 / Slot-to-template mapping; empty for random.
 
-[源码 / Source](../src/easyattrib/method_support.py#L55)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/method_support.py#L55)
 
 ### `EditableMethod.prompt`
 
@@ -323,7 +318,7 @@ EditableMethod.prompt(slot, **values)
 
 **输出 / Output：** str；缺少变量或槽名无效时报错。 / Rendered text; invalid/missing fields raise.
 
-[源码 / Source](../src/easyattrib/method_support.py#L59)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/method_support.py#L59)
 
 ### `EditableMethod.configuration`
 
@@ -341,7 +336,7 @@ EditableMethod.configuration()
 
 **输出 / Output：** dict；方法保存参数、有效 prompt、哈希和来源，模型保存服务配置。 / Configuration dictionary appropriate to the component.
 
-[源码 / Source](../src/easyattrib/method_support.py#L63)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/method_support.py#L63)
 
 ### `EditableMethod.with_overrides`
 
@@ -361,7 +356,7 @@ EditableMethod.with_overrides(*, name=None, prompts=None, **parameters)
 
 **输出 / Output：** 与原对象同类型的方法实例；原对象不变。 / Same method type; original unchanged.
 
-[源码 / Source](../src/easyattrib/method_support.py#L78)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/method_support.py#L78)
 
 ## easyattrib.models.OpenAICompatibleModel
 
@@ -407,7 +402,7 @@ OpenAICompatibleModel.configuration()
 
 **输出 / Output：** dict；方法保存参数、有效 prompt、哈希和来源，模型保存服务配置。 / Configuration dictionary appropriate to the component.
 
-[源码 / Source](../src/easyattrib/models.py#L130)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/models.py#L130)
 
 ### `OpenAICompatibleModel.credential`
 
@@ -425,7 +420,7 @@ OpenAICompatibleModel.credential()
 
 **输出 / Output：** str：密钥；没有可用凭证时为空字符串。 / Key or empty string.
 
-[源码 / Source](../src/easyattrib/models.py#L142)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/models.py#L142)
 
 ### `OpenAICompatibleModel.ensure_credentials`
 
@@ -443,7 +438,7 @@ OpenAICompatibleModel.ensure_credentials()
 
 **输出 / Output：** None；可更新内存凭证，缺失时 ModelError。 / May update in-memory credentials.
 
-[源码 / Source](../src/easyattrib/models.py#L157)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/models.py#L157)
 
 ### `OpenAICompatibleModel.redact`
 
@@ -461,7 +456,7 @@ OpenAICompatibleModel.redact(value)
 
 **输出 / Output：** 与输入结构对应的脱敏值。 / Redacted value preserving the structure.
 
-[源码 / Source](../src/easyattrib/models.py#L168)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/models.py#L168)
 
 ### `OpenAICompatibleModel.complete`
 
@@ -480,7 +475,7 @@ OpenAICompatibleModel.complete(messages, **overrides)
 
 **输出 / Output：** ModelResponse；传输失败抛 ModelError，可能标记 uncertain。 / Response or classified transport error.
 
-[源码 / Source](../src/easyattrib/models.py#L179)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/models.py#L179)
 
 ## easyattrib.models.MockModel
 
@@ -518,7 +513,7 @@ MockModel.configuration()
 
 **输出 / Output：** dict；方法保存参数、有效 prompt、哈希和来源，模型保存服务配置。 / Configuration dictionary appropriate to the component.
 
-[源码 / Source](../src/easyattrib/models.py#L225)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/models.py#L225)
 
 ### `MockModel.redact`
 
@@ -536,7 +531,7 @@ MockModel.redact(value)
 
 **输出 / Output：** 与输入结构对应的脱敏值。 / Redacted value preserving the structure.
 
-[源码 / Source](../src/easyattrib/models.py#L229)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/models.py#L229)
 
 ### `MockModel.complete`
 
@@ -555,7 +550,7 @@ MockModel.complete(messages, **parameters)
 
 **输出 / Output：** ModelResponse；不能用于证明方法质量。 / Simulated response, not quality evidence.
 
-[源码 / Source](../src/easyattrib/models.py#L233)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/models.py#L233)
 
 ## easyattrib.results.Results
 
@@ -593,7 +588,7 @@ Results.predictions() -> 'list[dict[str, Any]]'
 
 **输出 / Output：** list[dict]；每项含 sample_id、repeat、status、prediction、error、elapsed_seconds。 / Latest result rows.
 
-[源码 / Source](../src/easyattrib/results.py#L36)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/results.py#L36)
 
 ### `Results.rescore`
 
@@ -611,7 +606,7 @@ Results.rescore() -> 'dict[str, Any]'
 
 **输出 / Output：** dict：format_version、protocol_id、repeats；同时写 metrics.json。 / Metric record; also writes metrics.json.
 
-[源码 / Source](../src/easyattrib/results.py#L72)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/results.py#L72)
 
 ### `Results.usage`
 
@@ -629,7 +624,7 @@ Results.usage() -> 'dict[str, Any]'
 
 **输出 / Output：** dict：调用次数、完成响应、不确定调用、token、耗时、费用；未知值为 None。 / Usage dictionary; unknown values are None.
 
-[源码 / Source](../src/easyattrib/results.py#L81)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/results.py#L81)
 
 ### `Results.table`
 
@@ -647,7 +642,7 @@ Results.table() -> 'list[dict[str, Any]]'
 
 **输出 / Output：** list[dict]：数据/方法身份、准确率、MAE、有效数量、容差指标及协议 ID。 / Metric rows with identities, accuracy, MAE, coverage and tolerances.
 
-[源码 / Source](../src/easyattrib/results.py#L116)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/results.py#L116)
 
 ### `Results.inspect`
 
@@ -666,7 +661,7 @@ Results.inspect(sample_id: 'str', repeat: 'int' = 0) -> 'dict[str, Any]'
 
 **输出 / Output：** dict：case、gold、prediction、correct、calls；不存在时 KeyError。 / Joined record; missing sample raises KeyError.
 
-[源码 / Source](../src/easyattrib/results.py#L150)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/results.py#L150)
 
 ### `Results.save_html`
 
@@ -685,7 +680,7 @@ Results.save_html(path: 'str | Path', *, other: 'Results | str | Path | None' = 
 
 **输出 / Output：** Path；包含轨迹、标签、预测和调用；拒绝活动写入。 / Report path; includes evidence and calls; rejects active writers.
 
-[源码 / Source](../src/easyattrib/results.py#L163)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/results.py#L163)
 
 ### `Results.save_report`
 
@@ -703,7 +698,7 @@ Results.save_report(path: 'str | Path') -> 'None'
 
 **输出 / Output：** None；写 .csv 或 .md，不包含长预测。 / None; writes CSV/Markdown metrics, not detailed predictions.
 
-[源码 / Source](../src/easyattrib/results.py#L171)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/results.py#L171)
 
 ### `Results.save_attempt_report`
 
@@ -721,7 +716,7 @@ Results.save_attempt_report() -> 'Path'
 
 **输出 / Output：** Path：新报告路径；写入 reports/。 / New report path under reports/.
 
-[源码 / Source](../src/easyattrib/results.py#L179)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/results.py#L179)
 
 ## easyattrib.schema.Event
 
@@ -748,7 +743,6 @@ Event(id: str, actor: str, text: str, role: str = 'assistant', source_ref: str =
 
 **输出 / Output：** Event 实例 / instance.
 
-字段保存在同名属性中；若定义 __post_init__，构造时自动调用。 / Fields use the same attribute names; a defined __post_init__ runs automatically after construction.
 
 ## easyattrib.schema.Case
 
@@ -774,7 +768,6 @@ Case(id: str, events: tuple[easyattrib.schema.Event, ...], question: str = '', r
 
 **输出 / Output：** Case 实例 / instance.
 
-字段保存在同名属性中；若定义 __post_init__，构造时自动调用。 / Fields use the same attribute names; a defined __post_init__ runs automatically after construction.
 
 ### `Case.visible`
 
@@ -792,7 +785,7 @@ Case.visible(reveal_answer: bool)
 
 **输出 / Output：** Case。input 在要求参考答案但缺失时抛 ValueError。 / Case; input rejects missing required reference answers.
 
-[源码 / Source](../src/easyattrib/schema.py#L78)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/schema.py#L78)
 
 ## easyattrib.schema.Label
 
@@ -816,7 +809,6 @@ Label(actor: str, event_id: str, reason: str = '') -> None
 
 **输出 / Output：** Label 实例 / instance.
 
-字段保存在同名属性中；若定义 __post_init__，构造时自动调用。 / Fields use the same attribute names; a defined __post_init__ runs automatically after construction.
 
 ## easyattrib.schema.Prediction
 
@@ -842,7 +834,6 @@ Prediction(actor: str | None = None, event_id: str | None = None, reason: str = 
 
 **输出 / Output：** Prediction 实例 / instance.
 
-字段保存在同名属性中；若定义 __post_init__，构造时自动调用。 / Fields use the same attribute names; a defined __post_init__ runs automatically after construction.
 
 ### `Prediction.abstain`
 
@@ -860,7 +851,7 @@ Prediction.abstain(reason="No decisive error found")
 
 **输出 / Output：** Prediction(status="abstained")。
 
-[源码 / Source](../src/easyattrib/schema.py#L102)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/schema.py#L102)
 
 ## easyattrib.schema.Method
 
@@ -899,7 +890,7 @@ Method.configuration() -> dict
 
 **输出 / Output：** dict；方法保存参数、有效 prompt、哈希和来源，模型保存服务配置。 / Configuration dictionary appropriate to the component.
 
-[源码 / Source](../src/easyattrib/schema.py#L121)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/schema.py#L121)
 
 ### `Method.predict`
 
@@ -918,7 +909,7 @@ Method.predict(case: easyattrib.schema.Case, ctx: easyattrib.schema.Context) -> 
 
 **输出 / Output：** Prediction；可为有效归因或弃权。Method 本身只是接口约定。 / Prediction or abstention; Method is a protocol only.
 
-[源码 / Source](../src/easyattrib/schema.py#L125)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/schema.py#L125)
 
 ## easyattrib.schema.Dataset
 
@@ -945,7 +936,6 @@ Dataset(name: str, version: str, cases: tuple[easyattrib.schema.Case, ...], labe
 
 **输出 / Output：** Dataset 实例 / instance.
 
-字段保存在同名属性中；若定义 __post_init__，构造时自动调用。 / Fields use the same attribute names; a defined __post_init__ runs automatically after construction.
 
 ### `Dataset.subset`
 
@@ -963,7 +953,7 @@ Dataset.subset(ids)
 
 **输出 / Output：** Dataset；空、重复或不存在的 ID 报错。 / Dataset; empty, duplicate or missing IDs raise.
 
-[源码 / Source](../src/easyattrib/schema.py#L153)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/schema.py#L153)
 
 ## easyattrib.task.SingleErrorTask
 
@@ -987,7 +977,6 @@ SingleErrorTask(reveal_answer: bool = False, step_tolerance: int = 0, version: s
 
 **输出 / Output：** SingleErrorTask 实例 / instance.
 
-字段保存在同名属性中；若定义 __post_init__，构造时自动调用。 / Fields use the same attribute names; a defined __post_init__ runs automatically after construction.
 
 ### `SingleErrorTask.from_record`
 
@@ -1005,7 +994,7 @@ SingleErrorTask.from_record(values)
 
 **输出 / Output：** SingleErrorTask。
 
-[源码 / Source](../src/easyattrib/task.py#L25)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/task.py#L25)
 
 ### `SingleErrorTask.input`
 
@@ -1023,7 +1012,7 @@ SingleErrorTask.input(case)
 
 **输出 / Output：** Case。input 在要求参考答案但缺失时抛 ValueError。 / Case; input rejects missing required reference answers.
 
-[源码 / Source](../src/easyattrib/task.py#L32)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/task.py#L32)
 
 ### `SingleErrorTask.normalize`
 
@@ -1042,7 +1031,7 @@ SingleErrorTask.normalize(actor, aliases)
 
 **输出 / Output：** str：规范化名字。 / Normalized actor name.
 
-[源码 / Source](../src/easyattrib/task.py#L38)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/task.py#L38)
 
 ### `SingleErrorTask.validate`
 
@@ -1062,7 +1051,7 @@ SingleErrorTask.validate(prediction, case, aliases)
 
 **输出 / Output：** str：ok、abstained 或 invalid_prediction；错误返回类型/状态抛 ValueError。
 
-[源码 / Source](../src/easyattrib/task.py#L44)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/task.py#L44)
 
 ### `SingleErrorTask.score`
 
@@ -1083,7 +1072,7 @@ SingleErrorTask.score(cases, labels, rows, aliases=None)
 
 **输出 / Output：** dict：n、status_counts、准确率、MAE/MAE N、±1/3/5 和配置的 ±k。 / Metrics and coverage.
 
-[源码 / Source](../src/easyattrib/task.py#L74)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/task.py#L74)
 
 ## Module functions
 
@@ -1105,7 +1094,7 @@ easyattrib.analysis.summarize(results: 'Iterable[Results | str | Path]', *, vary
 
 **输出 / Output：** list[dict]：按条件分组的均值、样本标准差和状态计数。 / Conditions, means, sample standard deviations and status counts.
 
-[源码 / Source](../src/easyattrib/analysis.py#L42)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/analysis.py#L42)
 
 ### `easyattrib.data_preparation.prepare_dataset`
 
@@ -1127,7 +1116,7 @@ easyattrib.data_preparation.prepare_dataset(name, *, limit='full', subset=None, 
 
 **输出 / Output：** Dataset；不足请求数量时报错；可下载数据但不调用模型。
 
-[源码 / Source](../src/easyattrib/data_preparation.py#L175)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/data_preparation.py#L175)
 
 ### `easyattrib.datasets.demo_dataset`
 
@@ -1145,7 +1134,7 @@ easyattrib.datasets.demo_dataset()
 
 **输出 / Output：** Dataset；不是研究 benchmark。
 
-[源码 / Source](../src/easyattrib/datasets.py#L352)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/datasets.py#L352)
 
 ### `easyattrib.development.load_method`
 
@@ -1165,7 +1154,7 @@ easyattrib.development.load_method(entry, *, parameters=None, base_dir=None)
 
 **输出 / Output：** 方法实例；会执行导入代码，无沙箱。 / Method instance; executes trusted code.
 
-[源码 / Source](../src/easyattrib/development.py)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/development.py)
 
 ### `easyattrib.development.load_dataset`
 
@@ -1173,7 +1162,7 @@ easyattrib.development.load_method(entry, *, parameters=None, base_dir=None)
 easyattrib.development.load_dataset(entry, *, path=None, parameters=None, base_dir=None)
 ```
 
-**功能 / Purpose：** 导入受信任的数据集工厂，配置字段为 `dataset.entry`（0.2.2）。 / Import a trusted dataset factory; configuration field `dataset.entry` (0.2.2).
+**功能 / Purpose：** 导入受信任的数据集工厂，配置字段为 `dataset.entry`。 / Import a trusted dataset factory; configuration field `dataset.entry`.
 
 **输入 / Inputs：**
 
@@ -1186,7 +1175,7 @@ easyattrib.development.load_dataset(entry, *, path=None, parameters=None, base_d
 
 **输出 / Output：** `Dataset`；工厂、参数与源码哈希随运行记录保存。 / `Dataset`; factory, arguments and source hashes are saved with runs.
 
-[源码 / Source](../src/easyattrib/development.py)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/development.py)
 
 ### `easyattrib.development.load_model`
 
@@ -1194,7 +1183,7 @@ easyattrib.development.load_dataset(entry, *, path=None, parameters=None, base_d
 easyattrib.development.load_model(entry, *, parameters=None, base_dir=None)
 ```
 
-**功能 / Purpose：** 导入受信任的模型工厂，配置字段为 `model.entry`（0.2.2）。 / Import a trusted model factory; configuration field `model.entry` (0.2.2).
+**功能 / Purpose：** 导入受信任的模型工厂，配置字段为 `model.entry`。 / Import a trusted model factory; configuration field `model.entry`.
 
 **输入 / Inputs：**
 
@@ -1206,7 +1195,7 @@ easyattrib.development.load_model(entry, *, parameters=None, base_dir=None)
 
 **输出 / Output：** 模型对象（`configuration`、`redact`、`complete`）；运行记录保存其重建方式，恢复时校验源码身份。 / Model object; runs save how to rebuild it and check its source identity on resume.
 
-[源码 / Source](../src/easyattrib/development.py)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/development.py)
 
 ### `easyattrib.development.validate_method`
 
@@ -1230,7 +1219,7 @@ easyattrib.development.validate_method(method, cases=(), *, responses=None, task
 
 **输出 / Output：** ValidationReport；未提供 cases 时只做静态检查，不证明真实准确率。
 
-[源码 / Source](../src/easyattrib/development.py#L133)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/development.py#L133)
 
 ### `easyattrib.development.create_method_template`
 
@@ -1249,7 +1238,7 @@ easyattrib.development.create_method_template(destination, *, name='my_method')
 
 **输出 / Output：** Path：新 Python 文件。
 
-[源码 / Source](../src/easyattrib/development.py#L181)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/development.py#L181)
 
 ### `easyattrib.development.export_baseline`
 
@@ -1269,7 +1258,7 @@ easyattrib.development.export_baseline(method, destination, *, name=None)
 
 **输出 / Output：** Path：新包目录；拒绝覆盖或导出任意未知自定义类。
 
-[源码 / Source](../src/easyattrib/development.py#L219)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/development.py#L219)
 
 ### `easyattrib.methods.get_method`
 
@@ -1288,7 +1277,7 @@ easyattrib.methods.get_method(name, **parameters)
 
 **输出 / Output：** 方法对象；未知名字 ValueError。 / Method instance.
 
-[源码 / Source](../src/easyattrib/methods.py#L361)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/methods.py#L361)
 
 ### `easyattrib.options.list_options`
 
@@ -1308,7 +1297,7 @@ easyattrib.options.list_options(section=None, *, method=None, display=True)
 
 **输出 / Output：** dict；display=True 时另打印英文表格。
 
-[源码 / Source](../src/easyattrib/options.py#L21)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/options.py#L21)
 
 ### `easyattrib.results.compare`
 
@@ -1327,7 +1316,7 @@ easyattrib.results.compare(results: 'Iterable[Results | str | Path]', output: 's
 
 **输出 / Output：** list[dict]；不同条件报 ValueError。
 
-[源码 / Source](../src/easyattrib/results.py#L222)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/results.py#L222)
 
 ### `easyattrib.user_api.status`
 
@@ -1347,7 +1336,7 @@ easyattrib.user_api.status(root='runs', *, run=None, display=True)
 
 **输出 / Output：** list[dict]；display=False 禁止打印，仍返回状态。
 
-[源码 / Source](../src/easyattrib/user_api.py#L9)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/user_api.py#L9)
 
 ### `easyattrib.user_api.resume`
 
@@ -1369,7 +1358,7 @@ easyattrib.user_api.resume(run=None, *, root='runs', retry_failed=False, replay_
 
 **输出 / Output：** Results；可能发送未完成部分的 API 请求。Ctrl+C 抛 SystemExit(130)，保留断点，不显示调用栈。 / Ctrl+C raises SystemExit(130), retaining checkpoints without a traceback.
 
-[源码 / Source](../src/easyattrib/user_api.py#L28)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/user_api.py#L28)
 
 ### `easyattrib.user_api.export_prompts`
 
@@ -1388,7 +1377,7 @@ easyattrib.user_api.export_prompts(method, directory)
 
 **输出 / Output：** dict[str,str]：槽到绝对文件路径。
 
-[源码 / Source](../src/easyattrib/user_api.py#L38)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/user_api.py#L38)
 
 ### `easyattrib.user_api.create_project`
 
@@ -1406,7 +1395,7 @@ easyattrib.user_api.create_project(directory)
 
 **输出 / Output：** Path：项目目录；不安装依赖，不运行实验。
 
-[源码 / Source](../src/easyattrib/user_api.py#L53)
+[源码 / Source](https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/src/easyattrib/user_api.py#L53)
 
 ## Configuration
 
@@ -1495,7 +1484,7 @@ Default baselines retain their own algorithms. Prompt edits create variants, not
 - TraceElephant: [publisher](https://huggingface.co/datasets/TraceElephant/TraceElephant). Text-only scope; explicit multimodal inputs are excluded and recorded. The verified pinned archive yields 147 text cases and 73 exclusions; it is not full multimodal evaluation.
 - [Third-party notices](../THIRD_PARTY_NOTICES.txt) and [ECHO attribution](../licenses/ECHO-NOTICE.txt).
 
-See [research workflow](research-workflow.md) for ablations, offline HTML reports.
+See [research workflow](results-reference.md) for ablations, offline HTML reports.
 
 输入、原始响应、预测和指标保存在各自运行目录中。方法不能读取评测标签。离线验证不证明真实模型效果。
 Inputs, calls, predictions and metrics are saved separately. Methods must not read labels. Offline checks do not establish model quality.

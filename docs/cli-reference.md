@@ -1,6 +1,6 @@
-# EasyAttrib command-line tutorial
+# CLI command reference
 
-[中文](cli.zh.md) · [User guide](user-guide.en.md) · [API and configuration reference](api-reference.md)
+[CLI user guide](user-guide.cli.en.md) · [中文](user-guide.cli.zh.md) · [Python guide](user-guide.python.en.md) · [API and configuration reference](api-reference.md)
 
 Version: 0.2.3 and later. Version 0.2.0 and earlier have no command-line entry point.
 
@@ -8,14 +8,14 @@ After installation, use the `easyattrib` command to configure, run and manage ex
 `python -m easyattrib` is identical to `easyattrib`. Use it when `easyattrib` is not on your PATH.
 The command line and the Python API share configuration validation, the experiment kernel, scoring and record formats.
 
-## 1. Check the installation
+## Check the installation
 
 ```sh
 easyattrib --version
 python -m easyattrib --help
 ```
 
-## 2. Offline example: no key, no network
+## Offline example: no key, no network
 
 ```sh
 easyattrib init demo-project --template demo
@@ -31,7 +31,7 @@ The example uses two synthetic traces in the Who&When file format and the offlin
 The scores check the workflow only. They do not measure attribution quality.
 Open `runs/demo.html` in a browser to inspect the report.
 
-## 3. Create and run an experiment
+## Create and run an experiment
 
 ```sh
 easyattrib init my-project
@@ -50,9 +50,9 @@ Without dataset or method, the file contains `[Enter ...]` placeholders.
 Replace their contents and remove the brackets, keeping the quotes.
 Model settings are shared through `backbone.yaml`; keep it private.
 
-See the [first-run walkthrough](first-run.zh.md) for five experiments across three datasets.
+See the [first-run walkthrough](user-guide.cli.zh.md) for five experiments across three datasets.
 
-## 4. Progress, resume and retry
+## Progress, resume and retry
 
 ```sh
 easyattrib status                     # list every run below ./runs
@@ -74,7 +74,7 @@ easyattrib resume -c baseline.yaml    # resume from the original config and chec
 
 - Resume is rejected when the configuration, overrides, dataset selection, package version or method code changed. Use a new output directory instead.
 
-## 5. Compare and report
+## Compare and report
 
 ```sh
 easyattrib compare runs/a runs/b --out compare.md
@@ -89,7 +89,7 @@ easyattrib report runs/a --out a.md
 - `.md` and `.csv` contain the metric table. `.html` is a local report that opens offline.
 - An existing `--out` file is not overwritten unless you add `--force`.
 
-## 6. Research extensions: your own dataset, method and model
+## Research extensions: your own dataset, method and model
 
 Reusable components live in your own Python files or installed packages. The configuration loads them by `entry`.
 The format is `module_or_file:factory`, as for `method.entry`. You do not modify EasyAttrib or its Runner.
@@ -129,7 +129,7 @@ Recovery rules:
 In Python, `load_dataset(entry, path=..., parameters=..., base_dir=...)` and `load_model(entry, parameters=..., base_dir=...)` return the same objects.
 They share one loader with the configuration, and their runs resume the same way.
 
-## 7. Method development tools
+## Method development tools
 
 No `easyattrib method` command calls a model.
 
@@ -162,7 +162,7 @@ Validation checks the interface and output format. It does not prove attribution
 
 Recommended flow: `method export` or `method prompts` → edit → `method validate` (static, then samples) → `run` → `compare`.
 
-## 8. Data preparation and offline analysis
+## Data preparation and offline analysis
 
 ```sh
 easyattrib prepare whowhen --subset Hand-Crafted --limit 5 --cache-dir .cache/datasets
@@ -191,7 +191,7 @@ Strict comparison and explicit-variable summaries stay separate:
 - `summarize` reports means and sample standard deviations. These are not confidence intervals.
 - `diff` requires the same evaluation conditions, repeat count and engine in both runs.
 
-## 10. Commands
+## Commands
 
 | Command | Purpose |
 | --- | --- |
@@ -215,7 +215,7 @@ Strict comparison and explicit-variable summaries stay separate:
 
 Every subcommand accepts `-h`, `--json`, `--quiet` and `--traceback`.
 
-## 11. Configuration overrides
+## Configuration overrides
 
 Precedence, lowest first: configuration file, `--set` (in order), `--output`, recovery options.
 
@@ -227,7 +227,7 @@ Precedence, lowest first: configuration file, `--set` (in order), `--output`, re
 - `run --resume auto|true|false`: `auto` resumes existing records or starts a new run. Omitted inherits the configuration.
 - `resume -c` needs the same `--set` and `--output` values as the original run.
 
-## 12. Path rules
+## Path rules
 
 - Paths on the command line (`-c`, `--output`, `--out`, run directories, the `init` folder) are relative to the current folder.
 - Paths inside a configuration (`output`, `dataset.path`, `dataset.cache_dir`, `dataset.entry`, the backbone file, `prompt_files`, `method.entry`, `model.entry`) are relative to the configuration file. An `entry` inside a backbone file is relative to that file.
@@ -236,7 +236,7 @@ Precedence, lowest first: configuration file, `--set` (in order), `--output`, re
 - Paths may contain non-ASCII characters and spaces. Quote paths that contain spaces.
 - A new run directory must not exist. For a folder with run records, resume it or choose another folder.
 
-## 13. Output modes
+## Output modes
 
 | Mode | stdout | stderr |
 | --- | --- | --- |
@@ -252,7 +252,7 @@ Non-ASCII characters in JSON are escaped as `\uXXXX`, so the output parses on an
 On a Windows console that does not use UTF-8, non-ASCII paths in human-readable output appear escaped.
 Set the environment variable `PYTHONUTF8=1` to display them unchanged.
 
-## 14. Exit codes
+## Exit codes
 
 | Code | Meaning |
 | --- | --- |
@@ -264,7 +264,7 @@ Set the environment variable `PYTHONUTF8=1` to display them unchanged.
 
 Add `--traceback` to show the full Python traceback.
 
-## 15. Relation to the Python API
+## Relation to the Python API
 
 With the same configuration, `easyattrib run -c config.yaml` and `Experiment.from_config("config.yaml").run()` produce the same inputs, requests, predictions and scores.
 Reusable custom datasets, methods and models load from the command line by `entry` (section 6). Only temporary Python objects, runtime component replacement and progress callbacks need the Python API.

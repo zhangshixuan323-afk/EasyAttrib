@@ -1,11 +1,11 @@
 # EasyAttrib 0.2.3
 
-Install the wheel with Python 3.11 or later. See [the first-run walkthrough](../../docs/first-run.zh.md) and [CLI reference](../../docs/cli.en.md).
+Requires Python 3.11 or later. Install `easyattrib-0.2.3-py3-none-any.whl` with pip.
+The delivery ZIP also includes the user guides, reference documents and examples.
 
-Changes: experiment configuration generation; project output directories; concise English help; metrics show/recompute; removal of benchmark recipes.
+- [CLI guide](../../docs/user-guide.cli.en.md) · [中文](../../docs/user-guide.cli.zh.md)
+- [Python guide](../../docs/user-guide.python.en.md) · [中文](../../docs/user-guide.python.zh.md)
+- [Release notes and upgrade advice](../../docs/release-notes.md)
 
-Validation: Ruff 0.17.4 lint and formatting passed for all source, test, tool and example Python files; 147 offline tests passed; installed CLI workflows passed with network blocked. The final wheel was checked against source files, excludes removed recipe files, and passed installation smoke checks.
-
-No real model calls or benchmark measurements were made. Keep the original environment to resume older runs; cross-version recovery remains subject to compatibility checks.
-
-SHA256SUMS records the wheel digest.
+ECHO is included. Datasets are downloaded separately when requested.
+`SHA256SUMS.txt` covers the wheel and delivery ZIP; `SHA256SUMS` also records the unchanged wheel digest.

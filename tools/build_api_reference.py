@@ -1400,7 +1400,8 @@ def build():
             ),
             "",
         ]
-    (ROOT / "docs/developer-reference.md").write_text(
+    (ROOT / "docs/internal").mkdir(parents=True, exist_ok=True)
+    (ROOT / "docs/internal/developer-reference.md").write_text(
         "\n".join(internal), encoding="utf-8"
     )
     import easyattrib
@@ -1418,34 +1419,9 @@ def build():
     lines = [
         "# EasyAttrib API 参考 / API reference",
         "",
-        (
-            "对应 "
-            f"{easyattrib.__version__}"
-            " 源码。此页只列推荐公共 API\uff1b内部函数及兼容入口见 "
-            "[开发者参考](developer-reference.md)。"
-        ),
-        (
-            "Recommended public APIs only. See the developer reference for "
-            "implementation details and compatibility APIs."
-        ),
-        (
-            "Python 自动生成的通用 repr/eq "
-            "等特殊方法不重复列出。下划线名称是实现细节\uff0c不是另一类用户接口"
-            "\uff1b通常无需直接调用。"
-        ),
-        (
-            "Generic Python-generated repr/eq methods are not repeated. "
-            "Underscore helpers are implementation details, not a separate user "
-            "tier."
-        ),
-        (
-            "签名由代码提取。实例方法通过对象调用\uff1b类方法通过类调用。方法详情"
-            "中的输入不重复列 self/cls。"
-        ),
-        (
-            "Signatures come from code. Call instance methods on an object and "
-            "class methods on the class. self/cls are omitted."
-        ),
+        f"Version {easyattrib.__version__}. Public Python APIs.",
+        "",
+        "[Python guide](user-guide.python.en.md) · [CLI guide](user-guide.cli.en.md)",
         "",
         "```python",
         "from easyattrib import Experiment, list_options",
@@ -1639,7 +1615,7 @@ def build():
         ),
         "",
         (
-            "See [research workflow](research-workflow.md) for ablations, "
+            "See [research workflow](results-reference.md) for ablations, "
             "offline HTML reports."
         ),
         "",

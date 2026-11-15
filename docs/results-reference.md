@@ -1,4 +1,4 @@
-# Reproduction, ablations and error analysis
+# Results, comparison and error analysis
 
 ## Start offline
 

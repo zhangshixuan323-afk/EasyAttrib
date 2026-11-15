@@ -10,6 +10,7 @@ from email.parser import BytesParser
 from pathlib import Path
 
 import tomllib
+from release_documents import PUBLIC_DOCUMENTS
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -79,14 +80,19 @@ def verify_release() -> None:
     with zipfile.ZipFile(bundle) as archive:
         if archive.read(wheel.name) != wheel.read_bytes():
             raise ValueError("Delivery ZIP contains a different wheel")
-        for name in (
-            "README.md",
-            "docs/research-workflow.md",
-            "docs/release-notes.md",
-            "tools/run_benchmark.py",
-            "examples/quickstart.py",
-            "examples/research_workflow.py",
-        ):
+        expected_files = {
+            wheel.name,
+            "INSTALL.txt",
+            "WHEEL_SHA256.txt",
+            *PUBLIC_DOCUMENTS,
+            *(
+                p.relative_to(ROOT).as_posix()
+                for p in (ROOT / "licenses").glob("*.txt")
+            ),
+        }
+        if set(archive.namelist()) != expected_files:
+            raise ValueError("Delivery ZIP must contain only the public file manifest")
+        for name in PUBLIC_DOCUMENTS:
             if archive.read(name).replace(b"\r\n", b"\n") != (
                 ROOT / name
             ).read_bytes().replace(b"\r\n", b"\n"):

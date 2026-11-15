@@ -1,15 +1,13 @@
-# EasyAttrib user guide
+# EasyAttrib Python user guide
 
-Version: 0.2.0. For users who have their own Python file but no experiment configuration or data yet.
-[中文](user-guide.zh.md) · [API and configuration reference](api-reference.md)
+Version: 0.2.3. For users who have their own Python file but no experiment configuration or data yet.
+[中文](user-guide.python.zh.md) · [API and configuration reference](api-reference.md)
 
 ## 1. About EasyAttrib
 
 EasyAttrib is a tool and experiment platform for failure-attribution researchers.
 CLI is the primary interface. The Python API remains supported.
 Local HTML reports remain available.
-The released 0.2.0 wheel provides the Python package and API only. It does not install a CLI command.
-The source version 0.2.2 (not yet released) provides the `easyattrib` command and `python -m easyattrib`. See the [command-line tutorial](cli.en.md).
 This guide describes the Python workflow. The configuration files in sections 3 and 5 to 8 also apply to the command line.
 It includes ready-to-run baselines and evaluation benchmarks.
 You can modify baselines or integrate your own method in your project, then evaluate and compare results.
@@ -18,22 +16,22 @@ You can modify baselines or integrate your own method in your project, then eval
 
 Python 3.11+ is required. This release was checked on Windows with Python 3.12.
 
-Download easyattrib-0.2.0-py3-none-any.whl from the [v0.2.0 download directory](https://github.com/zhangshixuan323-afk/EasyAttrib/tree/main/releases/v0.2.0).
+Download easyattrib-0.2.3-py3-none-any.whl from the [v0.2.3 download directory](https://github.com/zhangshixuan323-afk/EasyAttrib/tree/main/releases/v0.2.3).
 
 Choose your own working directory. This guide uses D:\my-research as an example.
 Create the directory, place the wheel there, then run:
 
 ```powershell
 cd D:\my-research
-python -m pip install .\easyattrib-0.2.0-py3-none-any.whl
+python -m pip install .\easyattrib-0.2.3-py3-none-any.whl
 python -c "import easyattrib, easyattrib_echo; print(easyattrib.__version__)"
 ```
 
-The version should be 0.2.0.
+The version should be 0.2.3.
 If an older version is installed, upgrade with the same interpreter:
 
 ```powershell
-python -m pip install --upgrade .\easyattrib-0.2.0-py3-none-any.whl
+python -m pip install --upgrade .\easyattrib-0.2.3-py3-none-any.whl
 ```
 
 Initial public-data preparation and model API calls require network access.
@@ -129,7 +127,6 @@ if __name__ == "__main__":
 
 Prefer `Experiment.from_config(...).run(...)`. The configuration fields `resume`, `retry_failed` and `replay_uncertain` supply run defaults. Explicit `run()` arguments take precedence, including `False`. Omitted arguments or `None` inherit the configuration; without configuration the defaults are `False`.
 
-See [Extension development](extensions.md) for custom methods and datasets, and [Developer reference](developer-reference.md) for internals and compatibility APIs.
 
 ## 4. Run and inspect results
 
@@ -341,7 +338,7 @@ This reuses a format; it does not identify your files as the official Who&When b
 
 An arbitrary custom format must first be converted to Dataset.
 Writing a new dataset.name in YAML does not automatically register or recognize that format.
-From 0.2.2, `dataset.entry` in the configuration names the conversion function. The command line and Python both load and resume it; see [section 6 of the command-line tutorial](cli.en.md).
+`dataset.entry` in the configuration names the conversion function. The command line and Python both load and resume it; see [CLI reference](cli-reference.md).
 The following steps show a complete custom JSON integration.
 
 ### 9.1 Create benchmark.json

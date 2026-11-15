@@ -32,3 +32,18 @@ verification/build.log
 /tools/package_delivery.py
 /tools/verify_delivery.py
 
+
+# Local documentation drafts, implementation notes and acceptance records.
+/docs/internal/
+/docs/developer-reference.md
+/docs/review-checklist.md
+/docs/cli.en.md
+/docs/cli.zh.md
+/docs/first-run.zh.md
+/docs/user-guide.en.md
+/docs/user-guide.zh.md
+/docs/extensions.md
+/docs/research-workflow.md
+
+# Superseded colleague trial instructions.
+/examples/api_demo/START_HERE.*.txt

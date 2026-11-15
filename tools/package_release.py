@@ -7,6 +7,7 @@ import zipfile
 from pathlib import Path
 
 import tomllib
+from release_documents import PUBLIC_DOCUMENTS
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -31,25 +32,8 @@ if __name__ == "__main__":
     wheel = target / source.name
     shutil.copyfile(source, wheel)
     bundle = target / f"easyattrib-{version}-delivery.zip"
-    documents = [ROOT / "README.md", ROOT / "THIRD_PARTY_NOTICES.txt"]
-    documents += [
-        ROOT / "docs" / name
-        for name in (
-            "user-guide.zh.md",
-            "user-guide.en.md",
-            "api-reference.md",
-            "developer-reference.md",
-            "extensions.md",
-            "research-workflow.md",
-            "release-notes.md",
-        )
-    ]
+    documents = [ROOT / name for name in PUBLIC_DOCUMENTS]
     documents += sorted((ROOT / "licenses").glob("*.txt"))
-    documents += [
-        ROOT / "tools/run_benchmark.py",
-        ROOT / "examples/quickstart.py",
-        ROOT / "examples/research_workflow.py",
-    ]
     with zipfile.ZipFile(bundle, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.write(wheel, wheel.name)
         for path in documents:
@@ -58,7 +42,7 @@ if __name__ == "__main__":
             "INSTALL.txt",
             f"Python 3.11+\npython -m pip install {wheel.name}\n"
             "Pip installs declared dependencies. ECHO is already included.\n"
-            "Start with docs/user-guide.zh.md or docs/user-guide.en.md.\n"
+            "Start with docs/README.md; choose the CLI or Python user guide.\n"
             "You create your own experiment files; no repository clone is required.\n",
         )
         archive.writestr(

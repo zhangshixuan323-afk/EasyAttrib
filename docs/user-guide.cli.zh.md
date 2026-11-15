@@ -1,6 +1,8 @@
-# 从零开始：五个方法、三个数据集，每项 20 条
+# EasyAttrib CLI 用户指南
 
 适用版本：0.2.3。所有操作由用户在 Windows PowerShell 中执行。
+[English](user-guide.cli.en.md) · [CLI 命令参考](cli-reference.md) · [Python 用户指南](user-guide.python.zh.md)
+
 CLI、生成的配置注释和占位符使用英文。本教程不需要编写 Python 脚本。
 
 ## 1. 下载和安装
