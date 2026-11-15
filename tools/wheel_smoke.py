@@ -18,7 +18,10 @@ def main():
     import easyattrib_echo
 
     assert easyattrib.__version__ == sys.argv[3]
-    exec(compile(sys.argv[4], "README quickstart", "exec"))
+    exec(
+        compile(sys.argv[4], "examples/quickstart.py", "exec"),
+        {"__name__": "__main__"},
+    )
     from importlib.metadata import distribution, distributions
 
     import pyarrow
@@ -243,7 +246,7 @@ def main():
                 "list_options": True,
                 "known_failure_retry": True,
                 "clean_interrupt_and_resume": True,
-                "readme_quickstart": True,
+                "example_quickstart": True,
                 "typed_package_markers": True,
                 "network_calls": 0,
             }

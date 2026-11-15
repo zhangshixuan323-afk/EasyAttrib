@@ -34,6 +34,7 @@ jobs:
       - run: python -m mypy src/easyattrib/schema.py src/easyattrib/experiment.py src/easyattrib/results.py src/easyattrib/analysis.py src/easyattrib/source_identity.py src/easyattrib/cli.py src/easyattrib/development.py src/easyattrib/configuration.py src/easyattrib/user_api.py src/easyattrib/cli_parser.py tests/typing_contract.py --follow-imports=silent --check-untyped-defs --warn-unused-ignores
   wheel:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}

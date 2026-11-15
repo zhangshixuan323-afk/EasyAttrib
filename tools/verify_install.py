@@ -30,12 +30,7 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
     version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
-    quickstart = (
-        (ROOT / "README.md")
-        .read_text(encoding="utf-8")
-        .split("```python", 1)[1]
-        .split("```", 1)[0]
-    )
+    quickstart = (ROOT / "examples/quickstart.py").read_text(encoding="utf-8")
     with (
         patch("os.mkdir", inherited),
         tempfile.TemporaryDirectory(prefix="easyattrib-install-", dir=ROOT) as folder,
