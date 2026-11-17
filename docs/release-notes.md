@@ -1,5 +1,12 @@
 # Release notes
 
+## 0.2.4
+
+- Add credential-only `.env` loading to the shared CLI/Python model transport, including restoration.
+- Support `env_file` relative to the model configuration and custom `api_key_env`; preserve existing environment priority without changing process variables.
+- Generate `.env.example` and ignore private dotenv files in new CLI/Python projects.
+- Update both user guides, dependency metadata, and the unified CLI/Python wheel.
+
 ## 0.2.3
 
 - Add `experiment new NAME` with independent dataset/method selection, editable English placeholders, 20 samples and one repeat by default.

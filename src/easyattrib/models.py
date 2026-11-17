@@ -63,6 +63,7 @@ class OpenAICompatibleModel:
         provider="auto",
         api_key=None,
         credential_file=None,
+        env_file=None,
     ):
         """Configure the model endpoint, credentials, parameters, and timeout."""
         parsed = urlsplit(base_url)
@@ -82,6 +83,7 @@ class OpenAICompatibleModel:
         self.parameters, self.timeout = dict(parameters or {}), timeout
         self._api_key = api_key
         self.credential_file = credential_file
+        self.env_file = str(Path(env_file or ".env").resolve())
         self.thinking, self.provider = thinking, provider
         if api_key is not None and not isinstance(api_key, str):
             raise ValueError("api_key must be a string")
@@ -137,11 +139,19 @@ class OpenAICompatibleModel:
             "parameters": self.parameters,
             "timeout": self.timeout,
             "credential_file": self.credential_file,
+            "env_file": self.env_file,
         }
 
     def credential(self):
         """Read the configured API credential without including it in saved settings."""
         value = os.environ.get(self.api_key_env) or self._api_key
+        if not value and Path(self.env_file).is_file():
+            from dotenv import dotenv_values
+
+            # Read only the selected credential; do not mutate process settings.
+            value = dotenv_values(
+                self.env_file, encoding="utf-8-sig", interpolate=False
+            ).get(self.api_key_env)
         if not value and self.credential_file:
             import yaml
 
@@ -159,7 +169,8 @@ class OpenAICompatibleModel:
         if not self.credential():
             if not sys.stdin.isatty():
                 raise ModelError(
-                    f"Set {self.api_key_env} or api_key in your private backbone YAML"
+                    f"Set {self.api_key_env} in your environment or .env, "
+                    "or api_key in your private backbone YAML"
                 )
             self._api_key = getpass("API key: ")
             if not self.credential():

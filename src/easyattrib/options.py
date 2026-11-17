@@ -131,6 +131,7 @@ def list_options(section=None, *, method=None, display=True):
             "auto recognizes the official DeepSeek host; explicit deepseek "
             "supports compatible proxies."
         ),
+        "env_file": "Credential .env path; relative to the model configuration file.",
         "credential_file": (
             "Internal saved credential-file reference; normally assigned by "
             "configuration loading."

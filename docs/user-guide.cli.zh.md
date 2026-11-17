@@ -1,27 +1,27 @@
 # EasyAttrib CLI 用户指南
 
-适用版本：0.2.3。所有操作由用户在 Windows PowerShell 中执行。
+适用版本：0.2.4。所有操作由用户在 Windows PowerShell 中执行。
 [English](user-guide.cli.en.md) · [CLI 命令参考](cli-reference.md) · [Python 用户指南](user-guide.python.zh.md)
 
 CLI、生成的配置注释和占位符使用英文。本教程不需要编写 Python 脚本。
 
 ## 1. 下载和安装
 
-从 [GitHub 下载 wheel](../releases/v0.2.3/easyattrib-0.2.3-py3-none-any.whl)，保存到下载目录。
+从 [GitHub 下载 wheel](../releases/v0.2.4/easyattrib-0.2.4-py3-none-any.whl)，保存到下载目录。
 需要 Python 3.11 或更高版本。以下假设文件保存在当前用户的 Downloads 文件夹。
 
 ```powershell
-mkdir D:\EasyAttrib-Learning-v023
-cd D:\EasyAttrib-Learning-v023
+mkdir D:\EasyAttrib-Learning-v024
+cd D:\EasyAttrib-Learning-v024
 python --version
 python -m venv --without-pip .venv
-python -m pip --python .\.venv\Scripts\python.exe install "$env:USERPROFILE\Downloads\easyattrib-0.2.3-py3-none-any.whl"
-$env:Path = "D:\EasyAttrib-Learning-v023\.venv\Scripts;" + $env:Path
+python -m pip --python .\.venv\Scripts\python.exe install "$env:USERPROFILE\Downloads\easyattrib-0.2.4-py3-none-any.whl"
+$env:Path = "D:\EasyAttrib-Learning-v024\.venv\Scripts;" + $env:Path
 $env:PYTHONUTF8 = '1'
 easyattrib --version
 ```
 
-预期输出 `easyattrib 0.2.3`。虚拟环境是独立 Python 安装环境，不是容器。
+预期输出 `easyattrib 0.2.4`。虚拟环境是独立 Python 安装环境，不是容器。
 安装依赖需要网络。任一步失败先解决该步；不要继续执行后续命令。
 新开终端后重新设置 PATH 和 PYTHONUTF8，然后进入下面的 project 目录。
 
@@ -29,7 +29,7 @@ easyattrib --version
 
 ```powershell
 easyattrib init project
-cd D:\EasyAttrib-Learning-v023\project
+cd D:\EasyAttrib-Learning-v024\project
 notepad backbone.yaml
 ```
 
@@ -152,3 +152,23 @@ easyattrib method export exported-methods/a2p --method a2p
 导出提示词后，可读 A2P 的推理框架。提示词里的 `{{...}}` 是程序填入的变量，必须保留；它与配置里的 `[Enter ...]` 不同。
 
 All-at-Once 一次整体判断；Step-by-Step 逐步检查；Binary Search 缩小位置范围；A2P 用推理框架一次归因；ECHO 用多角色分析和置信度聚合。实际差异以保存的响应和用量为准。
+
+## 使用 .env 加载凭证（0.2.4）
+
+在 `backbone.yaml` 同目录创建 `.env`（新建项目可复制 `.env.example`）：
+
+```dotenv
+EASYATTRIB_API_KEY=你的实际密钥
+```
+
+CLI 和 `Experiment.from_config(...)` 自动读取它，无须调用 `load_dotenv()`。
+将 `backbone.yaml` 的 `api_key` 留空；模型名称、地址和实验参数仍在 YAML 中配置。
+`.env` 不提交 Git，也不随实验结果分享。`.env.example` 中密钥应留空。
+
+默认读取模型配置文件旁的 `.env`；模型内联时读取实验配置文件旁的 `.env`。
+可在模型配置中添加 `env_file: ./credentials/local.env`，相对路径以模型配置文件所在目录为基准。
+直接调用 `OpenAICompatibleModel(...)` 时默认使用构造时当前目录的 `.env`，也可传入 `env_file`。
+只读取 `api_key_env` 指定的变量（默认 `EASYATTRIB_API_KEY`），不修改进程环境，不展开 `${...}`。
+优先使用非空环境变量，其次是显式 `api_key`、`.env`，最后是恢复时私有 backbone 文件中的密钥。
+缺少 `.env` 或对应变量时沿用现有凭证处理；交互终端提示输入，非交互运行报告缺少凭证。
+恢复记录保存已解析的绝对路径，不保存密钥；换目录启动恢复仍读取原路径。移动项目后应确保该路径可用，或设置环境变量。

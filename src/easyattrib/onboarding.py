@@ -23,12 +23,17 @@ def create_cli_project(directory):
     }
     (root / "backbone.yaml").write_text(
         "# Replace [Enter ...] values; remove brackets and keep quotes.\n"
-        "# Fill api_key locally, or set EASYATTRIB_API_KEY.\n"
+        "# Copy .env.example to .env and fill EASYATTRIB_API_KEY.\n"
         + yaml.safe_dump(backbone, sort_keys=False),
         encoding="utf-8",
     )
+    (root / ".env.example").write_text(
+        "# Copy to .env and fill in your private API key.\nEASYATTRIB_API_KEY=\n",
+        encoding="utf-8",
+    )
     (root / ".gitignore").write_text(
-        "backbone.yaml\n.cache/\nruns/\nreports/\n", encoding="utf-8"
+        ".env\n.env.*\n!.env.example\nbackbone.yaml\n.cache/\nruns/\nreports/\n",
+        encoding="utf-8",
     )
     (root / "README.md").write_text(
         "# EasyAttrib project\n\n"

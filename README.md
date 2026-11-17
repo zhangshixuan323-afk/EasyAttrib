@@ -6,16 +6,16 @@ evaluation metrics and local HTML reports.
 
 ## Download
 
-**Version 0.2.3 · Python 3.11+**
+**Version 0.2.4 · Python 3.11+**
 
-- [Installable wheel](releases/v0.2.3/easyattrib-0.2.3-py3-none-any.whl)
-- [Wheel, user guides and examples](releases/v0.2.3/easyattrib-0.2.3-delivery.zip)
-- [Checksums](releases/v0.2.3/SHA256SUMS.txt)
+- [Installable wheel](releases/v0.2.4/easyattrib-0.2.4-py3-none-any.whl)
+- [Wheel, user guides and examples](releases/v0.2.4/easyattrib-0.2.4-delivery.zip)
+- [Checksums](releases/v0.2.4/SHA256SUMS.txt)
 
 Download the wheel and install it in your Python environment:
 
 ```sh
-python -m pip install easyattrib-0.2.3-py3-none-any.whl
+python -m pip install easyattrib-0.2.4-py3-none-any.whl
 ```
 
 ECHO is included. Datasets are downloaded separately when requested.
@@ -71,3 +71,5 @@ Choose dataset, method and model independently in each experiment configuration.
 Compare methods on the same samples and evaluation settings. Preserve the original
 environment when resuming older experiments. See [release notes](docs/release-notes.md)
 for upgrade advice and [third-party notices](THIRD_PARTY_NOTICES.txt) for licenses.
+
+API credentials can be stored in `.env` beside `backbone.yaml`: copy `.env.example` and fill `EASYATTRIB_API_KEY`. CLI and Python load it automatically. Keep `.env` private.

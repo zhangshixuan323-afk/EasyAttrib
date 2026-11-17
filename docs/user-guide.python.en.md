@@ -1,6 +1,6 @@
 # EasyAttrib Python user guide
 
-Version: 0.2.3. For users who have their own Python file but no experiment configuration or data yet.
+Version: 0.2.4. For users who have their own Python file but no experiment configuration or data yet.
 [中文](user-guide.python.zh.md) · [API and configuration reference](api-reference.md)
 
 ## 1. About EasyAttrib
@@ -16,22 +16,22 @@ You can modify baselines or integrate your own method in your project, then eval
 
 Python 3.11+ is required. This release was checked on Windows with Python 3.12.
 
-Download easyattrib-0.2.3-py3-none-any.whl from the [v0.2.3 download directory](https://github.com/zhangshixuan323-afk/EasyAttrib/tree/main/releases/v0.2.3).
+Download easyattrib-0.2.4-py3-none-any.whl from the [v0.2.4 download directory](https://github.com/zhangshixuan323-afk/EasyAttrib/tree/main/releases/v0.2.4).
 
 Choose your own working directory. This guide uses D:\my-research as an example.
 Create the directory, place the wheel there, then run:
 
 ```powershell
 cd D:\my-research
-python -m pip install .\easyattrib-0.2.3-py3-none-any.whl
+python -m pip install .\easyattrib-0.2.4-py3-none-any.whl
 python -c "import easyattrib, easyattrib_echo; print(easyattrib.__version__)"
 ```
 
-The version should be 0.2.3.
+The version should be 0.2.4.
 If an older version is installed, upgrade with the same interpreter:
 
 ```powershell
-python -m pip install --upgrade .\easyattrib-0.2.3-py3-none-any.whl
+python -m pip install --upgrade .\easyattrib-0.2.4-py3-none-any.whl
 ```
 
 Initial public-data preparation and model API calls require network access.
@@ -503,3 +503,23 @@ python -c "from easyattrib import Results; print(Results('runs/baseline').usage(
 
 The command returns request attempts, completed responses, uncertain requests, provider-reported token usage and model-call time.
 Unknown `cost` is `None`; the built-in real API transport does not calculate monetary cost automatically. Token totals may also omit failed requests without reported usage. The provider's bill is authoritative.
+
+## Load credentials from .env (0.2.4)
+
+Create `.env` next to `backbone.yaml` (new projects include `.env.example`):
+
+```dotenv
+EASYATTRIB_API_KEY=your-private-key
+```
+
+Both the CLI and `Experiment.from_config(...)` read it automatically; no `load_dotenv()` call is needed.
+Leave `api_key` empty in the backbone. Keep model settings and experiment parameters in YAML.
+Never commit or share `.env`; leave credentials blank in `.env.example`.
+
+The default is `.env` beside the model configuration file, or beside the experiment file for an inline model.
+Set `env_file: ./credentials/local.env` in model settings to select another file, relative to the model configuration file.
+Direct `OpenAICompatibleModel(...)` construction defaults to `.env` in the current directory at construction time; `env_file` is also accepted.
+Only the variable named by `api_key_env` (default `EASYATTRIB_API_KEY`) is read. The process environment is unchanged and `${...}` interpolation is disabled.
+Nonempty environment credentials take precedence, followed by an explicit `api_key`, `.env`, and the private backbone credential used during restoration.
+A missing file or variable preserves existing fallback behavior: prompt in an interactive terminal, otherwise report missing credentials.
+Run records store the resolved absolute path, never the key; restoration from another directory still uses that path. After moving a project, keep that path available or set the environment variable.

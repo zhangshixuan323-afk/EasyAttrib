@@ -1,10 +1,10 @@
 # EasyAttrib CLI user guide
 
-Version 0.2.3. [中文](user-guide.cli.zh.md) · [Python guide](user-guide.python.en.md) · [Command reference](cli-reference.md)
+Version 0.2.4. [中文](user-guide.cli.zh.md) · [Python guide](user-guide.python.en.md) · [Command reference](cli-reference.md)
 
 ## 1. Install
 
-Download the [wheel](../releases/v0.2.3/easyattrib-0.2.3-py3-none-any.whl).
+Download the [wheel](../releases/v0.2.4/easyattrib-0.2.4-py3-none-any.whl).
 Use Python 3.11 or later. In a new working directory, create an isolated environment:
 
 ```sh
@@ -21,11 +21,11 @@ $env:Path = "$PWD\.venv\Scripts;" + $env:Path
 Install the wheel using that environment's Python, replacing the download path:
 
 ```sh
-python -m pip install /path/to/easyattrib-0.2.3-py3-none-any.whl
+python -m pip install /path/to/easyattrib-0.2.4-py3-none-any.whl
 easyattrib --version
 ```
 
-Expect `easyattrib 0.2.3`. Dependency installation needs network access.
+Expect `easyattrib 0.2.4`. Dependency installation needs network access.
 For a key-free first try, follow the [offline example](../README.md#try-it-offline).
 
 ## 2. Create a project and configure a model
@@ -138,3 +138,23 @@ easyattrib summarize runs/ww-all runs/ww-step --vary method --out reports/summar
 Recomputation uses saved predictions and labels, not new model calls, and is normally
 unnecessary after a successful run. Summaries describe declared differences and
 repeat statistics; one repeat cannot establish stability. See [results reference](results-reference.md).
+
+## Load credentials from .env (0.2.4)
+
+Create `.env` next to `backbone.yaml` (new projects include `.env.example`):
+
+```dotenv
+EASYATTRIB_API_KEY=your-private-key
+```
+
+Both the CLI and `Experiment.from_config(...)` read it automatically; no `load_dotenv()` call is needed.
+Leave `api_key` empty in the backbone. Keep model settings and experiment parameters in YAML.
+Never commit or share `.env`; leave credentials blank in `.env.example`.
+
+The default is `.env` beside the model configuration file, or beside the experiment file for an inline model.
+Set `env_file: ./credentials/local.env` in model settings to select another file, relative to the model configuration file.
+Direct `OpenAICompatibleModel(...)` construction defaults to `.env` in the current directory at construction time; `env_file` is also accepted.
+Only the variable named by `api_key_env` (default `EASYATTRIB_API_KEY`) is read. The process environment is unchanged and `${...}` interpolation is disabled.
+Nonempty environment credentials take precedence, followed by an explicit `api_key`, `.env`, and the private backbone credential used during restoration.
+A missing file or variable preserves existing fallback behavior: prompt in an interactive terminal, otherwise report missing credentials.
+Run records store the resolved absolute path, never the key; restoration from another directory still uses that path. After moving a project, keep that path available or set the environment variable.

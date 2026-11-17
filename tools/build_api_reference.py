@@ -1168,6 +1168,7 @@ PARAMS = {
     "samples": "样例状态列表 / sample states",
     "calls": "调用记录列表 / call records",
     "base_url": "模型服务根地址 / service base URL",
+    "env_file": "凭证 .env 文件路径 / credential dotenv file path",
     "api_key_env": "凭证环境变量名 / credential environment name",
     "api_key": "私有密钥\uff1b不要打印或分享 / private key",
     "credential_file": "内部保存的私有 backbone 路径 / "

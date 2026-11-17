@@ -127,8 +127,13 @@ def create_project(directory) -> Path:
         ),
         encoding="utf-8",
     )
+    (root / ".env.example").write_text(
+        "# Copy to .env and fill in your private API key.\nEASYATTRIB_API_KEY=\n",
+        encoding="utf-8",
+    )
     (root / ".gitignore").write_text(
-        "backbone.yaml\n.cache/\nruns/\n__pycache__/\n", encoding="utf-8"
+        ".env\n.env.*\n!.env.example\nbackbone.yaml\n.cache/\nruns/\n__pycache__/\n",
+        encoding="utf-8",
     )
     (root / "README.md").write_text(_BASELINE_README, encoding="utf-8")
     return root
@@ -137,7 +142,8 @@ def create_project(directory) -> Path:
 _BASELINE_README = """# EasyAttrib project
 
 1. Edit `backbone.yaml`: model ID, Base URL and the API key environment variable.
-   Keep `backbone.yaml` private. Do not share it with the experiment configs.
+   Copy `.env.example` to `.env` and fill `EASYATTRIB_API_KEY`.
+   Keep `.env` and `backbone.yaml` private. Do not share it with the experiment configs.
 2. Inspect the configurable fields:
 
        easyattrib options model
@@ -245,7 +251,13 @@ def create_demo_project(directory) -> Path:
         yaml.safe_dump(config, sort_keys=False), encoding="utf-8"
     )
     (root / "README.md").write_text(_DEMO_README, encoding="utf-8")
-    (root / ".gitignore").write_text("runs/\n__pycache__/\n", encoding="utf-8")
+    (root / ".env.example").write_text(
+        "# Copy to .env and fill in your private API key.\nEASYATTRIB_API_KEY=\n",
+        encoding="utf-8",
+    )
+    (root / ".gitignore").write_text(
+        ".env\n.env.*\n!.env.example\nruns/\n__pycache__/\n", encoding="utf-8"
+    )
     return root
 
 
@@ -348,5 +360,11 @@ def create_extension_project(directory) -> Path:
             yaml.safe_dump(value, sort_keys=False, allow_unicode=True),
             encoding="utf-8",
         )
-    (root / ".gitignore").write_text("runs/\n__pycache__/\n", encoding="utf-8")
+    (root / ".env.example").write_text(
+        "# Copy to .env and fill in your private API key.\nEASYATTRIB_API_KEY=\n",
+        encoding="utf-8",
+    )
+    (root / ".gitignore").write_text(
+        ".env\n.env.*\n!.env.example\nruns/\n__pycache__/\n", encoding="utf-8"
+    )
     return root

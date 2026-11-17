@@ -1,0 +1,2 @@
+b94d7f6865bbf535fd37a55f24a0c328bfed9c0c6abafe934f25fe432c4e1711  easyattrib-0.2.4-py3-none-any.whl
+0acbe1dd188d9e65950f4d1452e671d447ab72105181170d413f0180aa11d111  easyattrib-0.2.4-delivery.zip

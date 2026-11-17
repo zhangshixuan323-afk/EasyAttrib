@@ -1,6 +1,6 @@
 # EasyAttrib API 参考 / API reference
 
-Version 0.2.3. Public Python APIs for running experiments, analyzing results and adding custom components.
+Version 0.2.4. Public Python APIs for running experiments, analyzing results and adding custom components.
 
 [Python guide](user-guide.python.en.md) · [CLI guide](user-guide.cli.en.md) · [Custom components](customization-reference.md)
 
@@ -365,7 +365,7 @@ EditableMethod.with_overrides(*, name=None, prompts=None, **parameters)
 ### `OpenAICompatibleModel`
 
 ```python
-OpenAICompatibleModel(*, model, base_url, api_key_env='EASYATTRIB_API_KEY', parameters=None, timeout=120, thinking='auto', provider='auto', api_key=None, credential_file=None)
+OpenAICompatibleModel(*, model, base_url, api_key_env='EASYATTRIB_API_KEY', parameters=None, timeout=120, thinking='auto', provider='auto', api_key=None, credential_file=None, env_file=None)
 ```
 
 **功能 / Purpose：** 构造 兼容 Chat Completions 的远程服务 / Compatible remote transport。 / Construct this object.
@@ -383,6 +383,7 @@ OpenAICompatibleModel(*, model, base_url, api_key_env='EASYATTRIB_API_KEY', para
 | `provider` | `'auto'` | auto/deepseek / provider mapping |
 | `api_key` | `None` | 私有密钥；不要打印或分享 / private key |
 | `credential_file` | `None` | 内部保存的私有 backbone 路径 / private credential-file reference |
+| `env_file` | `None` | 凭证 .env 路径；默认模型配置旁，直接构造时为当前目录 / credential dotenv path; defaults beside model config, or cwd for direct construction |
 
 **输出 / Output：** OpenAICompatibleModel 实例 / instance.
 

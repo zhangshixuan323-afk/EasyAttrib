@@ -1,6 +1,6 @@
 # EasyAttrib Python 用户指南
 
-版本：0.2.3。适用于只有自己的 Python 文件、尚未准备实验配置或数据的用户。
+版本：0.2.4。适用于只有自己的 Python 文件、尚未准备实验配置或数据的用户。
 [English](user-guide.python.en.md) · [API 与配置参考](api-reference.md)
 
 ## 1. 关于EasyAttrib
@@ -15,22 +15,22 @@ CLI 是主要入口，保留 Python API。
 
 需要 Python 3.11+。本版本在 Windows / Python 3.12 上验证。
 
-从仓库 [v0.2.3 下载目录](https://github.com/zhangshixuan323-afk/EasyAttrib/tree/main/releases/v0.2.3)下载 `easyattrib-0.2.3-py3-none-any.whl`。
+从仓库 [v0.2.4 下载目录](https://github.com/zhangshixuan323-afk/EasyAttrib/tree/main/releases/v0.2.4)下载 `easyattrib-0.2.4-py3-none-any.whl`。
 
 选择自己的工作目录。下面以 `D:\my-research` 为例。路径可以更换。
 创建目录，将下载的 wheel 放入其中，然后执行：
 
 ```powershell
 cd D:\my-research
-python -m pip install .\easyattrib-0.2.3-py3-none-any.whl
+python -m pip install .\easyattrib-0.2.4-py3-none-any.whl
 python -c "import easyattrib, easyattrib_echo; print(easyattrib.__version__)"
 ```
 
-预期显示 0.2.3。
+预期显示 0.2.4。
 已安装旧版时，用同一解释器升级：
 
 ```powershell
-python -m pip install --upgrade .\easyattrib-0.2.3-py3-none-any.whl
+python -m pip install --upgrade .\easyattrib-0.2.4-py3-none-any.whl
 ```
 
 首次准备公开数据需要网络；模型 API 调用也需要网络。
@@ -503,3 +503,23 @@ python -c "from easyattrib import Results; print(Results('runs/baseline').usage(
 `cost` 未知时为 `None`；当前内置真实 API 接口不自动计算金额。token 统计也可能不包含未返回用量的失败请求，最终账单以服务商为准。
 
 
+
+## 使用 .env 加载凭证（0.2.4）
+
+在 `backbone.yaml` 同目录创建 `.env`（新建项目可复制 `.env.example`）：
+
+```dotenv
+EASYATTRIB_API_KEY=你的实际密钥
+```
+
+CLI 和 `Experiment.from_config(...)` 自动读取它，无须调用 `load_dotenv()`。
+将 `backbone.yaml` 的 `api_key` 留空；模型名称、地址和实验参数仍在 YAML 中配置。
+`.env` 不提交 Git，也不随实验结果分享。`.env.example` 中密钥应留空。
+
+默认读取模型配置文件旁的 `.env`；模型内联时读取实验配置文件旁的 `.env`。
+可在模型配置中添加 `env_file: ./credentials/local.env`，相对路径以模型配置文件所在目录为基准。
+直接调用 `OpenAICompatibleModel(...)` 时默认使用构造时当前目录的 `.env`，也可传入 `env_file`。
+只读取 `api_key_env` 指定的变量（默认 `EASYATTRIB_API_KEY`），不修改进程环境，不展开 `${...}`。
+优先使用非空环境变量，其次是显式 `api_key`、`.env`，最后是恢复时私有 backbone 文件中的密钥。
+缺少 `.env` 或对应变量时沿用现有凭证处理；交互终端提示输入，非交互运行报告缺少凭证。
+恢复记录保存已解析的绝对路径，不保存密钥；换目录启动恢复仍读取原路径。移动项目后应确保该路径可用，或设置环境变量。

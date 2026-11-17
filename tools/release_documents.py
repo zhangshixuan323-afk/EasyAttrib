@@ -2,6 +2,7 @@
 
 PUBLIC_DOCUMENTS = (
     "README.md",
+    ".env.example",
     "THIRD_PARTY_NOTICES.txt",
     "docs/README.md",
     "docs/user-guide.cli.en.md",

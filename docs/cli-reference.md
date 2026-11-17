@@ -2,7 +2,7 @@
 
 [CLI user guide](user-guide.cli.en.md) · [中文](user-guide.cli.zh.md) · [Python guide](user-guide.python.en.md) · [API and configuration reference](api-reference.md)
 
-Version: 0.2.3 and later. Version 0.2.0 and earlier have no command-line entry point.
+Version: 0.2.4 and later. Version 0.2.0 and earlier have no command-line entry point.
 
 After installation, use the `easyattrib` command to configure, run and manage experiments without writing a script.
 `python -m easyattrib` is identical to `easyattrib`. Use it when `easyattrib` is not on your PATH.

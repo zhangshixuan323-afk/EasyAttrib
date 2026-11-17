@@ -353,6 +353,8 @@ def _configure_model(config, method, base):
                 raise ValueError("Mock does not accept provider settings")
             model = MockModel()
         elif backend == "openai-compatible":
+            root = Path(credential_file).parent if credential_file else base
+            m["env_file"] = str((root / m.get("env_file", ".env")).resolve())
             if credential_file:
                 m["credential_file"] = credential_file
             if "YOUR_" in m.get("model", "") or "YOUR_" in m.get("base_url", ""):
