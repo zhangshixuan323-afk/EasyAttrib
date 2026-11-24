@@ -16,6 +16,7 @@ from .results import Results
 from .run_description import RunDescription
 from .schema import Dataset, Method
 from .task import SingleErrorTask
+from .whowhen_pro import load_whowhen_pro
 
 
 def read_config(path) -> dict[str, Any]:
@@ -228,6 +229,7 @@ def run_config(config, *, base_dir=None) -> Results:
 
 
 _LOADERS = {
+    "whowhen_pro": load_whowhen_pro,
     "whowhen": load_whowhen,
     "tracertraj": load_tracertraj,
     "traceelephant": load_traceelephant,

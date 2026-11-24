@@ -20,7 +20,16 @@ from easyattrib.models import ModelError
 from easyattrib.storage import read_jsonl, run_lock
 
 ROOT = Path(__file__).resolve().parents[1]
-METHODS = ("random", "all_at_once", "step_by_step", "binary_search", "a2p", "echo")
+METHODS = (
+    "random",
+    "all_at_once",
+    "step_by_step",
+    "binary_search",
+    "a2p",
+    "echo",
+    "falat",
+    "afa",
+)
 NETWORK_GUARD = (
     "import socket\n"
     "def _blocked(*args, **kwargs):\n"
@@ -759,8 +768,8 @@ class CliDataPreparationTests(_Workspace):
 class CliEquivalenceTests(_Workspace):
     """Verify CLI and Python API produce identical records for one config."""
 
-    def test_three_adapters_and_six_methods_match_python_api(self):
-        """Verify inputs, requests, predictions and scores for 18 combinations."""
+    def test_three_adapters_and_eight_methods_match_python_api(self):
+        """Verify inputs, requests, predictions and scores for 24 combinations."""
         paths = write_datasets(self.base)
         for dataset, path in paths.items():
             for method in METHODS:

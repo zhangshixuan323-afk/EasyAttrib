@@ -1,6 +1,6 @@
 # EasyAttrib Python 用户指南
 
-版本：0.2.4。适用于只有自己的 Python 文件、尚未准备实验配置或数据的用户。
+版本：0.2.5。适用于只有自己的 Python 文件、尚未准备实验配置或数据的用户。
 [English](user-guide.python.en.md) · [API 与配置参考](api-reference.md)
 
 ## 1. 关于EasyAttrib
@@ -15,22 +15,22 @@ CLI 是主要入口，保留 Python API。
 
 需要 Python 3.11+。本版本在 Windows / Python 3.12 上验证。
 
-从仓库 [v0.2.4 下载目录](https://github.com/zhangshixuan323-afk/EasyAttrib/tree/main/releases/v0.2.4)下载 `easyattrib-0.2.4-py3-none-any.whl`。
+从仓库 [v0.2.5 下载目录](https://github.com/zhangshixuan323-afk/EasyAttrib/tree/main/releases/v0.2.5)下载 `easyattrib-0.2.5-py3-none-any.whl`。
 
 选择自己的工作目录。下面以 `D:\my-research` 为例。路径可以更换。
 创建目录，将下载的 wheel 放入其中，然后执行：
 
 ```powershell
 cd D:\my-research
-python -m pip install .\easyattrib-0.2.4-py3-none-any.whl
+python -m pip install .\easyattrib-0.2.5-py3-none-any.whl
 python -c "import easyattrib, easyattrib_echo; print(easyattrib.__version__)"
 ```
 
-预期显示 0.2.4。
+预期显示 0.2.5。
 已安装旧版时，用同一解释器升级：
 
 ```powershell
-python -m pip install --upgrade .\easyattrib-0.2.4-py3-none-any.whl
+python -m pip install --upgrade .\easyattrib-0.2.5-py3-none-any.whl
 ```
 
 首次准备公开数据需要网络；模型 API 调用也需要网络。
@@ -231,9 +231,9 @@ prompt 文件的相对路径从实验 YAML 所在文件夹开始计算。其他�
 
 | 字段 | 选项 |
 | --- | --- |
-| dataset.name | whowhen、tracertraj、traceelephant |
+| dataset.name | whowhen、tracertraj、traceelephant、whowhen_pro |
 | dataset.limit | full 或正整数，默认 full |
-| method.name | random、all_at_once、step_by_step、binary_search、a2p、echo |
+| method.name | random、all_at_once、step_by_step、binary_search、a2p、echo、falat、afa |
 | task.reveal_answer | true / false，默认 false |
 | task.step_tolerance | 非负整数，默认 0 |
 | thinking | auto、enabled、disabled |
@@ -504,7 +504,7 @@ python -c "from easyattrib import Results; print(Results('runs/baseline').usage(
 
 
 
-## 使用 .env 加载凭证（0.2.4）
+## 使用 .env 加载凭证（自 0.2.4 起）
 
 在 `backbone.yaml` 同目录创建 `.env`（新建项目可复制 `.env.example`）：
 

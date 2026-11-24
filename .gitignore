@@ -22,6 +22,9 @@ verification/public-data.json
 verification/source-manifest.json
 verification/build.log
 .pytest_cache/
+/pytest-cache-files-*/
+/tmp/
+/output/
 
 # Private planning and local validation records stay on the developer machine.
 /EasyAttrib*.md

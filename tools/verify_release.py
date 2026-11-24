@@ -19,7 +19,12 @@ def verify_wheel(wheel: Path, version: str) -> None:
     """Verify package files, metadata, and licenses against the source checkout."""
     expected = {
         path.relative_to(ROOT / "src").as_posix(): path.read_bytes()
-        for package in ("easyattrib", "easyattrib_echo")
+        for package in (
+            "easyattrib",
+            "easyattrib_echo",
+            "easyattrib_falat",
+            "easyattrib_afa",
+        )
         for path in (ROOT / "src" / package).rglob("*")
         if path.is_file() and path.suffix in {".py", ".json", ".typed", ".md"}
     }
@@ -27,7 +32,14 @@ def verify_wheel(wheel: Path, version: str) -> None:
         actual = {
             name
             for name in archive.namelist()
-            if name.startswith(("easyattrib/", "easyattrib_echo/"))
+            if name.startswith(
+                (
+                    "easyattrib/",
+                    "easyattrib_echo/",
+                    "easyattrib_falat/",
+                    "easyattrib_afa/",
+                )
+            )
             and not name.endswith("/")
         }
         if actual != set(expected):

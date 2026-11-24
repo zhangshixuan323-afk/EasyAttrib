@@ -39,7 +39,7 @@ class OptionsTests(unittest.TestCase):
             "disabled",
         ]
         options["dataset"]["name"]["choices"].clear()
-        assert len(list_options("dataset", display=False)["name"]["choices"]) == 3
+        assert len(list_options("dataset", display=False)["name"]["choices"]) == 4
 
     def test_method_options_and_errors(self):
         """Verify method options and errors."""

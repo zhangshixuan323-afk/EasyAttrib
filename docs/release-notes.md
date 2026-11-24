@@ -1,5 +1,21 @@
 # Release notes
 
+## 0.2.5
+
+- Bundle AFA and FALAT with the existing Python/CLI configuration, prompt editing,
+  source export, call accounting and recovery interfaces.
+- Keep full input text and algorithm-native summaries; preserve documented FALAT
+  parsing fallbacks without inventing dependencies or verification results.
+- Add the pinned Who&When Pro text release: 6,257 cases across eight frameworks,
+  automatic checksum-verified preparation, native coordinates and alternate labels.
+- Support per-axis accepted labels, nearest-accepted-event distances and HTML
+  highlighting. Metrics retain EasyAttrib's micro Who/When protocol, not the
+  official framework-macro/error-mode leaderboard.
+- Fix AFA empty/multiline summaries, FALAT fractional step parsing, fallback
+  history mutation and incidental candidate references, and final-answer retention.
+- Independent audit: 172 offline tests and 64 framework/method compatibility
+  checks passed, with wheel installation and export verification.
+
 ## 0.2.4
 
 - Add credential-only `.env` loading to the shared CLI/Python model transport, including restoration.

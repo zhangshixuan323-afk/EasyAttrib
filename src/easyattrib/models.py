@@ -247,7 +247,70 @@ class MockModel:
         """Execute a model request and return its response and usage metadata."""
         text = messages[-1]["content"]
         system = messages[0]["content"]
-        if ("localizing errors in conversation segments") in system:
+        if "performing progress tracking" in text:
+            answer = (
+                "Step summary: Offline observation\nPositive information: []"
+                "\nNegative information: []"
+            )
+        elif (
+            "extract the plan proposed" in text
+            or "planning the remaining steps" in text
+        ):
+            answer = "Plan: Verify the result."
+        elif "======= Subsequent Planning =======" in text:
+            answer = "1. Yes\n2. Explanation: Offline simulated decision."
+        elif "# AGENT'S FINAL ANSWER (WRONG)" in text:
+            answer = "===QUESTION_ANALYSIS===\nOffline task prior."
+        elif any(
+            marker in text
+            for marker in (
+                "# CONTEXT ANALYSIS",
+                "# HIERARCHICAL REPRESENTATION",
+                "# REFINED CANDIDATE SET",
+                "# CANDIDATES TO VERIFY",
+                "# PRELIMINARY DIAGNOSIS",
+            )
+        ):
+            matches = re.findall(r"Step (\d+) \(([^)]+)\)", text)
+            if not matches:
+                matches = re.findall(r"Step (\d+): (.+?) role=", text)
+            if not matches:
+                matches = re.findall(r"Step (\d+) by (.+?):", text)
+            step, actor = matches[0] if matches else ("0", "Solver")
+            if "# CONTEXT ANALYSIS" in text:
+                answer = (
+                    f"===HIGH_LEVEL===\nOffline\n===MID_LEVEL===\n"
+                    f"### Step {step} ({actor})\nChoice\n===LOW_LEVEL===\n"
+                    f"### Step {step} ({actor})\nEvidence"
+                )
+            elif "# HIERARCHICAL REPRESENTATION" in text:
+                answer = f"## Candidate-Pruning Summary\n- Step {step}: retained"
+            elif "# REFINED CANDIDATE SET" in text:
+                answer = json.dumps(
+                    {"candidates": [{"step": int(step), "agent": actor}]}
+                )
+            elif "# CANDIDATES TO VERIFY" in text:
+                answer = json.dumps(
+                    {
+                        "selected_candidate": {
+                            "step": int(step),
+                            "agent": actor,
+                            "reasoning": "Offline verification",
+                        }
+                    }
+                )
+            else:
+                answer = json.dumps(
+                    {
+                        "final_verdict": {
+                            "decisive_step": int(step),
+                            "decisive_agent": actor,
+                            "reasoning": "Offline local verdict",
+                            "decision": "CONFIRM",
+                        }
+                    }
+                )
+        elif ("localizing errors in conversation segments") in system:
             answer = "upper half"
         elif ("precise step-by-step conversation evaluator") in system:
             answer = "1. Yes.\n2. Reason: Offline simulated decision."

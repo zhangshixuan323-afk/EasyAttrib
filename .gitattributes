@@ -6,3 +6,5 @@
 *.yml text eol=lf
 *.txt text eol=lf
 tests/fixtures/whowhen/utils.py.txt -text
+# Paper prompt headings contain seven equals signs, not merge markers.
+src/easyattrib_afa/prompts.py conflict-marker-size=32

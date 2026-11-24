@@ -1,13 +1,13 @@
 # EasyAttrib CLI 用户指南
 
-适用版本：0.2.4。所有操作由用户在 Windows PowerShell 中执行。
+适用版本：0.2.5。所有操作由用户在 Windows PowerShell 中执行。
 [English](user-guide.cli.en.md) · [CLI 命令参考](cli-reference.md) · [Python 用户指南](user-guide.python.zh.md)
 
 CLI、生成的配置注释和占位符使用英文。本教程不需要编写 Python 脚本。
 
 ## 1. 下载和安装
 
-从 [GitHub 下载 wheel](../releases/v0.2.4/easyattrib-0.2.4-py3-none-any.whl)，保存到下载目录。
+从 [GitHub 下载 wheel](../releases/v0.2.5/easyattrib-0.2.5-py3-none-any.whl)，保存到下载目录。
 需要 Python 3.11 或更高版本。以下假设文件保存在当前用户的 Downloads 文件夹。
 
 ```powershell
@@ -15,13 +15,13 @@ mkdir D:\EasyAttrib-Learning-v024
 cd D:\EasyAttrib-Learning-v024
 python --version
 python -m venv --without-pip .venv
-python -m pip --python .\.venv\Scripts\python.exe install "$env:USERPROFILE\Downloads\easyattrib-0.2.4-py3-none-any.whl"
+python -m pip --python .\.venv\Scripts\python.exe install "$env:USERPROFILE\Downloads\easyattrib-0.2.5-py3-none-any.whl"
 $env:Path = "D:\EasyAttrib-Learning-v024\.venv\Scripts;" + $env:Path
 $env:PYTHONUTF8 = '1'
 easyattrib --version
 ```
 
-预期输出 `easyattrib 0.2.4`。虚拟环境是独立 Python 安装环境，不是容器。
+预期输出 `easyattrib 0.2.5`。虚拟环境是独立 Python 安装环境，不是容器。
 安装依赖需要网络。任一步失败先解决该步；不要继续执行后续命令。
 新开终端后重新设置 PATH 和 PYTHONUTF8，然后进入下面的 project 目录。
 
@@ -153,7 +153,7 @@ easyattrib method export exported-methods/a2p --method a2p
 
 All-at-Once 一次整体判断；Step-by-Step 逐步检查；Binary Search 缩小位置范围；A2P 用推理框架一次归因；ECHO 用多角色分析和置信度聚合。实际差异以保存的响应和用量为准。
 
-## 使用 .env 加载凭证（0.2.4）
+## 使用 .env 加载凭证（自 0.2.4 起）
 
 在 `backbone.yaml` 同目录创建 `.env`（新建项目可复制 `.env.example`）：
 

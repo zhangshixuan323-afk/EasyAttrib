@@ -1,6 +1,6 @@
 # EasyAttrib Python user guide
 
-Version: 0.2.4. For users who have their own Python file but no experiment configuration or data yet.
+Version: 0.2.5. For users who have their own Python file but no experiment configuration or data yet.
 [中文](user-guide.python.zh.md) · [API and configuration reference](api-reference.md)
 
 ## 1. About EasyAttrib
@@ -16,22 +16,22 @@ You can modify baselines or integrate your own method in your project, then eval
 
 Python 3.11+ is required. This release was checked on Windows with Python 3.12.
 
-Download easyattrib-0.2.4-py3-none-any.whl from the [v0.2.4 download directory](https://github.com/zhangshixuan323-afk/EasyAttrib/tree/main/releases/v0.2.4).
+Download easyattrib-0.2.5-py3-none-any.whl from the [v0.2.5 download directory](https://github.com/zhangshixuan323-afk/EasyAttrib/tree/main/releases/v0.2.5).
 
 Choose your own working directory. This guide uses D:\my-research as an example.
 Create the directory, place the wheel there, then run:
 
 ```powershell
 cd D:\my-research
-python -m pip install .\easyattrib-0.2.4-py3-none-any.whl
+python -m pip install .\easyattrib-0.2.5-py3-none-any.whl
 python -c "import easyattrib, easyattrib_echo; print(easyattrib.__version__)"
 ```
 
-The version should be 0.2.4.
+The version should be 0.2.5.
 If an older version is installed, upgrade with the same interpreter:
 
 ```powershell
-python -m pip install --upgrade .\easyattrib-0.2.4-py3-none-any.whl
+python -m pip install --upgrade .\easyattrib-0.2.5-py3-none-any.whl
 ```
 
 Initial public-data preparation and model API calls require network access.
@@ -232,9 +232,9 @@ Field choices:
 
 | Field | Choices |
 | --- | --- |
-| dataset.name | whowhen, tracertraj, traceelephant |
+| dataset.name | whowhen, tracertraj, traceelephant, whowhen_pro |
 | dataset.limit | full or a positive integer; default full |
-| method.name | random, all_at_once, step_by_step, binary_search, a2p, echo |
+| method.name | random, all_at_once, step_by_step, binary_search, a2p, echo, falat, afa |
 | task.reveal_answer | true / false; default false |
 | task.step_tolerance | Nonnegative integer; default 0 |
 | thinking | auto, enabled, disabled |
@@ -504,7 +504,7 @@ python -c "from easyattrib import Results; print(Results('runs/baseline').usage(
 The command returns request attempts, completed responses, uncertain requests, provider-reported token usage and model-call time.
 Unknown `cost` is `None`; the built-in real API transport does not calculate monetary cost automatically. Token totals may also omit failed requests without reported usage. The provider's bill is authoritative.
 
-## Load credentials from .env (0.2.4)
+## Load credentials from .env (since 0.2.4)
 
 Create `.env` next to `backbone.yaml` (new projects include `.env.example`):
 

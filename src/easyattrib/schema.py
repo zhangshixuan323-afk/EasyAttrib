@@ -88,6 +88,19 @@ class Label:
     event_id: str
     reason: str = ""
 
+    accepted_actors: tuple[str, ...] = ()
+    accepted_event_ids: tuple[str, ...] = ()
+
+    def __post_init__(self):
+        """Normalize optional per-axis alternatives for snapshot round trips."""
+        for key in ("accepted_actors", "accepted_event_ids"):
+            values = getattr(self, key)
+            if isinstance(values, str) or any(
+                not isinstance(v, str) or not v for v in values
+            ):
+                raise ValueError(f"{key} must contain nonempty strings")
+            object.__setattr__(self, key, tuple(dict.fromkeys(values)))
+
 
 @dataclass(frozen=True)
 class Prediction:
@@ -173,3 +186,15 @@ def validate_label(case: Case, label: Label, aliases: dict[str, str]) -> None:
     prediction = Prediction(label.actor, label.event_id, reason=label.reason)
     if SingleErrorTask().validate(prediction, case, aliases) != "ok":
         raise ValueError(f"Invalid label mapping for {case.id}")
+    for actor in label.accepted_actors:
+        if (
+            SingleErrorTask().validate(Prediction(actor, label.event_id), case, aliases)
+            != "ok"
+        ):
+            raise ValueError(f"Invalid accepted actor for {case.id}")
+    for event_id in label.accepted_event_ids:
+        if (
+            SingleErrorTask().validate(Prediction(label.actor, event_id), case, aliases)
+            != "ok"
+        ):
+            raise ValueError(f"Invalid accepted event for {case.id}")

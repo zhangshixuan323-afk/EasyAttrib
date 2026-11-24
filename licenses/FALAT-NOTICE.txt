@@ -1,0 +1,13 @@
+FALAT reconstruction
+
+Based on Md Nakhla Rafi, Md Ahasanuzzaman, Dong Jae Kim, Zhijie Wang,
+and Tse-Hsun Chen, "FALAT: Tracing Failures in LLM Agent Trajectories
+via Dependency-Guided Search", arXiv:2606.00765v1.
+https://arxiv.org/abs/2606.00765
+Paper distributed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+This is a modified local reconstruction, not official author code. Prompts
+are adapted from Appendix A. Window size 40, JSON parsing and retry/fallback
+policies are reconstruction choices. Full raw evidence is retained; original
+character truncation, candidate caps, inferred missing dependencies and
+fabricated verification flags have been removed. No paper results are claimed.

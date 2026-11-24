@@ -6,19 +6,19 @@ evaluation metrics and local HTML reports.
 
 ## Download
 
-**Version 0.2.4 · Python 3.11+**
+**Version 0.2.5 · Python 3.11+**
 
-- [Installable wheel](releases/v0.2.4/easyattrib-0.2.4-py3-none-any.whl)
-- [Wheel, user guides and examples](releases/v0.2.4/easyattrib-0.2.4-delivery.zip)
-- [Checksums](releases/v0.2.4/SHA256SUMS.txt)
+- [Installable wheel](releases/v0.2.5/easyattrib-0.2.5-py3-none-any.whl)
+- [Wheel, user guides and examples](releases/v0.2.5/easyattrib-0.2.5-delivery.zip)
+- [Checksums](releases/v0.2.5/SHA256SUMS.txt)
 
 Download the wheel and install it in your Python environment:
 
 ```sh
-python -m pip install easyattrib-0.2.4-py3-none-any.whl
+python -m pip install easyattrib-0.2.5-py3-none-any.whl
 ```
 
-ECHO is included. Datasets are downloaded separately when requested.
+All eight baselines are included. Datasets are downloaded separately when requested.
 
 ## Choose your guide
 
@@ -64,8 +64,17 @@ billed by your provider. `python -m easyattrib` works when the command is not on
 
 ## Supported methods and datasets
 
-Methods: Random, All-at-Once, Step-by-Step, Binary Search, A2P and ECHO.
-Datasets: Who&When, TracerTraj and TraceElephant.
+| Component | Built-in configuration names |
+| --- | --- |
+| Methods | `random`, `all_at_once`, `step_by_step`, `binary_search`, `a2p`, `echo`, `falat`, `afa` |
+| Datasets | `whowhen`, `tracertraj`, `traceelephant`, `whowhen_pro` |
+
+Who&When Pro supports the official text subset (6,257 cases, eight frameworks).
+Its alternative accepted labels and native coordinates are preserved; metrics
+use EasyAttrib's Who/When protocol. See [dataset scope and metrics](docs/whowhen-pro.md).
+AFA and FALAT are paper reconstructions with full input text and the standard
+toolkit interfaces; see [method behavior](docs/baselines-falat-afa.md).
+
 Choose dataset, method and model independently in each experiment configuration.
 
 Compare methods on the same samples and evaluation settings. Preserve the original
@@ -73,3 +82,16 @@ environment when resuming older experiments. See [release notes](docs/release-no
 for upgrade advice and [third-party notices](THIRD_PARTY_NOTICES.txt) for licenses.
 
 API credentials can be stored in `.env` beside `backbone.yaml`: copy `.env.example` and fill `EASYATTRIB_API_KEY`. CLI and Python load it automatically. Keep `.env` private.
+
+## Who&When Pro with FALAT or AFA
+
+Inside your initialized project, using your configured `backbone.yaml`:
+
+```sh
+easyattrib experiment new pro-falat --dataset whowhen_pro --method falat
+easyattrib prepare -c pro-falat.yaml
+easyattrib run -c pro-falat.yaml --resume auto
+```
+
+Use `--method afa` for AFA. The generated configuration selects 20 samples;
+set `dataset.limit: full` to evaluate the entire text subset.

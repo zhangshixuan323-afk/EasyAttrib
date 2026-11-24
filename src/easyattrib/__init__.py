@@ -1,6 +1,6 @@
 """EasyAttrib public API. No model credentials or network are needed at import."""
 
-__version__ = "0.2.4"
+__version__ = "0.2.5"
 from .analysis import summarize
 from .configuration import (
     ConfiguredExperiment,
@@ -39,6 +39,7 @@ from .schema import (
 )
 from .task import SingleErrorTask
 from .user_api import create_project, export_prompts, resume, status
+from .whowhen_pro import load_whowhen_pro
 
 # Recommended public surface. Existing top-level imports remain compatible.
 _PUBLIC_API = {
@@ -119,6 +120,7 @@ __all__ = [
     "load_traceelephant",
     "load_tracertraj",
     "load_whowhen",
+    "load_whowhen_pro",
     "prepare_dataset",
     "resume",
     "run_config",

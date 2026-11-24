@@ -386,6 +386,7 @@ def export_baseline(method, destination, *, name=None) -> Path:
 
     builtin = _builtin_name(method)
     echo = builtin == "echo"
+    package_method = builtin in {"echo", "falat", "afa"}
     if builtin is None:
         raise ValueError(
             "Export supports shipped baselines; distribute custom methods "
@@ -397,13 +398,13 @@ def export_baseline(method, destination, *, name=None) -> Path:
     root = Path(inspect.getfile(type(method))).parent
     sources = (
         sorted(root.glob("*.py"))
-        if echo
+        if package_method
         else [root / n for n in ("methods.py", "a2p_prompt.py", "whowhen_prompts.py")]
     )
     target.mkdir(parents=True, exist_ok=False)
     for path in sources:
         text = path.read_text(encoding="utf-8-sig")
-        if not echo:
+        if not package_method:
             for module in ("schema", "models", "method_support"):
                 text = text.replace(
                     "from ." + module + " import",
@@ -417,6 +418,9 @@ def export_baseline(method, destination, *, name=None) -> Path:
         shutil.copyfile(path, target / path.name)
     if echo:
         shutil.copyfile(_license_path("ECHO-NOTICE.txt"), target / "ECHO-NOTICE.txt")
+    if builtin in {"falat", "afa"}:
+        notice = builtin.upper() + "-NOTICE.txt"
+        shutil.copyfile(_license_path(notice), target / notice)
     parameters = {
         k: v
         for k, v in asdict(method).items()

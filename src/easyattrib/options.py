@@ -53,7 +53,7 @@ def list_options(section=None, *, method=None, display=True):
         "dataset": {
             "name": option(
                 "Built-in dataset. Select name or entry, not both.",
-                choices=["whowhen", "tracertraj", "traceelephant"],
+                choices=["whowhen", "tracertraj", "traceelephant", "whowhen_pro"],
             ),
             "entry": option(
                 "Trusted module_or_path:factory returning a Dataset; relative to "

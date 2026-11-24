@@ -1,0 +1,20 @@
+Who&When Pro TEXT integration
+
+Dataset: https://huggingface.co/datasets/Leoxx/whowhen_pro
+Dataset revision: 0bd196c8a040841c4ae167ab33cc8151de246f1f
+Dataset card declares CC BY 4.0. Raw data is not included in this package.
+
+Official rendering/scoring sources are retained under easyattrib/_whowhen_pro:
+https://github.com/ag2ai/whowhen_pro
+Commit: 2c0d925a224a0a207cdd9669ffed5db911d19abd
+Files: whowhen_eval/score.py and render/{base,alfagent,debate,dylan,macnet,
+magentic,mathchat,metagpt,smolagents}.py, copied without changes.
+The inspected upstream tree does not contain a LICENSE file; this notice does
+not assert that the dataset's license also licenses the evaluation code.
+
+Paper: Jiale Liu et al., Who&When Pro: Can LLMs Really Attribute Failures
+in AI Agents?, arXiv:2607.09996.
+
+EasyAttrib supplies the adapter and per-axis label-set representation. Its
+sample-micro Who/When and two-axis joint metrics are not the official
+framework-macro leaderboard or three-axis joint/error-mode evaluation.

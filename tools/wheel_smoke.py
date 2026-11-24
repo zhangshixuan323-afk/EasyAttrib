@@ -34,6 +34,8 @@ def main():
         str(f).replace(chr(92), "/") for f in distribution("easyattrib").files
     ]
     assert "easyattrib_echo/__init__.py" in bundled_files
+    assert "easyattrib_falat/__init__.py" in bundled_files
+    assert "easyattrib_afa/__init__.py" in bundled_files
     assert "easyattrib/py.typed" in bundled_files
     assert "easyattrib_echo/py.typed" in bundled_files
     assert any(f.endswith("/licenses/ECHO-NOTICE.txt") for f in bundled_files)
@@ -65,6 +67,35 @@ def main():
         str(Path(sys.argv[1]).resolve())
     )
     root = Path(sys.argv[2])
+    from easyattrib import load_whowhen_pro
+
+    pro_file = root.parent / "pro-text.jsonl"
+    pro_file.write_text(
+        json.dumps(
+            {
+                "id": "installed-pro",
+                "framework": "debate",
+                "benchmark": "synthetic",
+                "task": {"query": "Q"},
+                "extras": {},
+                "trajectory": [
+                    {
+                        "kind": "round",
+                        "round": 0,
+                        "turns": [
+                            {"agent_id": "A", "output": "first"},
+                            {"agent_id": "B", "output": "second"},
+                        ],
+                    }
+                ],
+                "ground_truth": {"round": 0, "agents": ["A", "B"]},
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    pro_data = load_whowhen_pro(pro_file)
+    assert pro_data.labels[pro_data.cases[0].id].accepted_event_ids == ("0.0", "0.1")
     interrupt_code = "; ".join(
         [
             "import sys, signal",
@@ -115,6 +146,8 @@ def main():
             "binary_search",
             "a2p",
             "echo",
+            "falat",
+            "afa",
         ]
     ]
     assert all(r.predictions()[0]["status"] == "ok" for r in results)
@@ -157,6 +190,8 @@ def main():
         "binary_search",
         "a2p",
         "echo",
+        "falat",
+        "afa",
     ]:
         folder = export_baseline(name, root / "exports" / name)
         method = load_method(str(folder) + ":Method")
@@ -232,7 +267,8 @@ def main():
         json.dumps(
             {
                 "installed_core": easyattrib.__version__,
-                "methods": 6,
+                "methods": len(results),
+                "whowhen_pro_text": True,
                 "bundled_echo": True,
                 "single_easyattrib_wheel": True,
                 "parquet_dependency": True,

@@ -1,6 +1,6 @@
 # EasyAttrib API 参考 / API reference
 
-Version 0.2.4. Public Python APIs for running experiments, analyzing results and adding custom components.
+Version 0.2.5. Public Python APIs for running experiments, analyzing results and adding custom components.
 
 [Python guide](user-guide.python.en.md) · [CLI guide](user-guide.cli.en.md) · [Custom components](customization-reference.md)
 
@@ -795,7 +795,7 @@ Case.visible(reveal_answer: bool)
 ### `Label`
 
 ```python
-Label(actor: str, event_id: str, reason: str = '') -> None
+Label(actor: str, event_id: str, reason: str = '', accepted_actors: tuple[str, ...] = (), accepted_event_ids: tuple[str, ...] = ()) -> None
 ```
 
 **功能 / Purpose：** 构造 仅用于评分的责任 agent、事件与解释 / Evaluation-only attribution label。 / Construct this object.
@@ -807,6 +807,9 @@ Label(actor: str, event_id: str, reason: str = '') -> None
 | `actor` | `必填 / required` | agent 名称 / agent name |
 | `event_id` | `必填 / required` | 原始事件 ID 字符串 / native event ID |
 | `reason` | `''` | 归因或弃权解释 / explanation |
+
+`accepted_actors` 和 `accepted_event_ids` 默认为空，分别补充每个轴上合法的答案；始终包含 actor/event_id 指定的答案。它们只用于评分，不传给方法。Who&When Pro 用这些字段保留多角色和轮次级标签。
+Optional accepted_actors/accepted_event_ids extend the independently accepted values on each axis; they never enter method inputs.
 
 **输出 / Output：** Label 实例 / instance.
 
@@ -1425,7 +1428,7 @@ There are no user tiers. task.profile and dataset.on_error were removed; task.st
 
 | 字段 / Field | 默认 / Default | 可选值 / Choices | 说明 / Meaning |
 | --- | --- | --- | --- |
-| `name` | `required / 必填` | ['whowhen', 'tracertraj', 'traceelephant'] | Built-in dataset. |
+| `name` | `required / 必填` | ['whowhen', 'tracertraj', 'traceelephant', 'whowhen_pro'] | Built-in dataset. |
 | `limit` | `'full'` | None | full or a positive integer; exceeding the valid count raises an error. |
 | `path` | `None` | None | Optional local data path; omission enables automatic preparation. |
 | `cache_dir` | `'~/.cache/easyattrib/datasets'` | None | Automatic download cache. |
@@ -1436,7 +1439,7 @@ There are no user tiers. task.profile and dataset.on_error were removed; task.st
 
 | 字段 / Field | 默认 / Default | 可选值 / Choices | 说明 / Meaning |
 | --- | --- | --- | --- |
-| `name` | `None` | ['random', 'all_at_once', 'step_by_step', 'binary_search', 'a2p', 'echo'] | Select name or entry, not both. |
+| `name` | `None` | ['random', 'all_at_once', 'step_by_step', 'binary_search', 'a2p', 'echo', 'falat', 'afa'] | Select name or entry, not both. |
 | `entry` | `None` | None | Trusted module_or_path:factory. |
 | `parameters` | `{}` | None | Method-specific settings; pass method= to inspect. |
 | `prompts` | `{}` | None | Inline prompt slot overrides. |

@@ -264,7 +264,7 @@ def _analysis_commands(command: Callable[[str, str], argparse.ArgumentParser]) -
     prepare.add_argument(
         "name",
         nargs="?",
-        choices=["whowhen", "tracertraj", "traceelephant"],
+        choices=["whowhen", "tracertraj", "traceelephant", "whowhen_pro"],
         help="Built-in dataset to download and cache. Omit when using -c.",
     )
     prepare.add_argument(
@@ -422,7 +422,9 @@ def _experiment_commands(commands: Any) -> None:
     new = actions.add_parser("new", help="Generate an experiment YAML file.")
     _common(new)
     new.add_argument("name", help="Experiment name, used for NAME.yaml and runs/NAME.")
-    new.add_argument("--dataset", choices=["whowhen", "tracertraj", "traceelephant"])
+    new.add_argument(
+        "--dataset", choices=["whowhen", "tracertraj", "traceelephant", "whowhen_pro"]
+    )
     new.add_argument(
         "--method",
         choices=[

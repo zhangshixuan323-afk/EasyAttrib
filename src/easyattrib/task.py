@@ -13,7 +13,7 @@ class SingleErrorTask:
 
     reveal_answer: bool = False
     step_tolerance: int = 0
-    version: str = "single-error-2"
+    version: str = "single-error-3"
 
     def __post_init__(self):
         """Validate and normalize the configured fields after construction."""
@@ -89,13 +89,19 @@ class SingleErrorTask:
             if self.validate(p, case, aliases) != "ok":
                 raise ValueError("Stored prediction is marked ok but invalid")
             gold = labels[case.id]
-            a = self.normalize(p.actor, aliases) == self.normalize(gold.actor, aliases)
-            s = p.event_id == gold.event_id
+            accepted_actors = {gold.actor, *gold.accepted_actors}
+            accepted_steps = {gold.event_id, *gold.accepted_event_ids}
+            a = self.normalize(p.actor, aliases) in {
+                self.normalize(actor, aliases) for actor in accepted_actors
+            }
+            s = p.event_id in accepted_steps
             positions = {e.id: i for i, e in enumerate(case.events)}
             agent += a
             step += s
             joint += a and s
-            distance = abs(positions[p.event_id] - positions[gold.event_id])
+            distance = min(
+                abs(positions[p.event_id] - positions[step]) for step in accepted_steps
+            )
             distances.append(distance)
             tolerant += distance <= self.step_tolerance
         n = len(cases)

@@ -10,11 +10,18 @@ from uuid import uuid4
 
 from .datasets import load_traceelephant, load_tracertraj, load_whowhen
 from .storage import digest, file_hash, run_lock
+from .whowhen_pro import load_whowhen_pro
 
 _DISPLAY = ContextVar("data_preparation_display", default=True)
 
 
 ARCHIVES = {
+    "whowhen_pro": {
+        "revision": "0bd196c8a040841c4ae167ab33cc8151de246f1f",
+        "filename": "text.jsonl",
+        "url": "https://huggingface.co/datasets/Leoxx/whowhen_pro/resolve/0bd196c8a040841c4ae167ab33cc8151de246f1f/data/text.jsonl",
+        "sha256": "51403bfd1b6570d0a9f8e62d25a50aa62504cb1264c33a3627ead893b7e2dd51",
+    },
     "tracertraj": {
         "revision": "data-v1.0.0",
         "filename": "agentracer-data-v1.0.0.zip",
@@ -102,7 +109,7 @@ def _prepare_dataset(name, *, limit="full", subset=None, cache_dir=None):
         limit = None
     if limit is not None and (type(limit) is not int or limit < 1):
         raise ValueError('limit must be a positive integer or "full"')
-    if name not in {"whowhen", "tracertraj", "traceelephant"}:
+    if name not in {"whowhen", "tracertraj", "traceelephant", "whowhen_pro"}:
         raise ValueError(f"Unknown dataset: {name}")
     on_error = "exclude" if name == "traceelephant" else "raise"
     cache = (
@@ -150,7 +157,11 @@ def _prepare_dataset(name, *, limit="full", subset=None, cache_dir=None):
         path = root / asset["filename"]
         with run_lock(root):
             _download(asset["url"], path, asset["sha256"])
-        loader = load_tracertraj if name == "tracertraj" else load_traceelephant
+        loader = {
+            "tracertraj": load_tracertraj,
+            "traceelephant": load_traceelephant,
+            "whowhen_pro": load_whowhen_pro,
+        }[name]
         data = loader(path, on_error=on_error)
         revision = asset["revision"]
     if limit is not None:

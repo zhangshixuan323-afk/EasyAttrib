@@ -100,7 +100,10 @@ def save_html(result, path, *, other=None):
             predicted_event = (row.get("prediction") or {}).get("event_id")
             for event in case["events"]:
                 markers = []
-                if event["id"] == gold["event_id"]:
+                if event["id"] in {
+                    gold["event_id"],
+                    *gold.get("accepted_event_ids", []),
+                }:
                     markers.append("Gold event")
                 if event["id"] == predicted_event:
                     markers.append("Predicted event")

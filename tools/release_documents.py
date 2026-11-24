@@ -14,6 +14,8 @@ PUBLIC_DOCUMENTS = (
     "docs/customization-reference.md",
     "docs/results-reference.md",
     "docs/release-notes.md",
+    "docs/baselines-falat-afa.md",
+    "docs/whowhen-pro.md",
     "examples/quickstart.py",
     "examples/research_workflow.py",
 )

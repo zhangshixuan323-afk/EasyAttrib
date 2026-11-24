@@ -41,7 +41,7 @@ if __name__ == "__main__":
         archive.writestr(
             "INSTALL.txt",
             f"Python 3.11+\npython -m pip install {wheel.name}\n"
-            "Pip installs declared dependencies. ECHO is already included.\n"
+            "Pip installs declared dependencies. All eight baselines are included.\n"
             "Start with docs/README.md; choose the CLI or Python user guide.\n"
             "You create your own experiment files; no repository clone is required.\n",
         )

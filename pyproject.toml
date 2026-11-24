@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "easyattrib"
-version = "0.2.4"
+version = "0.2.5"
 description = "Auditable, paper-based failure attribution experiments"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -23,7 +23,7 @@ package-dir = {"" = "src"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["easyattrib", "easyattrib.*", "easyattrib_echo", "easyattrib_echo.*"]
+include = ["easyattrib", "easyattrib.*", "easyattrib_echo", "easyattrib_echo.*", "easyattrib_falat", "easyattrib_afa"]
 
 [tool.setuptools.package-data]
 easyattrib = ["whowhen_catalog.json", "py.typed", "templates/extension/*"]
@@ -34,7 +34,7 @@ easyattrib_echo = ["py.typed"]
 [tool.ruff]
 target-version = "py310"
 line-length = 88
-extend-exclude = []
+extend-exclude = ["src/easyattrib/_whowhen_pro"]
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "UP", "N", "D", "B", "ASYNC", "C4", "SIM", "RUF", "PT"]

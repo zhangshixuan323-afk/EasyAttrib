@@ -1,10 +1,10 @@
 # EasyAttrib CLI user guide
 
-Version 0.2.4. [中文](user-guide.cli.zh.md) · [Python guide](user-guide.python.en.md) · [Command reference](cli-reference.md)
+Version 0.2.5. [中文](user-guide.cli.zh.md) · [Python guide](user-guide.python.en.md) · [Command reference](cli-reference.md)
 
 ## 1. Install
 
-Download the [wheel](../releases/v0.2.4/easyattrib-0.2.4-py3-none-any.whl).
+Download the [wheel](../releases/v0.2.5/easyattrib-0.2.5-py3-none-any.whl).
 Use Python 3.11 or later. In a new working directory, create an isolated environment:
 
 ```sh
@@ -21,11 +21,11 @@ $env:Path = "$PWD\.venv\Scripts;" + $env:Path
 Install the wheel using that environment's Python, replacing the download path:
 
 ```sh
-python -m pip install /path/to/easyattrib-0.2.4-py3-none-any.whl
+python -m pip install /path/to/easyattrib-0.2.5-py3-none-any.whl
 easyattrib --version
 ```
 
-Expect `easyattrib 0.2.4`. Dependency installation needs network access.
+Expect `easyattrib 0.2.5`. Dependency installation needs network access.
 For a key-free first try, follow the [offline example](../README.md#try-it-offline).
 
 ## 2. Create a project and configure a model
@@ -139,7 +139,7 @@ Recomputation uses saved predictions and labels, not new model calls, and is nor
 unnecessary after a successful run. Summaries describe declared differences and
 repeat statistics; one repeat cannot establish stability. See [results reference](results-reference.md).
 
-## Load credentials from .env (0.2.4)
+## Load credentials from .env (since 0.2.4)
 
 Create `.env` next to `backbone.yaml` (new projects include `.env.example`):
 
