@@ -4,6 +4,7 @@ import json
 import os
 import tempfile
 import unittest
+from contextlib import chdir
 from pathlib import Path
 from unittest.mock import patch
 
@@ -64,13 +65,18 @@ class DotenvTests(unittest.TestCase):
 
     def test_direct_default_and_missing_variable(self):
         """Direct Python construction fixes its default path at construction."""
-        with patch("os.getcwd", return_value=str(self.root)):
+        with chdir(self.root):
             model = OpenAICompatibleModel(
                 model="test",
                 base_url="https://example.test/v1",
                 api_key_env="CUSTOM_KEY",
             )
-        assert model.credential() == "secret-${LITERAL}"
+        other = self.root / "other"
+        other.mkdir()
+        (other / ".env").write_text("CUSTOM_KEY=wrong-directory\n", encoding="utf-8")
+        with chdir(other):
+            assert Path(model.env_file) == self.path.resolve()
+            assert model.credential() == "secret-${LITERAL}"
         self.path.write_text("UNRELATED=value\n")
         assert model.credential() == ""
 
@@ -118,7 +124,7 @@ class DotenvTests(unittest.TestCase):
         Experiment(demo_dataset(), Random(), self.model()).run(output)
         assert "secret-${LITERAL}" not in (output / "run.json").read_text()
         self.path.write_text("CUSTOM_KEY=rotated-key\n")
-        with patch("os.getcwd", return_value=str(self.root.parent)):
+        with chdir(self.root.parent):
             assert restore(output).model.credential() == "rotated-key"
         restored = Experiment.open(output)
         restored.resume()
