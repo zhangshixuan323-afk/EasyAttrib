@@ -1,37 +1,43 @@
 # EasyAttrib CLI 用户指南
 
-适用版本：0.2.5。所有操作由用户在 Windows PowerShell 中执行。
+适用版本：0.3.0。支持 Windows、macOS 与 Linux 终端。
 [English](user-guide.cli.en.md) · [CLI 命令参考](cli-reference.md) · [Python 用户指南](user-guide.python.zh.md)
 
 CLI、生成的配置注释和占位符使用英文。本教程不需要编写 Python 脚本。
 
-## 1. 下载和安装
+## 1. 安装
 
-从 [GitHub 下载 wheel](../releases/v0.2.5/easyattrib-0.2.5-py3-none-any.whl)，保存到下载目录。
-需要 Python 3.11 或更高版本。以下假设文件保存在当前用户的 Downloads 文件夹。
+需要 Python 3.11 或更高版本。在一个新的工作目录中创建独立虚拟环境：
 
-```powershell
-mkdir D:\EasyAttrib-Learning-v024
-cd D:\EasyAttrib-Learning-v024
-python --version
-python -m venv --without-pip .venv
-python -m pip --python .\.venv\Scripts\python.exe install "$env:USERPROFILE\Downloads\easyattrib-0.2.5-py3-none-any.whl"
-$env:Path = "D:\EasyAttrib-Learning-v024\.venv\Scripts;" + $env:Path
-$env:PYTHONUTF8 = '1'
+```sh
+mkdir easyattrib-workspace
+cd easyattrib-workspace
+python -m venv .venv
+```
+
+激活虚拟环境：
+- **macOS / Linux**：`source .venv/bin/activate`
+- **Windows PowerShell**：`.\.venv\Scripts\Activate.ps1`（若被执行策略阻止，可直接将 `.venv\Scripts` 加入当前会话 PATH：`$env:Path = "$PWD\.venv\Scripts;" + $env:Path`，并设置 `$env:PYTHONUTF8 = '1'`）
+
+在该虚拟环境中通过 PyPI 安装 EasyAttrib（也可从源码 `pip install -e .` 或 [releases/](../releases) 预构建 wheel 安装）：
+
+```sh
+python -m pip install easyattrib
 easyattrib --version
 ```
 
-预期输出 `easyattrib 0.2.5`。虚拟环境是独立 Python 安装环境，不是容器。
+虚拟环境是独立 Python 安装环境，不是容器。
 安装依赖需要网络。任一步失败先解决该步；不要继续执行后续命令。
-新开终端后重新设置 PATH 和 PYTHONUTF8，然后进入下面的 project 目录。
+若无法直接找到 `easyattrib`，可用 `python -m easyattrib` 替代。
 
 ## 2. 新建项目，填写模型
 
-```powershell
+```sh
 easyattrib init project
-cd D:\EasyAttrib-Learning-v024\project
-notepad backbone.yaml
+cd project
 ```
+
+使用任意文本编辑器打开 `backbone.yaml` 并完成配置。
 
 项目自动包含 `runs/`、`reports/`，不需要再执行 `mkdir reports`。
 替换 `[Enter model ID]`、`[Enter API base URL]`，删除方括号及其中的说明文字，保留引号。
@@ -127,6 +133,18 @@ ECHO 没有同数据集对照，是这次五组分配的限制，不是方法限
 20 条、一次重复是小规模体验，不是论文结果的精确复现。
 
 ## 8. 看同一个样本的不同预测
+
+使用 `prepare --json` 获取样本 ID 后，用 `inspect` 查看同一条样本的推理过程与调用记录：
+
+```sh
+# macOS / Linux (需安装 jq，或直接查看 prepare --json 输出中的 sample_ids)
+ID=$(easyattrib prepare -c ww-all.yaml --json | python -c "import json,sys; print(json.load(sys.stdin)['sample_ids'][0])")
+easyattrib inspect runs/ww-all "$ID"
+easyattrib inspect runs/ww-step "$ID"
+easyattrib inspect runs/ww-all "$ID" --json > reports/one-sample.json
+```
+
+Windows PowerShell 等价写法：
 
 ```powershell
 $data = easyattrib prepare -c ww-all.yaml --json | ConvertFrom-Json

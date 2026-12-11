@@ -1,5 +1,6 @@
 """One configuration contract for Python, example scripts and future front ends."""
 
+import difflib
 import json
 from copy import deepcopy
 from dataclasses import dataclass
@@ -140,9 +141,14 @@ def _experiment_from_config(config, *, base_dir=None):
         "replay_uncertain",
     }
     if set(config) - allowed:
-        raise ValueError(
-            f"Unknown configuration fields: {sorted(set(config) - allowed)}"
-        )
+        unknown = sorted(set(config) - allowed)
+        suggestions = [
+            f"{item!r} -> {m[0]!r}"
+            for item in unknown
+            if (m := difflib.get_close_matches(item, allowed, n=1, cutoff=0.5))
+        ]
+        hint = f" (did you mean {', '.join(suggestions)}?)" if suggestions else ""
+        raise ValueError(f"Unknown configuration fields: {unknown}{hint}")
     for key in ("dataset", "method", "output"):
         if key not in config:
             raise ValueError(f"Missing configuration field: {key}")
@@ -258,7 +264,14 @@ def _check_dataset(source):
             "dataset.on_error has been removed; dataset handling is automatic"
         )
     if set(source) - _DATASET_FIELDS:
-        raise ValueError("Unknown dataset configuration field")
+        unknown = sorted(set(source) - _DATASET_FIELDS)
+        suggestions = [
+            f"{item!r} -> {m[0]!r}"
+            for item in unknown
+            if (m := difflib.get_close_matches(item, _DATASET_FIELDS, n=1, cutoff=0.5))
+        ]
+        hint = f" (did you mean {', '.join(suggestions)}?)" if suggestions else ""
+        raise ValueError(f"Unknown dataset configuration field: {unknown}{hint}")
     if "entry" in source:
         if "name" in source:
             raise ValueError("dataset requires exactly one of name or entry")
@@ -272,7 +285,11 @@ def _check_dataset(source):
         if "parameters" in source:
             raise ValueError("dataset.parameters applies only to dataset.entry")
         if source["name"] not in _LOADERS:
-            raise ValueError("Unknown dataset.name")
+            matches = difflib.get_close_matches(
+                str(source["name"]), _LOADERS, n=1, cutoff=0.5
+            )
+            hint = f" (did you mean {matches[0]!r}?)" if matches else ""
+            raise ValueError(f"Unknown dataset.name: {source['name']!r}{hint}")
         if "path" in source and ("subset" in source or "cache_dir" in source):
             raise ValueError(
                 "subset/cache_dir apply only to automatically prepared datasets"

@@ -4,6 +4,7 @@ import json
 import math
 import re
 from collections import defaultdict
+from typing import Any
 
 from .normalization import normalize_agent_name
 
@@ -62,17 +63,19 @@ def aggregate_phase(analyses, phase, threshold=0.3):
             "phase": phase,
         }
     type_votes = {kind: sum(c["confidence"] for c in cs) for kind, cs in groups.items()}
-    kind = max(type_votes, key=type_votes.get)  # A.7 preserves insertion order on ties.
+    kind = max(
+        type_votes, key=lambda item: type_votes[item]
+    )  # A.7 preserves insertion order on ties.
     chosen = groups[kind]
-    scores = defaultdict(float)
-    display = {}
+    scores: defaultdict[Any, float] = defaultdict(float)
+    display: dict[Any, Any] = {}
     for c in chosen:
         candidates = c["attribution"] if phase == "agent" else [c["mistake_step"]]
         for candidate in candidates:
             key = normalize_agent_name(candidate) if phase == "agent" else candidate
             scores[key] += c["confidence"]
             display.setdefault(key, candidate)
-    ranked = sorted(scores, key=scores.get, reverse=True)
+    ranked = sorted(scores, key=lambda item: scores[item], reverse=True)
     selected = (
         [display[k] for k in ranked if scores[k] >= threshold]
         if phase == "agent" and kind == "multi_agent"

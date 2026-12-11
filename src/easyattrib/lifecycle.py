@@ -15,7 +15,7 @@ def ledger_snapshot(path):
     if not path.exists():
         return [], False
     lines = path.read_bytes().splitlines(keepends=True)
-    rows = []
+    rows: list[dict] = []
     for i, line in enumerate(lines):
         if i == len(lines) - 1 and not line.endswith(b"\n"):
             return rows, True

@@ -25,9 +25,11 @@ def list_options(section=None, *, method=None, display=True):
     method: optional built-in method name, to inspect its parameters/prompt slots.
     Provider model IDs and native generation parameters are not a closed registry.
     """
+    from .data_preparation import BUILTIN_DATASETS
     from .methods import _BUILTINS
 
     methods = list(_BUILTINS)
+    datasets = list(BUILTIN_DATASETS)
     groups = {
         "experiment_config": {
             "dataset": option("Dataset configuration.", required=True),
@@ -53,7 +55,7 @@ def list_options(section=None, *, method=None, display=True):
         "dataset": {
             "name": option(
                 "Built-in dataset. Select name or entry, not both.",
-                choices=["whowhen", "tracertraj", "traceelephant", "whowhen_pro"],
+                choices=datasets,
             ),
             "entry": option(
                 "Trusted module_or_path:factory returning a Dataset; relative to "

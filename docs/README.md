@@ -1,6 +1,6 @@
 # User documentation
 
-Version 0.2.5. Choose an interface; both use the same configurations, scoring and saved results.
+Version 0.3.0. Choose an interface; both use the same configurations, scoring and saved results.
 
 | Guide | English | 中文 |
 | --- | --- | --- |

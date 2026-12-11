@@ -1,6 +1,6 @@
 # EasyAttrib Python user guide
 
-Version: 0.2.5. For users who have their own Python file but no experiment configuration or data yet.
+Version: 0.3.0. For users who have their own Python file but no experiment configuration or data yet.
 [中文](user-guide.python.zh.md) · [API and configuration reference](api-reference.md)
 
 ## 1. About EasyAttrib
@@ -12,26 +12,29 @@ This guide describes the Python workflow. The configuration files in sections 3 
 It includes ready-to-run baselines and evaluation benchmarks.
 You can modify baselines or integrate your own method in your project, then evaluate and compare results.
 
-## 2. Install from zero
+## 2. Install
 
-Python 3.11+ is required. This release was checked on Windows with Python 3.12.
+Python 3.11+ is required (macOS, Linux, and Windows). In a fresh working directory,
+create a virtual environment and install EasyAttrib:
 
-Download easyattrib-0.2.5-py3-none-any.whl from the [v0.2.5 download directory](https://github.com/zhangshixuan323-afk/EasyAttrib/tree/main/releases/v0.2.5).
+```sh
+mkdir my-research
+cd my-research
+python -m venv .venv
+# macOS / Linux: source .venv/bin/activate
+# Windows PowerShell: .\.venv\Scripts\Activate.ps1
 
-Choose your own working directory. This guide uses D:\my-research as an example.
-Create the directory, place the wheel there, then run:
-
-```powershell
-cd D:\my-research
-python -m pip install .\easyattrib-0.2.5-py3-none-any.whl
+python -m pip install easyattrib
 python -c "import easyattrib, easyattrib_echo; print(easyattrib.__version__)"
 ```
 
-The version should be 0.2.5.
-If an older version is installed, upgrade with the same interpreter:
+Alternatively, install from source (`python -m pip install -e .`) or from a
+prebuilt wheel in [releases/](../releases).
 
-```powershell
-python -m pip install --upgrade .\easyattrib-0.2.5-py3-none-any.whl
+To upgrade an existing installation with the same interpreter:
+
+```sh
+python -m pip install --upgrade easyattrib
 ```
 
 Initial public-data preparation and model API calls require network access.
@@ -59,7 +62,7 @@ The example below uses the official DeepSeek API. A third-party service needs it
 ```yaml
 backend: openai-compatible
 provider: auto
-model: deepseek-flash
+model: deepseek-chat
 base_url: https://api.deepseek.com
 api_key: "YOUR_API_KEY"
 thinking: auto

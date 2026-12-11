@@ -16,10 +16,10 @@ def score_whowhen_legacy(prediction_text, labels):
         prediction_text,
         re.S,
     ):
-        actor = re.search(r"Agent Name:\s*([\w_]+)", match[2], re.I)
-        step = re.search(r"Step Number:\s*(\d+)", match[2], re.I)
-        if actor and step:
-            predictions[match[1].strip()] = actor[1], step[1]
+        actor_match = re.search(r"Agent Name:\s*([\w_]+)", match[2], re.I)
+        step_match = re.search(r"Step Number:\s*(\d+)", match[2], re.I)
+        if actor_match and step_match:
+            predictions[match[1].strip()] = actor_match[1], step_match[1]
     agent = step = 0
     for id, (pred_actor, pred_step) in predictions.items():
         if id in labels:

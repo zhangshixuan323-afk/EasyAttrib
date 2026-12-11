@@ -10,9 +10,10 @@ ECHO extraction, voting and role logic are adapted from the appendix of
 Adi Banerjee, Anirudh Nair and Tarik Borogovac, “Where Did It All Go Wrong?
 A Hierarchical Look into Multi-Agent Error Attribution”, arXiv:2510.04886v2,
 licensed CC BY 4.0: https://creativecommons.org/licenses/by/4.0/.
-The local `echo_paper` reconstruction informed the implementation. Changes include
-an independent public-API package, expanded contexts by default, public immutable
-inputs, native-event mapping, no format-repair calls, and caller-supplied transport.
+This implementation is an independent reconstruction informed by the published
+paper and appendices. Changes include an independent public-API package,
+expanded contexts by default, public immutable inputs, native-event mapping,
+no format-repair calls, and caller-supplied transport.
 See `docs/api-reference.md#research-sources` for reconstruction choices. This is not an official release.
 
 Who&When's method designs and historical scorer behavior are described in

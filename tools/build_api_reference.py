@@ -668,6 +668,28 @@ note(
     ),
 )
 note(
+    "load_dataset",
+    (
+        "导入受信任的自定义数据集工厂。 / Import a trusted custom dataset "
+        "file/package/module factory."
+    ),
+    (
+        "Dataset 实例\uff1b会执行导入代码\uff0c无沙箱。 / Dataset instance; executes "
+        "trusted code."
+    ),
+)
+note(
+    "load_model",
+    (
+        "导入受信任的自定义模型工厂。 / Import a trusted custom model "
+        "file/package/module factory."
+    ),
+    (
+        "Model 实例\uff1b会执行导入代码\uff0c无沙箱。 / Model instance; executes "
+        "trusted code."
+    ),
+)
+note(
     "check_method",
     (
         "检查名称、版本、predict 签名和可序列化配置。 / Check identity, predict "
@@ -1269,6 +1291,30 @@ PARAMS.update(
         ),
         "varying": (
             "显式允许变化的配置字段路径 / Explicit configuration paths allowed to vary"
+        ),
+        "accepted_actors": (
+            "额外可接受的归因角色集合\uff08评测用\uff0c不传给方法\uff09 / "
+            "Additional accepted actors for evaluation only"
+        ),
+        "accepted_event_ids": (
+            "额外可接受的归因事件 ID 集合\uff08评测用\uff0c不传给方法\uff09 / "
+            "Additional accepted event IDs for evaluation only"
+        ),
+        "max_workers": (
+            "样本级并发工作线程数\uff08默认 1\uff0c不改变协议指纹\uff09 / "
+            "Concurrent sample worker count (default 1; protocol unchanged)"
+        ),
+        "max_consecutive_errors": (
+            "连续模型或不确定失败达到该阈值后暂停调度 / "
+            "Pause scheduling after N consecutive model or uncertain failures"
+        ),
+        "errors_only": (
+            "仅包含错误、失败、弃权或未完成样本 / "
+            "Include only incorrect, failed, abstained or unfinished samples"
+        ),
+        "include_calls": (
+            "是否在 HTML 中内联原始模型调用记录 / "
+            "Whether to embed raw model call payloads in HTML"
         ),
     }
 )

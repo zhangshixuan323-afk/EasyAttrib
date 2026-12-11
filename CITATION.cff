@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use EasyAttrib in your research, please cite it using these metadata."
+type: software
+title: "EasyAttrib: Failure attribution toolkit for multi-agent LLM systems"
+abstract: "Failure attribution toolkit for multi-agent LLM systems — evaluate, customize, and inspect who failed and when."
+version: "0.3.0"
+license: MIT
+repository-code: "https://github.com/zhangshixuan323-afk/EasyAttrib"
+url: "https://github.com/zhangshixuan323-afk/EasyAttrib"
+authors:
+  - family-names: "Zhang"
+    given-names: "Shixuan"
+    email: "zhangshixuan323@gmail.com"
+keywords:
+  - multi-agent systems
+  - failure attribution
+  - error attribution
+  - large language models
+  - benchmark
+  - reproducibility

@@ -5,11 +5,11 @@ import hashlib
 import os
 import subprocess
 import sys
+import tomllib
 import zipfile
 from email.parser import BytesParser
 from pathlib import Path
 
-import tomllib
 from release_documents import PUBLIC_DOCUMENTS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,6 +54,13 @@ def verify_wheel(wheel: Path, version: str) -> None:
         )
         if metadata["Version"] != version:
             raise ValueError("Wheel metadata version mismatch")
+        for root_license in ("LICENSE", "THIRD_PARTY_NOTICES.txt"):
+            path = ROOT / root_license
+            name = f"easyattrib-{version}.dist-info/licenses/{root_license}"
+            if archive.read(name).replace(b"\r\n", b"\n") != path.read_bytes().replace(
+                b"\r\n", b"\n"
+            ):
+                raise ValueError(f"Missing or changed license: {root_license}")
         for path in (ROOT / "licenses").glob("*.txt"):
             name = f"easyattrib-{version}.dist-info/licenses/licenses/{path.name}"
             if archive.read(name).replace(b"\r\n", b"\n") != path.read_bytes().replace(

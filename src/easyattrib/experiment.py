@@ -9,6 +9,7 @@ import time
 import traceback
 from collections import Counter
 from collections.abc import Callable
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import asdict
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
@@ -166,6 +167,8 @@ class Experiment:
         progress: bool | Callable[[dict[str, Any]], None] = True,
         method: Method | None = None,
         model: Model | None = None,
+        max_workers: int = 1,
+        max_consecutive_errors: int | None = None,
     ) -> Results:
         """Continue a saved run while validating inputs and recovery overrides."""
         if self.output is None:
@@ -187,6 +190,8 @@ class Experiment:
             retry_failed=retry_failed,
             replay_uncertain=replay_uncertain,
             progress=progress,
+            max_workers=max_workers,
+            max_consecutive_errors=max_consecutive_errors,
         )
 
     def _report_progress(self) -> None:
@@ -228,6 +233,8 @@ class Experiment:
         retry_failed: bool | None = None,
         replay_uncertain: bool | None = None,
         progress: bool | Callable[[dict[str, Any]], None] = True,
+        max_workers: int = 1,
+        max_consecutive_errors: int | None = None,
     ) -> Results:
         """Run in a new directory or resume by replaying saved calls.
 
@@ -236,9 +243,20 @@ class Experiment:
         retry_failed re-executes failed methods, reuses completed responses and
         permits a new attempt for recorded known failures. An
         uncertain request is never sent again without replay_uncertain=True.
+        max_workers enables sample-level concurrency without changing seeds or
+        protocol fingerprints. max_consecutive_errors pauses scheduling when
+        consecutive model/uncertain failures reach the threshold.
         Ctrl+C releases the run lock and exits with SystemExit(130), without a
         traceback. Saved progress and unconfirmed requests remain on disk.
         """
+        if type(max_workers) is not int or max_workers < 1:
+            raise ValueError("max_workers must be a positive integer")
+        if max_consecutive_errors is not None and (
+            type(max_consecutive_errors) is not int or max_consecutive_errors < 1
+        ):
+            raise ValueError(
+                "max_consecutive_errors must be a positive integer or None"
+            )
         defaults = self._description.defaults
         resume = defaults.get("resume", False) if resume is None else resume
         retry_failed = (
@@ -268,6 +286,8 @@ class Experiment:
                 retry_failed=retry_failed,
                 replay_uncertain=replay_uncertain,
                 progress=progress,
+                max_workers=max_workers,
+                max_consecutive_errors=max_consecutive_errors,
             )
         output = self.output if output is None else Path(output).resolve()
         if output is None:
@@ -289,7 +309,14 @@ class Experiment:
                     raise FileExistsError(
                         "Output was created by another run; reopen explicitly"
                     )
-                result = self._run(output, resume, retry_failed, replay_uncertain)
+                result = self._run(
+                    output,
+                    resume,
+                    retry_failed,
+                    replay_uncertain,
+                    max_workers=max_workers,
+                    max_consecutive_errors=max_consecutive_errors,
+                )
         except KeyboardInterrupt:
             if self._display is not None:
                 self._display.close()
@@ -343,8 +370,76 @@ class Experiment:
             show_result(result, self.status(display=False), self._last_report)
         return result
 
+    def _evaluate_sample(
+        self,
+        output: Path,
+        repeat: int,
+        case: Any,
+        *,
+        retry_failed: bool,
+        replay_uncertain: bool,
+    ) -> dict[str, Any]:
+        case_seed = int(digest([self.seed, repeat, case.id])[:16], 16)
+        ctx = CallContext(
+            self.model,
+            output / "calls.jsonl",
+            f"repeat-{repeat}/{case.id}",
+            case_seed,
+            retries=self.retries,
+            retry_failed=retry_failed,
+            replay_uncertain=replay_uncertain,
+            ledger=self._ledger,
+        )
+        started = time.monotonic()
+        prediction, error = None, None
+        serialized = None
+        stack = None
+        try:
+            prediction = self.method.predict(case, ctx)
+            status = self.task.validate(prediction, case, self.dataset.actor_aliases)
+            candidate = self.model.redact(asdict(prediction))
+            dumps(candidate)
+            serialized = candidate
+        except PersistenceError:
+            raise
+        except ParseError as exc:
+            status, error = "parse_failed", str(exc)
+        except ModelError as exc:
+            status, error = (
+                ("uncertain" if exc.uncertain else "model_failed"),
+                str(exc),
+            )
+        except Exception as exc:
+            status, error = "method_failed", f"{type(exc).__name__}: {exc}"
+            stack = "".join(
+                traceback.TracebackException.from_exception(
+                    exc, capture_locals=False
+                ).format()
+            )
+        row = {
+            "sample_id": case.id,
+            "repeat": repeat,
+            "status": status,
+            "prediction": serialized,
+            "error": error.encode("utf-8", "backslashreplace").decode("utf-8")
+            if error is not None
+            else None,
+            "traceback": stack.encode("utf-8", "backslashreplace").decode("utf-8")
+            if stack is not None
+            else None,
+            "elapsed_seconds": time.monotonic() - started,
+        }
+        return self.model.redact(row)
+
     def _run(
-        self, output: Path, resume: bool, retry_failed: bool, replay_uncertain: bool
+        self,
+        output: Path,
+        resume: bool,
+        retry_failed: bool,
+        replay_uncertain: bool,
+        *,
+        max_workers: int = 1,
+        max_consecutive_errors: int | None = None,
     ) -> Results:
         visible = tuple(self.task.input(c) for c in self.dataset.cases)
         snapshots = {
@@ -431,79 +526,108 @@ class Experiment:
         self._sample_states = Counter(row["status"] for row in known.values())
         self._report_progress()
         next_checkpoint = max(1, len(known) * 2)
-        for repeat in range(self.repeats):
-            for case in visible:
-                key = repeat, case.id
-                previous = known.get(key)
-                if previous and (
-                    not retry_failed or previous["status"] in {"ok", "abstained"}
-                ):
-                    continue
-                case_seed = int(digest([self.seed, repeat, case.id])[:16], 16)
-                ctx = CallContext(
-                    self.model,
-                    output / "calls.jsonl",
-                    f"repeat-{repeat}/{case.id}",
-                    case_seed,
-                    retries=self.retries,
+        pending = [
+            (repeat, case)
+            for repeat in range(self.repeats)
+            for case in visible
+            if not (
+                (previous := known.get((repeat, case.id)))
+                and (not retry_failed or previous["status"] in {"ok", "abstained"})
+            )
+        ]
+        consecutive_errors = 0
+        tripped = False
+
+        def record_row(key: tuple[int, str], row: dict[str, Any]) -> None:
+            nonlocal next_checkpoint, consecutive_errors, tripped
+            append_jsonl(output / "predictions.jsonl", row)
+            if key in known:
+                self._sample_states[known[key]["status"]] -= 1
+            status = row["status"]
+            self._sample_states[status] += 1
+            known[key] = row
+            if status in {"model_failed", "uncertain"}:
+                consecutive_errors += 1
+            else:
+                consecutive_errors = 0
+            if (
+                max_consecutive_errors is not None
+                and consecutive_errors >= max_consecutive_errors
+            ):
+                tripped = True
+            # Checkpoint metrics retain unfinished cases in the denominator.
+            if len(known) >= next_checkpoint:
+                self._metrics(output, known)
+                next_checkpoint *= 2
+            self._report_progress()
+
+        if max_workers == 1 or len(pending) <= 1:
+            for repeat, case in pending:
+                if tripped:
+                    break
+                row = self._evaluate_sample(
+                    output,
+                    repeat,
+                    case,
                     retry_failed=retry_failed,
                     replay_uncertain=replay_uncertain,
-                    ledger=self._ledger,
                 )
-                started = time.monotonic()
-                prediction, error = None, None
-                serialized = None
-                stack = None
+                record_row((repeat, case.id), row)
+        else:
+            if hasattr(self.model, "ensure_credentials"):
+                self.model.ensure_credentials()
+            queue = iter(pending)
+            in_flight: dict[Future[dict[str, Any]], tuple[int, str]] = {}
+            with ThreadPoolExecutor(max_workers=max_workers) as pool:
                 try:
-                    prediction = self.method.predict(case, ctx)
-                    status = self.task.validate(
-                        prediction, case, self.dataset.actor_aliases
-                    )
-                    candidate = self.model.redact(asdict(prediction))
-                    dumps(candidate)
-                    serialized = candidate
-                except PersistenceError:
+                    while not tripped and len(in_flight) < max_workers:
+                        item = next(queue, None)
+                        if item is None:
+                            break
+                        repeat, case = item
+                        fut = pool.submit(
+                            self._evaluate_sample,
+                            output,
+                            repeat,
+                            case,
+                            retry_failed=retry_failed,
+                            replay_uncertain=replay_uncertain,
+                        )
+                        in_flight[fut] = (repeat, case.id)
+                    while in_flight:
+                        done, _ = wait(in_flight, return_when=FIRST_COMPLETED)
+                        for fut in done:
+                            key = in_flight.pop(fut)
+                            row = fut.result()
+                            record_row(key, row)
+                        while not tripped and len(in_flight) < max_workers:
+                            item = next(queue, None)
+                            if item is None:
+                                break
+                            repeat, case = item
+                            fut = pool.submit(
+                                self._evaluate_sample,
+                                output,
+                                repeat,
+                                case,
+                                retry_failed=retry_failed,
+                                replay_uncertain=replay_uncertain,
+                            )
+                            in_flight[fut] = (repeat, case.id)
+                except KeyboardInterrupt:
+                    for fut in in_flight:
+                        fut.cancel()
                     raise
-                except ParseError as exc:
-                    status, error = "parse_failed", str(exc)
-                except ModelError as exc:
-                    status, error = (
-                        ("uncertain" if exc.uncertain else "model_failed"),
-                        str(exc),
-                    )
-                except Exception as exc:
-                    status, error = "method_failed", f"{type(exc).__name__}: {exc}"
-                    stack = "".join(
-                        traceback.TracebackException.from_exception(
-                            exc, capture_locals=False
-                        ).format()
-                    )
-                row = {
-                    "sample_id": case.id,
-                    "repeat": repeat,
-                    "status": status,
-                    "prediction": serialized,
-                    "error": error.encode("utf-8", "backslashreplace").decode("utf-8")
-                    if error is not None
-                    else None,
-                    "traceback": stack.encode("utf-8", "backslashreplace").decode(
-                        "utf-8"
-                    )
-                    if stack is not None
-                    else None,
-                    "elapsed_seconds": time.monotonic() - started,
-                }
-                row = self.model.redact(row)
-                append_jsonl(output / "predictions.jsonl", row)
-                if key in known:
-                    self._sample_states[known[key]["status"]] -= 1
-                self._sample_states[status] += 1
-                known[key] = row
-                # Checkpoint metrics retain unfinished cases in the denominator.
-                if len(known) >= next_checkpoint:
-                    self._metrics(output, known)
-                    next_checkpoint *= 2
-                self._report_progress()
+        if tripped and self._progress is True:
+            from .presentation import console
+
+            if self._display is not None:
+                self._display.close()
+                self._display = None
+            console.print(
+                f"Paused after {consecutive_errors} consecutive model/uncertain "
+                "failures. Inspect the report and continue with resume --retry-failed."
+            )
         # Even random-only runs have a complete, empty call ledger.
         (output / "calls.jsonl").touch(exist_ok=True)
         metrics = self._metrics(output, known)

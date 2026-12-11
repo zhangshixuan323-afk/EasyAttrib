@@ -57,7 +57,7 @@ def _rows(path):
         try:
             import pyarrow.parquet as pq
         except ImportError:
-            raise ImportError("Install easyattrib[parquet] to read Parquet") from None
+            raise ImportError("Install pyarrow to read Parquet files") from None
         yield from pq.read_table(path).to_pylist()
     else:
         text = path.read_text(encoding="utf-8-sig")

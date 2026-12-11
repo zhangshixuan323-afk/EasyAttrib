@@ -1,10 +1,9 @@
 # EasyAttrib CLI user guide
 
-Version 0.2.5. [中文](user-guide.cli.zh.md) · [Python guide](user-guide.python.en.md) · [Command reference](cli-reference.md)
+Version 0.3.0. [中文](user-guide.cli.zh.md) · [Python guide](user-guide.python.en.md) · [Command reference](cli-reference.md)
 
 ## 1. Install
 
-Download the [wheel](../releases/v0.2.5/easyattrib-0.2.5-py3-none-any.whl).
 Use Python 3.11 or later. In a new working directory, create an isolated environment:
 
 ```sh
@@ -18,14 +17,15 @@ use `.venv\Scripts\python.exe` for installation and prepend the environment Scri
 ```powershell
 $env:Path = "$PWD\.venv\Scripts;" + $env:Path
 ```
-Install the wheel using that environment's Python, replacing the download path:
+
+Install EasyAttrib from PyPI (or install from source / a [prebuilt wheel](../releases)):
 
 ```sh
-python -m pip install /path/to/easyattrib-0.2.5-py3-none-any.whl
+python -m pip install easyattrib
 easyattrib --version
 ```
 
-Expect `easyattrib 0.2.5`. Dependency installation needs network access.
+Dependency installation needs network access.
 For a key-free first try, follow the [offline example](../README.md#try-it-offline).
 
 ## 2. Create a project and configure a model

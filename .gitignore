@@ -48,5 +48,6 @@ verification/build.log
 /docs/extensions.md
 /docs/research-workflow.md
 
-# Superseded colleague trial instructions.
+# Superseded colleague trial instructions and local feedback survey scripts.
 /examples/api_demo/START_HERE.*.txt
+/tools/tally_survey/

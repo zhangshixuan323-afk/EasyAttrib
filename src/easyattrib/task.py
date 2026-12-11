@@ -77,7 +77,7 @@ class SingleErrorTask:
         by_id = {r["sample_id"]: r for r in rows}
         if len(by_id) != len(rows) or not set(by_id) <= {c.id for c in cases}:
             raise ValueError("Duplicate or unknown predictions")
-        counts = Counter()
+        counts: Counter[str] = Counter()
         agent = step = joint = tolerant = 0
         distances = []
         for case in cases:
@@ -129,7 +129,7 @@ class SingleErrorTask:
 
 
 def _score_repeats(dataset, task, rows, repeats, protocol_id):
-    groups = [[] for _ in range(repeats)]
+    groups: list[list[dict]] = [[] for _ in range(repeats)]
     for row in rows:
         groups[row["repeat"]].append(row)
     return {

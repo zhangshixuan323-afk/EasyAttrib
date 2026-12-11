@@ -10,6 +10,7 @@ from rich.progress import (
     TaskProgressColumn,
     TextColumn,
     TimeElapsedColumn,
+    TimeRemainingColumn,
 )
 
 console = Console(highlight=False)
@@ -81,17 +82,27 @@ class RunProgress:
             BarColumn(),
             TaskProgressColumn(),
             TextColumn("{task.completed:.0f}/{task.total:.0f}"),
+            TextColumn("{task.fields[summary]}"),
             TimeElapsedColumn(),
+            TextColumn("ETA"),
+            TimeRemainingColumn(),
             console=console,
             transient=True,
         )
         self.progress.start()
-        self.task = self.progress.add_task("Evaluating", total=1)
+        self.task = self.progress.add_task("Evaluating", total=1, summary="")
 
     def update(self, state):
         """Refresh the progress display from the latest execution state."""
+        ok = state.get("successful_samples", 0)
+        failed = state.get("failed_samples", 0)
+        calls = state.get("completed_responses", 0)
+        summary = f"ok:{ok} fail:{failed} calls:{calls}"
         self.progress.update(
-            self.task, total=state["total_samples"], completed=state["recorded_samples"]
+            self.task,
+            total=state["total_samples"],
+            completed=state["recorded_samples"],
+            summary=summary,
         )
 
     def close(self):

@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import sys
 from contextlib import contextmanager
 from dataclasses import asdict, is_dataclass
 from pathlib import Path
@@ -10,7 +11,9 @@ from pathlib import Path
 
 def plain(value):
     """Convert a dataclass value to a dictionary while leaving other values intact."""
-    return asdict(value) if is_dataclass(value) else value
+    return (
+        asdict(value) if is_dataclass(value) and not isinstance(value, type) else value
+    )
 
 
 def dumps(value):
@@ -98,7 +101,7 @@ def run_lock(directory):
             f.flush()
         f.seek(0)
         try:
-            if os.name == "nt":
+            if sys.platform == "win32":
                 import msvcrt
 
                 msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
@@ -112,7 +115,7 @@ def run_lock(directory):
             yield
         finally:
             f.seek(0)
-            if os.name == "nt":
+            if sys.platform == "win32":
                 msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
             else:
                 fcntl.flock(f.fileno(), fcntl.LOCK_UN)

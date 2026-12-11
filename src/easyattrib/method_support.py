@@ -3,6 +3,7 @@
 import re
 from copy import deepcopy
 from dataclasses import dataclass, field, fields, replace
+from typing import Any
 
 from .storage import digest
 
@@ -77,15 +78,17 @@ class EditableMethod:
 
     def with_overrides(self, *, name=None, prompts=None, **parameters):
         """Return a method variant with validated parameters and prompt overrides."""
+        current_name = str(getattr(self, "name", ""))
+        current_version = str(getattr(self, "version", ""))
         origin = {
-            "name": self.name,
-            "version": self.version,
+            "name": current_name,
+            "version": current_version,
             "configuration_hash": digest(self.configuration()),
         }
-        return replace(
-            self,
-            name=name or self.name + "-variant",
-            origin=origin,
-            prompts={**self.prompts, **(prompts or {})},
+        updates: dict[str, Any] = {
+            "name": name or current_name + "-variant",
+            "origin": origin,
+            "prompts": {**self.prompts, **(prompts or {})},
             **parameters,
-        )
+        }
+        return replace(self, **updates)

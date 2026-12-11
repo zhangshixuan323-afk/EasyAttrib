@@ -138,7 +138,7 @@ def preprocess(history):
     Distance uses merged turn positions. All reported steps retain their original
     zero-based history positions; tool outputs never become candidate actions.
     """
-    turns = []
+    turns: list[Turn] = []
     for idx, message in enumerate(history):
         name = message.get_agent_name() or message.name or message.role or "unknown"
         role = message.role or ""

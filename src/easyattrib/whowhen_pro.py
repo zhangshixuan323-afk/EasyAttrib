@@ -125,7 +125,10 @@ def load_whowhen_pro(path, *, on_error="raise"):
             if (path / "data/text.jsonl").is_file()
             else path / "text.jsonl"
         )
-    cases, labels, anomalies, frameworks = [], {}, [], Counter()
+    cases = []
+    labels = {}
+    anomalies = []
+    frameworks: Counter[str] = Counter()
     for index, row in enumerate(_rows(path)):
         try:
             case, label = convert(row, path.name)

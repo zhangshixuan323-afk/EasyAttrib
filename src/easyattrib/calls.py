@@ -1,6 +1,7 @@
 """Keep independent call records for repeats and identical model requests."""
 
 import random
+import threading
 import time
 from collections import defaultdict
 from dataclasses import asdict
@@ -22,6 +23,7 @@ class CallLedger:
         self.by_call = defaultdict(list)
         self.completed_responses = 0
         self.unconfirmed_requests = 0
+        self._lock = threading.Lock()
         for record in read_jsonl(path, repair=True):
             self.remember(record)
 
@@ -30,8 +32,17 @@ class CallLedger:
         """Return whether a recorded request has an unconfirmed completion."""
         return record["state"] == "started" or record.get("uncertain", False)
 
+    def records_for(self, call_id):
+        """Return a thread-safe snapshot of recorded entries for one call ID."""
+        with self._lock:
+            return list(self.by_call.get(call_id, []))
+
     def remember(self, record):
         """Index a call record for replay and recovery decisions."""
+        with self._lock:
+            self._remember_unlocked(record)
+
+    def _remember_unlocked(self, record):
         history = self.by_call[record["call_id"]]
         if history:
             self.unconfirmed_requests -= int(self.uncertain(history[-1]))
@@ -41,8 +52,9 @@ class CallLedger:
 
     def append(self, record):
         """Persist a call record and update the in-memory replay index."""
-        append_jsonl(self.path, record)
-        self.remember(record)
+        with self._lock:
+            append_jsonl(self.path, record)
+            self._remember_unlocked(record)
 
 
 class CallContext:
@@ -76,7 +88,7 @@ class CallContext:
         request = {"messages": messages, "parameters": parameters}
         model_parameters = self.model.configuration().get("parameters", {})
         fingerprint = digest(request)
-        records = self.ledger.by_call.get(call_id, [])
+        records = self.ledger.records_for(call_id)
         if records:
             if any(r["request_hash"] != fingerprint for r in records):
                 raise ValueError("Resumed method produced a different request")
@@ -130,7 +142,12 @@ class CallContext:
                     }
                 )
                 if exc.retryable and not exc.uncertain and attempt < self.retries:
-                    time.sleep(min(2**attempt, 4))
+                    delay = (
+                        exc.retry_after
+                        if exc.retry_after is not None
+                        else min(2**attempt, 8) + random.uniform(0.0, 0.5)
+                    )
+                    time.sleep(delay)
                     continue
                 raise
             except Exception:

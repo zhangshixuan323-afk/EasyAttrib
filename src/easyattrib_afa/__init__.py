@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from easyattrib.method_support import EditableMethod
 from easyattrib.models import ParseError
-from easyattrib.schema import Prediction
+from easyattrib.schema import JSONValue, Prediction
 
 from .prompts import TEMPLATES
 
@@ -87,7 +87,10 @@ class AFA(EditableMethod):
 
     def predict(self, case, ctx):
         """Evaluate original steps without truncation or future-step access."""
-        memory, summaries, pairs, decisions = [], [], [], []
+        memory: list[str] = []
+        summaries: list[str] = []
+        pairs: list[tuple[str, str]] = []
+        decisions: list[JSONValue] = []
         question = case.question
         if case.context:
             question += "\nSYSTEM CONTEXT:\n" + case.context

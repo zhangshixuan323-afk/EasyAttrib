@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 from easyattrib.method_support import EditableMethod
 from easyattrib.models import ParseError
-from easyattrib.schema import Prediction
+from easyattrib.schema import JSONValue, Prediction
 
 from .engine import FalatBaseline, NoCandidates
 from .prompts import TEMPLATES
@@ -79,7 +79,7 @@ class Falat(EditableMethod):
         if index not in engine.eligible:
             raise ParseError("FALAT selected an ineligible event")
         artifact = result.artifact
-        fallbacks = []
+        fallbacks: list[JSONValue] = []
         for stage in (
             "high_confidence_selection",
             "candidate_verification",

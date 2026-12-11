@@ -8,12 +8,16 @@ After installation, use the `easyattrib` command to configure, run and manage ex
 `python -m easyattrib` is identical to `easyattrib`. Use it when `easyattrib` is not on your PATH.
 The command line and the Python API share configuration validation, the experiment kernel, scoring and record formats.
 
-## Check the installation
+## Check the installation and environment
 
 ```sh
 easyattrib --version
 python -m easyattrib --help
+easyattrib doctor
+easyattrib doctor -c ww-all.yaml --ping
 ```
+
+`doctor` checks Python/package versions, cache location (`EASYATTRIB_CACHE_DIR`), HuggingFace endpoint (`HF_ENDPOINT`), configuration validity, and credential availability. Add `--ping` to send one minimal completion probe to verify endpoint auth and model ID.
 
 ## Offline example: no key, no network
 
@@ -72,6 +76,8 @@ easyattrib resume -c baseline.yaml    # resume from the original config and chec
   easyattrib resume runs/baseline --retry-failed --replay-uncertain
   ```
 
+- Use `--workers N` on `run` or `resume` for sample-level concurrency without changing protocol fingerprints or seeds.
+- Use `--max-consecutive-errors N` on `run` or `resume` to pause scheduling after `N` consecutive model/uncertain failures so you can inspect and resume.
 - Resume is rejected when the configuration, overrides, dataset selection, package version or method code changed. Use a new output directory instead.
 
 ## Compare and report
@@ -79,14 +85,16 @@ easyattrib resume -c baseline.yaml    # resume from the original config and chec
 ```sh
 easyattrib compare runs/a runs/b --out compare.md
 easyattrib compare runs --out compare.csv
+easyattrib compare runs --out compare.tex
 easyattrib report runs/a
-easyattrib report runs/a --out a.html
+easyattrib report runs/a --out a.html --errors-only --limit 50 --no-calls
 easyattrib report runs/a --out a.md
+easyattrib report runs/a --out a.tex
 ```
 
 - `compare` accepts only runs with an identical evaluation protocol: dataset, samples, visible information, scoring and model settings. Compare each group separately.
 - Without `--out`, `report` writes a new report to `RUN_DIR/reports/`, with metrics first and per-sample predictions after them.
-- `.md` and `.csv` contain the metric table. `.html` is a local report that opens offline.
+- `.md`, `.csv` and `.tex` (LaTeX `booktabs`) contain the metric table. `.html` is a local report that opens offline; use `--errors-only`, `--limit N` and `--no-calls` to keep large benchmark reports compact.
 - An existing `--out` file is not overwritten unless you add `--force`.
 
 ## Research extensions: your own dataset, method and model

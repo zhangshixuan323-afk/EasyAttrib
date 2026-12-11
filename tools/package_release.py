@@ -3,10 +3,10 @@
 import argparse
 import hashlib
 import shutil
+import tomllib
 import zipfile
 from pathlib import Path
 
-import tomllib
 from release_documents import PUBLIC_DOCUMENTS
 
 ROOT = Path(__file__).resolve().parents[1]

@@ -1,5 +1,14 @@
 # Release notes
 
+## 0.3.0
+
+- First public PyPI release (`pip install easyattrib`) with automated Trusted Publishing workflow (`.github/workflows/publish.yml`) and root MIT `LICENSE`.
+- Add sample-level concurrency (`--workers` / `max_workers`) and consecutive-failure circuit breaker (`--max-consecutive-errors` / `max_consecutive_errors`) on `run` and `resume`, preserving protocol fingerprints and deterministic per-sample seeds.
+- Add `easyattrib doctor [-c CONFIG] [--ping]` for environment, cache, configuration, credential, and endpoint checks.
+- Add `HF_ENDPOINT`, `HF_TOKEN`, and `EASYATTRIB_CACHE_DIR` support with transient download retries in dataset preparation, plus redacted HTTP error summaries, `Retry-After` + jittered backoff on HTTP 429, and early `/chat/completions` URL validation.
+- Add live ETA (`TimeRemainingColumn`), `"Did you mean?"` typo suggestions, compact HTML report filters (`--errors-only`, `--limit`, `--no-calls`), and LaTeX `booktabs` (`.tex`) exports.
+- Fix `easyattrib experiment new --method` rejecting `falat` and `afa`, expand `mypy` checks across `src/`, and add open-source community docs (`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CITATION.cff`, `CHANGELOG.md`).
+
 ## 0.2.5
 
 - Bundle AFA and FALAT with the existing Python/CLI configuration, prompt editing,

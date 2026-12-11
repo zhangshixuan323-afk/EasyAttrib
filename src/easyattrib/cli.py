@@ -80,6 +80,21 @@ _HINTS = (
         "A model configuration is required",
         "Add a model section or backbone file. Use {backend: mock} for offline checks.",
     ),
+    (
+        "not /chat/completions",
+        "Remove the trailing '/chat/completions' from base_url; EasyAttrib appends it "
+        "automatically.",
+    ),
+    (
+        "Model HTTP 401",
+        "Check EASYATTRIB_API_KEY in your environment or .env, or api_key in "
+        "backbone.yaml, then test with 'easyattrib doctor -c CONFIG --ping'.",
+    ),
+    (
+        "Model HTTP 404",
+        "Check your model ID and base_url (most providers expect a trailing /v1), "
+        "then verify with 'easyattrib doctor -c CONFIG --ping'.",
+    ),
 )
 
 
@@ -402,6 +417,155 @@ def _execute(
     return _finish_run(out, command, payload)
 
 
+def cmd_doctor(args: argparse.Namespace, out: Output) -> int:
+    """Inspect environment, cache settings, configuration, credentials and endpoint."""
+    import os
+    import time
+
+    from . import __version__
+    from .configuration import (
+        _check_dataset,
+        _configure_model,
+        configure_method,
+        configure_task,
+    )
+    from .contracts import check_execution_options, check_method
+    from .data_preparation import _default_cache_dir, _hf_endpoint
+    from .models import OpenAICompatibleModel
+
+    if args.overrides and args.config is None:
+        raise UsageError("--set applies only with -c CONFIG")
+    if args.ping and args.config is None:
+        raise UsageError("--ping requires -c CONFIG")
+    checks: list[dict[str, Any]] = []
+
+    def add(name: str, ok: bool, detail: str) -> None:
+        checks.append({"check": name, "ok": ok, "detail": detail})
+        marker = "OK" if ok else "FAIL"
+        out.say(f"[{marker}] {name}: {detail}")
+
+    add(
+        "version",
+        True,
+        f"easyattrib {__version__} · Python {platform.python_version()}",
+    )
+    cache_dir = _default_cache_dir()
+    cache_env = (
+        "set" if os.environ.get("EASYATTRIB_CACHE_DIR", "").strip() else "default"
+    )
+    add("cache", True, f"{cache_dir} (EASYATTRIB_CACHE_DIR={cache_env})")
+    add(
+        "huggingface",
+        True,
+        f"endpoint={_hf_endpoint()} · HF_TOKEN="
+        f"{'set' if os.environ.get('HF_TOKEN', '').strip() else 'unset'}",
+    )
+    if args.config is not None:
+        config_path = _cwd_path(args.config)
+        try:
+            config, base = _config_mapping(args)
+            add("config", True, f"loaded {config_path}")
+        except Exception as exc:
+            add("config", False, str(exc))
+            out.document("doctor", EXIT_ATTENTION, {"ok_all": False, "checks": checks})
+            return EXIT_ATTENTION
+        method = None
+        model = None
+        try:
+            source = config.get("dataset")
+            if source is None:
+                raise ValueError("Missing configuration field: dataset")
+            limit, ids = _check_dataset(source)
+            selection = (
+                f"{len(ids)} sample_ids"
+                if ids is not None
+                else ("full" if limit is None else f"limit={limit}")
+            )
+            add(
+                "dataset",
+                True,
+                f"{source.get('name') or source.get('entry')} ({selection})",
+            )
+        except Exception as exc:
+            add("dataset", False, str(exc))
+        try:
+            if "method" not in config:
+                raise ValueError("Missing configuration field: method")
+            method = configure_method(config["method"], base_dir=base)
+            check_method(method)
+            add("method", True, f"{method.name} ({method.version})")
+        except Exception as exc:
+            add("method", False, str(exc))
+        try:
+            configure_task(config)
+            execution = config.get("experiment", {})
+            if not isinstance(execution, dict):
+                raise ValueError("experiment must be an object")
+            check_execution_options(**execution)
+            add("task_and_experiment", True, "valid")
+        except Exception as exc:
+            add("task_and_experiment", False, str(exc))
+        if method is not None:
+            try:
+                model = _configure_model(config, method, base)
+                if model is None:
+                    add("model", True, "no model required for this method")
+                elif isinstance(model, OpenAICompatibleModel):
+                    has_key = bool(model.credential())
+                    add(
+                        "model",
+                        True,
+                        f"{model.model} @ {model.base_url} (timeout={model.timeout}s)",
+                    )
+                    add(
+                        "credentials",
+                        has_key,
+                        (
+                            f"{model.api_key_env} available"
+                            if has_key
+                            else (
+                                f"{model.api_key_env} missing "
+                                f"(checked env, {model.env_file}, backbone api_key)"
+                            )
+                        ),
+                    )
+                else:
+                    cfg = model.configuration()
+                    add(
+                        "model",
+                        True,
+                        f"{cfg.get('transport', type(model).__name__)} "
+                        f"({cfg.get('model', 'custom')})",
+                    )
+            except Exception as exc:
+                add("model", False, str(exc))
+        if args.ping:
+            if model is None:
+                add("ping", False, "model is not configured")
+            elif isinstance(model, OpenAICompatibleModel) and not model.credential():
+                add("ping", False, f"skipped: {model.api_key_env} is not available")
+            else:
+                started = time.monotonic()
+                try:
+                    probe = model.complete(
+                        [{"role": "user", "content": "Reply with OK."}],
+                        max_tokens=8,
+                    )
+                    elapsed = time.monotonic() - started
+                    add(
+                        "ping",
+                        True,
+                        f"reachable in {elapsed:.2f}s "
+                        f"(model={probe.model or 'unknown'})",
+                    )
+                except Exception as exc:
+                    add("ping", False, str(exc))
+    ok_all = all(item["ok"] for item in checks)
+    code = EXIT_OK if ok_all else EXIT_ATTENTION
+    out.document("doctor", code, {"ok_all": ok_all, "checks": checks})
+    return code
+
+
 def cmd_run(args: argparse.Namespace, out: Output) -> int:
     """Run an experiment configuration through Experiment.from_config."""
     resume: bool | str | None = {
@@ -420,6 +584,8 @@ def cmd_run(args: argparse.Namespace, out: Output) -> int:
             retry_failed=args.retry_failed,
             replay_uncertain=args.replay_uncertain,
             progress=not out.quiet,
+            max_workers=args.workers,
+            max_consecutive_errors=args.max_consecutive_errors,
         ),
     )
 
@@ -436,6 +602,8 @@ def cmd_resume(args: argparse.Namespace, out: Output) -> int:
         "retry_failed": args.retry_failed,
         "replay_uncertain": args.replay_uncertain,
         "progress": not out.quiet,
+        "max_workers": args.workers,
+        "max_consecutive_errors": args.max_consecutive_errors,
     }
     if args.run_dir is not None:
         return _execute(
@@ -513,8 +681,8 @@ def cmd_compare(args: argparse.Namespace, out: Output) -> int:
     target = None
     if args.out:
         target = _cwd_path(args.out)
-        if target.suffix.lower() not in {".md", ".csv"}:
-            raise ValueError("Comparison output must end in .md or .csv")
+        if target.suffix.lower() not in {".md", ".csv", ".tex"}:
+            raise ValueError("Comparison output must end in .md, .csv or .tex")
         _require_new(target, args.force)
     rows = compare(runs, target)
     _show_rows(rows)
@@ -563,16 +731,33 @@ def cmd_report(args: argparse.Namespace, out: Output) -> int:
     if not (directory / "run.json").is_file():
         raise FileNotFoundError(f"No saved run at {directory}")
     results = Results(directory)
+    html_options = args.errors_only or args.limit is not None or args.no_calls
     if args.out is None:
+        if html_options:
+            raise UsageError(
+                "--errors-only, --limit and --no-calls require --out FILE.html"
+            )
         kind, target = "attempt", results.save_attempt_report()
     else:
         target = _cwd_path(args.out)
         suffix = target.suffix.lower()
-        if suffix not in {".md", ".csv", ".html"}:
-            raise ValueError("Report output must end in .md, .csv or .html")
+        if suffix not in {".md", ".csv", ".tex", ".html"}:
+            raise ValueError("Report output must end in .md, .csv, .tex or .html")
+        if html_options and suffix != ".html":
+            raise UsageError(
+                "--errors-only, --limit and --no-calls apply only to .html reports"
+            )
         _require_new(target, args.force)
         if suffix == ".html":
-            kind, target = "html", results.save_html(target)
+            kind, target = (
+                "html",
+                results.save_html(
+                    target,
+                    errors_only=args.errors_only,
+                    limit=args.limit,
+                    include_calls=not args.no_calls,
+                ),
+            )
         else:
             kind = "metrics"
             results.save_report(target)
@@ -777,8 +962,8 @@ def cmd_summarize(args: argparse.Namespace, out: Output) -> int:
     target = None
     if args.out:
         target = _cwd_path(args.out)
-        if target.suffix.lower() not in {".md", ".csv"}:
-            raise ValueError("Summary output must end in .md or .csv")
+        if target.suffix.lower() not in {".md", ".csv", ".tex"}:
+            raise ValueError("Summary output must end in .md, .csv or .tex")
         _require_new(target, args.force)
     rows = summarize(runs, varying=args.vary, output=target)
     table = Table()
@@ -827,7 +1012,13 @@ def cmd_diff(args: argparse.Namespace, out: Output) -> int:
     if target.suffix.lower() != ".html":
         raise ValueError("Difference report must end in .html")
     _require_new(target, args.force)
-    path = Results(current).save_html(target, other=Results(baseline))
+    path = Results(current).save_html(
+        target,
+        other=Results(baseline),
+        errors_only=args.errors_only,
+        limit=args.limit,
+        include_calls=not args.no_calls,
+    )
     out.say(f"Difference report: {path}")
     out.document(
         "diff",
@@ -1012,6 +1203,7 @@ def cmd_metrics_show(args: argparse.Namespace, out: Output) -> int:
 
 COMMANDS: dict[str, Callable[[argparse.Namespace, Output], int]] = {
     "version": cmd_version,
+    "doctor": cmd_doctor,
     "init": cmd_init,
     "options": cmd_options,
     "run": cmd_run,

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from . import whowhen_prompts as ww
 from .method_support import EditableMethod, fill_template
 from .models import ParseError
-from .schema import Prediction
+from .schema import JSONValue, Prediction
 
 
 def render(case, start=0, end=None, numbered=True):
@@ -180,7 +180,7 @@ class StepByStep(WhoWhenMethod):
 
     def predict(self, case, ctx):
         """Attribute a failure using the visible case and execution context."""
-        unexpected = []
+        unexpected: list[JSONValue] = []
         for i, event in enumerate(case.events):
             request = self.build_messages(
                 case,
@@ -246,7 +246,8 @@ class BinarySearch(WhoWhenMethod):
 
     def predict(self, case, ctx):
         """Attribute a failure using the visible case and execution context."""
-        start, end, decisions = 0, len(case.events) - 1, []
+        start, end = 0, len(case.events) - 1
+        decisions: list[JSONValue] = []
         while start < end:
             middle = (start + end) // 2
             answer = ctx.chat(
@@ -344,10 +345,13 @@ _BUILTINS["afa"] = ("easyattrib_afa", "AFA")
 
 
 def _method_class(name):
+    import difflib
     from importlib import import_module
 
     if name not in _BUILTINS:
-        raise ValueError(f"Unknown method {name!r}")
+        matches = difflib.get_close_matches(str(name), _BUILTINS, n=1, cutoff=0.5)
+        hint = f" (did you mean {matches[0]!r}?)" if matches else ""
+        raise ValueError(f"Unknown method {name!r}{hint}")
     module, attribute = _BUILTINS[name]
     return getattr(import_module(module), attribute)
 

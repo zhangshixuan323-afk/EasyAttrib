@@ -284,7 +284,7 @@ class CliBasicsTests(_Workspace):
             == 2
         )
         assert not (project / "bad.yaml").exists()
-        for dataset in ("whowhen", "tracertraj", "traceelephant"):
+        for dataset in ("whowhen", "tracertraj", "traceelephant", "whowhen_pro"):
             assert (
                 invoke(
                     "experiment",
@@ -302,6 +302,21 @@ class CliBasicsTests(_Workspace):
             assert config["dataset"]["limit"] == 20
             assert config["experiment"]["repeats"] == 1
             assert ("subset" in config["dataset"]) == (dataset == "whowhen")
+        for method in METHODS:
+            code, _, err = invoke(
+                "experiment",
+                "new",
+                f"m-{method}",
+                "--dataset",
+                "whowhen_pro",
+                "--method",
+                method,
+                cwd=project,
+            )
+            assert code == 0, (method, err)
+            config = yaml.safe_load((project / f"m-{method}.yaml").read_text())
+            assert config["method"] == method
+            assert config["dataset"]["name"] == "whowhen_pro"
         assert invoke("recipe", "list", cwd=project)[0] == 2
 
     def test_saved_metrics_read_and_recompute(self):

@@ -50,13 +50,23 @@ def _json(value):
     return escape(json.dumps(value, ensure_ascii=False, indent=2))
 
 
-def save_html(result, path, *, other=None):
+def save_html(
+    result,
+    path,
+    *,
+    other=None,
+    errors_only=False,
+    limit=None,
+    include_calls=True,
+):
     """Write an offline report; optional other run is the baseline for differences."""
     from .results import Results
 
     path = Path(path)
     if path.suffix.lower() != ".html":
         raise ValueError("HTML report path must end in .html")
+    if limit is not None and (type(limit) is not int or limit < 1):
+        raise ValueError("limit must be a positive integer or None")
     if other is not None and not isinstance(other, Results):
         other = Results(other)
     runs = [result] if other is None else [result, other]
@@ -79,7 +89,30 @@ def save_html(result, path, *, other=None):
                 (r["prediction"]["repeat"], r["case"]["id"]): r
                 for r in sample_records(other)
             }
-        records = sample_records(result)
+        all_records = sample_records(result)
+        total_records = len(all_records)
+        records = (
+            [r for r in all_records if not r["correct"]]
+            if errors_only
+            else list(all_records)
+        )
+        if limit is not None:
+            records = records[:limit]
+        filter_notes = []
+        if errors_only:
+            filter_notes.append("errors only")
+        if limit is not None:
+            filter_notes.append(f"limit={limit}")
+        if not include_calls:
+            filter_notes.append("calls omitted")
+        scope_note = (
+            ""
+            if not filter_notes
+            else (
+                f"<p>Showing {len(records)} of {total_records} samples ("
+                f"{escape(', '.join(filter_notes))}).</p>"
+            )
+        )
         sections = []
         for record in records:
             case, gold, row = record["case"], record["gold"], record["prediction"]
@@ -126,6 +159,17 @@ def save_html(result, path, *, other=None):
                 "context": case["context"],
                 "reference_answer": case["reference_answer"],
             }
+            calls_block = (
+                "<details><summary>Calls · prompts, "
+                f"responses, usage and timing ({len(record['calls'])}"
+                f" records)</summary><pre>{_json(record['calls'])}"
+                "</pre></details>\n"
+                if include_calls
+                else (
+                    f"<p>Calls omitted ({len(record['calls'])} records in ledger)."
+                    "</p>\n"
+                )
+            )
             sections.append(
                 '<article data-status="'
                 f'''{escape(row["status"], quote=True)}" data-outcome="'''
@@ -142,10 +186,9 @@ def save_html(result, path, *, other=None):
                 f"{old}"
                 "<details open><summary>Original trajectory</summary><ol>"
                 f"{''.join(events)}"
-                "</ol></details>\n<details><summary>Calls · prompts, "
-                f"responses, usage and timing ({len(record['calls'])}"
-                f" records)</summary><pre>{_json(record['calls'])}"
-                "</pre></details>\n</article>"
+                "</ol></details>\n"
+                f"{calls_block}"
+                "</article>"
             )
         statuses = sorted({r["prediction"]["status"] for r in records})
         options = "".join(f"<option>{escape(status)}</option>" for status in statuses)
@@ -170,7 +213,7 @@ def save_html(result, path, *, other=None):
             "ns{grid-template-columns:1fr}body{padding:14px}"
             "article{padding:14px}}</style>\n<h1>EasyAttrib error "
             f"analysis</h1><p>Run: {escape(str(result.directory))}</p>"
-            f"{comparison}\n<details><summary>Run conditions</summary><pre>"
+            f"{comparison}{scope_note}\n<details><summary>Run conditions</summary><pre>"
             f"{_json(result.run['protocol'])}"
             "</pre></details>\n<details open><summary>Metrics and "
             "usage</summary><pre>"

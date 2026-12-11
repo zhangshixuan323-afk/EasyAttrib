@@ -1,8 +1,18 @@
 """Argument definitions shared by the command-line entry point."""
 
 import argparse
+import difflib
+import re
 from collections.abc import Callable
 from typing import Any, NoReturn
+
+_INVALID_CHOICE = re.compile(r"invalid choice: '([^']+)' \(choose from ([^)]+)\)")
+
+
+def _positive_int(value: str) -> int:
+    if not value.isdigit() or int(value) < 1:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return int(value)
 
 
 class UsageError(Exception):
@@ -14,7 +24,15 @@ class _Parser(argparse.ArgumentParser):
 
     def error(self, message: str) -> NoReturn:
         """Convert an argparse error into a UsageError with the usage line."""
-        raise UsageError(f"{message}\n{self.format_usage().strip()}")
+        suggestion = ""
+        match = _INVALID_CHOICE.search(message)
+        if match:
+            entered = match.group(1)
+            choices = [item.strip().strip("'\"") for item in match.group(2).split(",")]
+            close = difflib.get_close_matches(entered, choices, n=1, cutoff=0.5)
+            if close:
+                suggestion = f"\nDid you mean {close[0]!r}?"
+        raise UsageError(f"{message}{suggestion}\n{self.format_usage().strip()}")
 
 
 def _common(parser: argparse.ArgumentParser) -> None:
@@ -54,6 +72,23 @@ def _recovery(parser: argparse.ArgumentParser) -> None:
         help=(
             "Resend requests whose completion is unknown. This may cause "
             "duplicate charges."
+        ),
+    )
+    group.add_argument(
+        "--workers",
+        type=_positive_int,
+        default=1,
+        metavar="N",
+        help="Number of concurrent sample workers (default 1; protocol unchanged).",
+    )
+    group.add_argument(
+        "--max-consecutive-errors",
+        type=_positive_int,
+        default=None,
+        metavar="N",
+        help=(
+            "Pause scheduling after N consecutive model or uncertain failures so "
+            "you can inspect and resume."
         ),
     )
 
@@ -112,6 +147,23 @@ def build_parser() -> argparse.ArgumentParser:
         return sub
 
     command("version", "Show the package and Python versions.")
+
+    doctor = command(
+        "doctor",
+        "Check environment, cache paths, configuration and credentials. "
+        "Pass --ping to send a minimal model connectivity probe.",
+    )
+    doctor.add_argument(
+        "-c",
+        "--config",
+        help="Optional YAML or JSON experiment configuration to validate.",
+    )
+    _set_option(doctor)
+    doctor.add_argument(
+        "--ping",
+        action="store_true",
+        help="Send one minimal chat completion to verify endpoint auth and model ID.",
+    )
 
     init = command(
         "init", "Create a new project folder. Existing folders are never overwritten."
@@ -204,7 +256,7 @@ def build_parser() -> argparse.ArgumentParser:
         nargs="+",
         help="Run directories, or folders that contain run directories.",
     )
-    compare.add_argument("--out", help="Write the comparison as .md or .csv.")
+    compare.add_argument("--out", help="Write the comparison as .md, .csv or .tex.")
     compare.add_argument(
         "--force", action="store_true", help="Overwrite an existing --out file."
     )
@@ -216,10 +268,30 @@ def build_parser() -> argparse.ArgumentParser:
     )
     report.add_argument("run_dir", help="Saved run directory.")
     report.add_argument(
-        "--out", help="Write metrics as .md or .csv, or a local report as .html."
+        "--out",
+        help="Write metrics as .md, .csv or .tex, or a local report as .html.",
     )
     report.add_argument(
         "--force", action="store_true", help="Overwrite an existing --out file."
+    )
+    report.add_argument(
+        "--errors-only",
+        action="store_true",
+        help=(
+            "HTML only: include only incorrect, failed, abstained or unfinished cases."
+        ),
+    )
+    report.add_argument(
+        "--limit",
+        type=_positive_int,
+        default=None,
+        metavar="N",
+        help="HTML only: render at most N sample cards.",
+    )
+    report.add_argument(
+        "--no-calls",
+        action="store_true",
+        help="HTML only: omit raw model prompt/response JSON to keep files compact.",
     )
     _analysis_commands(command)
     _method_commands(commands)
@@ -255,6 +327,8 @@ def _limit(value: str) -> int | str:
 
 
 def _analysis_commands(command: Callable[[str, str], argparse.ArgumentParser]) -> None:
+    from .data_preparation import BUILTIN_DATASETS
+
     prepare = command(
         "prepare",
         "Prepare a dataset only. Builds no method or model and calls no model. "
@@ -264,7 +338,7 @@ def _analysis_commands(command: Callable[[str, str], argparse.ArgumentParser]) -
     prepare.add_argument(
         "name",
         nargs="?",
-        choices=["whowhen", "tracertraj", "traceelephant", "whowhen_pro"],
+        choices=list(BUILTIN_DATASETS),
         help="Built-in dataset to download and cache. Omit when using -c.",
     )
     prepare.add_argument(
@@ -319,7 +393,7 @@ def _analysis_commands(command: Callable[[str, str], argparse.ArgumentParser]) -
             "method.*. Repeat for several."
         ),
     )
-    _out_option(summarize, "Write the summary as .md or .csv.")
+    _out_option(summarize, "Write the summary as .md, .csv or .tex.")
 
     diff = command(
         "diff",
@@ -329,6 +403,23 @@ def _analysis_commands(command: Callable[[str, str], argparse.ArgumentParser]) -
     diff.add_argument("current", help="Run directory to report.")
     diff.add_argument("baseline", help="Run directory to compare against.")
     _out_option(diff, "HTML file to write (required).")
+    diff.add_argument(
+        "--errors-only",
+        action="store_true",
+        help="Include only incorrect, failed, abstained or unfinished cases.",
+    )
+    diff.add_argument(
+        "--limit",
+        type=_positive_int,
+        default=None,
+        metavar="N",
+        help="Render at most N sample cards.",
+    )
+    diff.add_argument(
+        "--no-calls",
+        action="store_true",
+        help="Omit raw model prompt/response JSON to keep files compact.",
+    )
 
 
 def _method_source(parser: argparse.ArgumentParser, *, entry: bool = True) -> None:
@@ -415,6 +506,9 @@ def _method_commands(commands: Any) -> None:
 
 
 def _experiment_commands(commands: Any) -> None:
+    from .data_preparation import BUILTIN_DATASETS
+    from .methods import _BUILTINS
+
     experiment = commands.add_parser(
         "experiment", help="Create experiment configurations."
     )
@@ -422,20 +516,8 @@ def _experiment_commands(commands: Any) -> None:
     new = actions.add_parser("new", help="Generate an experiment YAML file.")
     _common(new)
     new.add_argument("name", help="Experiment name, used for NAME.yaml and runs/NAME.")
-    new.add_argument(
-        "--dataset", choices=["whowhen", "tracertraj", "traceelephant", "whowhen_pro"]
-    )
-    new.add_argument(
-        "--method",
-        choices=[
-            "random",
-            "all_at_once",
-            "step_by_step",
-            "binary_search",
-            "a2p",
-            "echo",
-        ],
-    )
+    new.add_argument("--dataset", choices=list(BUILTIN_DATASETS))
+    new.add_argument("--method", choices=list(_BUILTINS))
     new.add_argument("--subset", choices=["Hand-Crafted", "Algorithm-Generated"])
     new.add_argument(
         "--limit", type=_limit, default=20, help="Sample count (default: 20)."

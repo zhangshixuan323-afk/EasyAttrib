@@ -8,11 +8,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [
-    str(ROOT / "src"),
-    str(ROOT / ".tools"),
-    str(ROOT / ".tools/review-dev"),
-]
+sys.path.insert(0, str(ROOT / "src"))
+for fallback in (ROOT / ".tools", ROOT / ".tools/review-dev"):
+    if fallback.is_dir() and str(fallback) not in sys.path:
+        sys.path.append(str(fallback))
 mkdir = os.mkdir
 
 

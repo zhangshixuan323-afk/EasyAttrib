@@ -38,6 +38,8 @@ def main():
     assert "easyattrib_afa/__init__.py" in bundled_files
     assert "easyattrib/py.typed" in bundled_files
     assert "easyattrib_echo/py.typed" in bundled_files
+    assert "easyattrib_falat/py.typed" in bundled_files
+    assert "easyattrib_afa/py.typed" in bundled_files
     assert any(f.endswith("/licenses/ECHO-NOTICE.txt") for f in bundled_files)
     assert not any("/plugins/" in f for f in bundled_files)
     assert str(Path(pyarrow.__file__).resolve()).startswith(

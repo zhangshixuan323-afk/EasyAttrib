@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/docs/README.md
+    about: Read CLI & Python user guides, API reference, and dataset notes.
+  - name: Security Policy
+    url: https://github.com/zhangshixuan323-afk/EasyAttrib/blob/main/SECURITY.md
+    about: Report security vulnerabilities privately.

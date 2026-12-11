@@ -8,7 +8,7 @@ for source attribution.
 from dataclasses import dataclass
 from types import SimpleNamespace
 
-from easyattrib import Prediction
+from easyattrib import JSONValue, Prediction
 from easyattrib.method_support import EditableMethod
 from easyattrib.models import ParseError
 
@@ -131,7 +131,10 @@ class Echo(EditableMethod):
             roles=self.roles,
             temperatures=self.temperatures,
         )
-        outputs = {"agent": [], "step": []}
+        outputs: dict[str, JSONValue] = {"agent": [], "step": []}
+        agent_outputs: list[JSONValue] = []
+        step_outputs: list[JSONValue] = []
+        phase_outputs = {"agent": agent_outputs, "step": step_outputs}
         for phase in ("agent", "step"):
             for analyst in panel:
                 raw = ctx.chat(
@@ -143,8 +146,10 @@ class Echo(EditableMethod):
                     result = self.parse(raw, phase, context["eligible"])
                 except (ValueError, KeyError, TypeError) as exc:
                     raise ParseError(f"ECHO {phase} analysis invalid: {exc}") from None
-                outputs[phase].append(result)
-        result = self.aggregate(outputs, context["eligible"])
+                phase_outputs[phase].append(result)
+        outputs["agent"] = agent_outputs
+        outputs["step"] = step_outputs
+        result = self.aggregate(phase_outputs, context["eligible"])
         if not result["ok"]:
             return Prediction.abstain("No ECHO consensus above confidence threshold")
         return Prediction(

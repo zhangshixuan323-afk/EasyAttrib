@@ -15,10 +15,12 @@ from urllib.request import Request, urlopen
 class ModelError(RuntimeError):
     """Describe a model failure and its retry and completion uncertainty."""
 
-    def __init__(self, message, *, retryable=False, uncertain=False):
+    def __init__(self, message, *, retryable=False, uncertain=False, retry_after=None):
         """Record whether the failure is retryable or has an uncertain completion."""
         super().__init__(message)
-        self.retryable, self.uncertain = retryable, uncertain
+        self.retryable = retryable
+        self.uncertain = uncertain
+        self.retry_after = retry_after
 
 
 class ParseError(ValueError):
@@ -72,6 +74,11 @@ class OpenAICompatibleModel:
         if parsed.username or parsed.password or parsed.query or parsed.fragment:
             raise ValueError(
                 "Keep credentials, query strings and fragments out of base_url"
+            )
+        if parsed.path.rstrip("/").endswith("/chat/completions"):
+            raise ValueError(
+                "base_url should end at the API root (for example .../v1), "
+                "not /chat/completions"
             )
         if not model or not api_key_env or timeout <= 0:
             raise ValueError("model, api_key_env and positive timeout are required")
@@ -189,6 +196,53 @@ class OpenAICompatibleModel:
             return {self.redact(k): self.redact(v) for k, v in value.items()}
         return value
 
+    @staticmethod
+    def _retry_after(exc):
+        headers = getattr(exc, "headers", None)
+        raw = headers.get("Retry-After") if headers else None
+        if raw is None:
+            return None
+        try:
+            seconds = float(str(raw).strip())
+        except ValueError:
+            return None
+        if seconds < 0:
+            return None
+        return min(seconds, 60.0)
+
+    def _http_error_detail(self, exc):
+        """Extract a redacted, bounded diagnostic summary from an HTTP error body."""
+        try:
+            body = exc.read(4096)
+        except Exception:
+            return ""
+        if not body:
+            return ""
+        text = body.decode("utf-8", errors="replace").strip()
+        parts = []
+        try:
+            payload = json.loads(text)
+        except ValueError:
+            payload = None
+        if isinstance(payload, dict):
+            err = payload.get("error")
+            if isinstance(err, dict):
+                kind = err.get("code") or err.get("type")
+                msg = err.get("message")
+                if isinstance(kind, str) and kind.strip():
+                    parts.append(kind.strip())
+                if isinstance(msg, str) and msg.strip():
+                    parts.append(" ".join(msg.split()))
+            elif isinstance(err, str) and err.strip():
+                parts.append(" ".join(err.split()))
+            elif isinstance(payload.get("message"), str):
+                parts.append(" ".join(payload["message"].split()))
+        summary = ": ".join(parts)
+        if not summary:
+            return ""
+        redacted = str(self.redact(summary))
+        return redacted if len(redacted) <= 160 else redacted[:157] + "..."
+
     def complete(self, messages, **overrides):
         """Execute a model request and return its response and usage metadata."""
         self._validate_parameters(overrides)
@@ -214,12 +268,14 @@ class OpenAICompatibleModel:
             with urlopen(request, timeout=self.timeout) as f:
                 raw = json.load(f)
         except HTTPError as exc:
-            # Server error bodies may echo credentials or full requests. Persist status
-            # only.
+            detail = self._http_error_detail(exc)
+            retry_after = self._retry_after(exc) if exc.code == 429 else None
+            message = f"Model HTTP {exc.code}" + (f" ({detail})" if detail else "")
             raise ModelError(
-                f"Model HTTP {exc.code}",
+                message,
                 retryable=exc.code == 429,
                 uncertain=exc.code in {408, 500, 502, 503, 504},
+                retry_after=retry_after,
             ) from None
         except (URLError, TimeoutError, OSError, ValueError):
             raise ModelError(

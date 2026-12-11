@@ -7,7 +7,7 @@ import json
 import os
 import tempfile
 from collections.abc import Iterable
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -163,15 +163,28 @@ class Results:
         raise KeyError(sample_id)
 
     def save_html(
-        self, path: str | Path, *, other: Results | str | Path | None = None
+        self,
+        path: str | Path,
+        *,
+        other: Results | str | Path | None = None,
+        errors_only: bool = False,
+        limit: int | None = None,
+        include_calls: bool = True,
     ) -> Path:
-        """Export an offline HTML error report with an optional baseline."""
+        """Export an offline HTML error report with optional baseline and filters."""
         from .html_report import save_html
 
-        return save_html(self, path, other=other)
+        return save_html(
+            self,
+            path,
+            other=other,
+            errors_only=errors_only,
+            limit=limit,
+            include_calls=include_calls,
+        )
 
     def save_report(self, path: str | Path) -> None:
-        """Export the metric table as CSV or Markdown."""
+        """Export the metric table as CSV, Markdown, or LaTeX."""
         with run_lock(self.directory):
             self._save_report(path)
 
@@ -185,7 +198,7 @@ class Results:
 
     def _save_attempt_report(self) -> Path:
         """A unique readable report for each successful run/resume invocation."""
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S.%fZ")
         path = self.directory / "reports" / f"{stamp}-{uuid4().hex[:8]}.md"
         self._save_report(
             path
@@ -237,11 +250,147 @@ def compare(
     return rows
 
 
+def _latex_escape(value: Any) -> str:
+    text = str(value).replace("\n", " ")
+    for old, new in (
+        ("\\", r"\textbackslash{}"),
+        ("&", r"\&"),
+        ("%", r"\%"),
+        ("$", r"\$"),
+        ("#", r"\#"),
+        ("_", r"\_"),
+        ("{", r"\{"),
+        ("}", r"\}"),
+        ("~", r"\textasciitilde{}"),
+        ("^", r"\textasciicircum{}"),
+    ):
+        text = text.replace(old, new)
+    return text
+
+
+def _render_latex(rows: list[dict[str, Any]]) -> str:
+    keys = list(rows[0])
+    if {"agent_accuracy_mean", "step_accuracy_mean", "joint_accuracy_mean"} <= set(
+        keys
+    ):
+        reserved = {
+            "seeds",
+            "runs",
+            "repeat_count",
+            "n_per_repeat",
+            "successful",
+            "abstained",
+            "unfinished",
+            "failed",
+            "status_counts",
+            "agent_accuracy_mean",
+            "agent_accuracy_std",
+            "step_accuracy_mean",
+            "step_accuracy_std",
+            "joint_accuracy_mean",
+            "joint_accuracy_std",
+            "valid_prediction_rate_mean",
+            "valid_prediction_rate_std",
+        }
+        conds = [k for k in keys if k not in reserved]
+        headers = [
+            *(_latex_escape(k) for k in conds),
+            "Repeats",
+            "N",
+            r"Agent (\%)",
+            r"Step (\%)",
+            r"Joint (\%)",
+            r"Valid (\%)",
+        ]
+        align = "l" * len(conds) + "rrrrrr"
+        body = []
+        for row in rows:
+
+            def fmt_stat(metric: str, item: dict[str, Any] = row) -> str:
+                avg = item[metric + "_mean"] * 100
+                std = item[metric + "_std"]
+                if std is None:
+                    return f"{avg:.1f}"
+                return f"${avg:.1f} \\pm {std * 100:.1f}$"
+
+            body.append(
+                " & ".join(
+                    [
+                        *(_latex_escape(row[k]) for k in conds),
+                        str(row["repeat_count"]),
+                        str(row["n_per_repeat"]),
+                        fmt_stat("agent_accuracy"),
+                        fmt_stat("step_accuracy"),
+                        fmt_stat("joint_accuracy"),
+                        fmt_stat("valid_prediction_rate"),
+                    ]
+                )
+                + r" \\"
+            )
+    elif {
+        "dataset",
+        "method",
+        "agent_accuracy",
+        "step_accuracy",
+        "joint_accuracy",
+    } <= set(keys):
+        headers = [
+            "Dataset",
+            "Method",
+            "Repeat",
+            "N",
+            r"Agent (\%)",
+            r"Step (\%)",
+            r"Joint (\%)",
+            r"Valid (\%)",
+            "Step MAE",
+        ]
+        align = "llrrrrrrr"
+        body = []
+        for row in rows:
+            mae = row.get("step_mae")
+            body.append(
+                " & ".join(
+                    [
+                        _latex_escape(row["dataset"]),
+                        _latex_escape(row["method"]),
+                        str(int(row["repeat"]) + 1),
+                        str(row["n"]),
+                        f"{row['agent_accuracy'] * 100:.1f}",
+                        f"{row['step_accuracy'] * 100:.1f}",
+                        f"{row['joint_accuracy'] * 100:.1f}",
+                        f"{row['valid_prediction_rate'] * 100:.1f}",
+                        "N/A" if mae is None else f"{mae:.2f}",
+                    ]
+                )
+                + r" \\"
+            )
+    else:
+        headers = [_latex_escape(k) for k in keys]
+        align = "l" * len(keys)
+        body = [
+            " & ".join(_latex_escape(row[k]) for k in keys) + r" \\" for row in rows
+        ]
+    lines = [
+        "% Requires \\usepackage{booktabs}",
+        f"\\begin{{tabular}}{{{align}}}",
+        r"\toprule",
+        " & ".join(headers) + r" \\",
+        r"\midrule",
+        *body,
+        r"\bottomrule",
+        r"\end{tabular}",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def export(rows: list[dict[str, Any]], path: str | Path) -> None:
-    """Write result rows as CSV or Markdown according to the file extension."""
+    """Write result rows as CSV, Markdown, or LaTeX according to the file extension."""
     path = Path(path)
-    if path.suffix.lower() not in {".csv", ".md"}:
-        raise ValueError("Report extension must be .csv or .md")
+    suffix = path.suffix.lower()
+    if suffix not in {".csv", ".md", ".tex"}:
+        raise ValueError("Report extension must be .csv, .md or .tex")
     if not rows:
         raise ValueError("Report rows must not be empty")
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -252,11 +401,11 @@ def export(rows: list[dict[str, Any]], path: str | Path) -> None:
             mode="w", encoding="utf-8", newline="", dir=path.parent, delete=False
         ) as f:
             temporary = Path(f.name)
-            if path.suffix.lower() == ".csv":
+            if suffix == ".csv":
                 writer = csv.DictWriter(f, fieldnames=keys)
                 writer.writeheader()
                 writer.writerows(rows)
-            elif path.suffix.lower() == ".md":
+            elif suffix == ".md":
 
                 def cell(value: Any) -> str:
                     return str(value).replace("|", "\\|").replace("\n", " ")
@@ -270,8 +419,10 @@ def export(rows: list[dict[str, Any]], path: str | Path) -> None:
                 )
                 for row in rows:
                     f.write("| " + " | ".join(cell(row[k]) for k in keys) + " |\n")
+            elif suffix == ".tex":
+                f.write(_render_latex(rows))
             else:
-                raise ValueError("Report extension must be .csv or .md")
+                raise ValueError("Report extension must be .csv, .md or .tex")
             f.flush()
             os.fsync(f.fileno())
         os.replace(temporary, path)

@@ -7,6 +7,7 @@ CC BY 4.0. Phase-specific schema/instructions are local reconstruction choices.
 import hashlib
 import json
 import random
+from typing import Any
 
 VERSION = "echo-paper-v1"
 ROLES = {
@@ -72,7 +73,7 @@ def _default_messages(context, role, phase):
             "independently; you have not been given the agent-phase conclusions."
         )
     )
-    primary = {
+    primary: dict[str, Any] = {
         "type": "single_agent or multi_agent",
         "confidence": "number between 0 and 1",
         "reasoning": "evidence-based explanation",
@@ -138,7 +139,7 @@ def _default_messages(context, role, phase):
 
 def default_templates():
     """Return the ECHO templates for both attribution phases."""
-    context = {
+    context: dict[str, Any] = {
         "question": "{{question}}",
         "final_answer": "{{final_answer}}",
         "reference_answer": None,

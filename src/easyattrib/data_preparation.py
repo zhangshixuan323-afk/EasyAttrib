@@ -1,9 +1,12 @@
 """Prepare pinned public datasets in a local cache; no data is bundled in the wheel."""
 
+import difflib
 import json
 import os
+import time
 from contextvars import ContextVar
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 from uuid import uuid4
@@ -14,6 +17,8 @@ from .whowhen_pro import load_whowhen_pro
 
 _DISPLAY = ContextVar("data_preparation_display", default=True)
 
+
+BUILTIN_DATASETS = ("whowhen", "tracertraj", "traceelephant", "whowhen_pro")
 
 ARCHIVES = {
     "whowhen_pro": {
@@ -43,7 +48,28 @@ ARCHIVES = {
 }
 
 
-def _download(url, destination, expected):
+_HF_DEFAULT = "https://huggingface.co"
+
+
+def _hf_endpoint() -> str:
+    value = os.environ.get("HF_ENDPOINT", "").strip().rstrip("/")
+    return value or _HF_DEFAULT
+
+
+def _resolve_url(url: str) -> str:
+    if url.startswith(_HF_DEFAULT + "/") or url == _HF_DEFAULT:
+        return _hf_endpoint() + url[len(_HF_DEFAULT) :]
+    return url
+
+
+def _default_cache_dir() -> Path:
+    configured = os.environ.get("EASYATTRIB_CACHE_DIR", "").strip()
+    if configured:
+        return Path(configured).expanduser()
+    return Path.home() / ".cache" / "easyattrib" / "datasets"
+
+
+def _download(url, destination, expected, *, retries=2):
     if destination.exists():
         if file_hash(destination) != expected:
             raise ValueError(
@@ -53,44 +79,68 @@ def _download(url, destination, expected):
             )
         return
     destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary = destination.with_name(destination.name + "." + uuid4().hex + ".part")
-    try:
-        request = Request(url, headers={"User-Agent": "EasyAttrib-data-preparation"})
-        with urlopen(request, timeout=120) as response, temporary.open("xb") as stream:
-            from rich.progress import (
-                BarColumn,
-                DownloadColumn,
-                Progress,
-                SpinnerColumn,
-                TextColumn,
-                TransferSpeedColumn,
-            )
+    resolved_url = _resolve_url(url)
+    headers = {"User-Agent": "EasyAttrib-data-preparation"}
+    hf_token = os.environ.get("HF_TOKEN", "").strip()
+    if hf_token and resolved_url.startswith(_hf_endpoint()):
+        headers["Authorization"] = f"Bearer {hf_token}"
+    for attempt in range(retries + 1):
+        temporary = destination.with_name(
+            destination.name + "." + uuid4().hex + ".part"
+        )
+        try:
+            request = Request(resolved_url, headers=headers)
+            with (
+                urlopen(request, timeout=120) as response,
+                temporary.open("xb") as stream,
+            ):
+                from rich.progress import (
+                    BarColumn,
+                    DownloadColumn,
+                    Progress,
+                    SpinnerColumn,
+                    TextColumn,
+                    TransferSpeedColumn,
+                )
 
-            from .presentation import console
+                from .presentation import console
 
-            length = getattr(response, "headers", {}).get("Content-Length")
-            total = int(length) if length and str(length).isdigit() else None
-            with Progress(
-                SpinnerColumn(),
-                TextColumn("{task.description}"),
-                BarColumn(),
-                DownloadColumn(),
-                TransferSpeedColumn(),
-                console=console,
-                transient=True,
-                disable=not _DISPLAY.get(),
-            ) as progress:
-                task = progress.add_task("Downloading " + destination.name, total=total)
-                while block := response.read(1024 * 1024):
-                    stream.write(block)
-                    progress.update(task, advance=len(block))
-        if file_hash(temporary) != expected:
-            raise ValueError(
-                "Downloaded data checksum mismatch; publisher data was not accepted"
-            )
-        os.replace(temporary, destination)
-    finally:
-        temporary.unlink(missing_ok=True)
+                length = getattr(response, "headers", {}).get("Content-Length")
+                total = int(length) if length and str(length).isdigit() else None
+                with Progress(
+                    SpinnerColumn(),
+                    TextColumn("{task.description}"),
+                    BarColumn(),
+                    DownloadColumn(),
+                    TransferSpeedColumn(),
+                    console=console,
+                    transient=True,
+                    disable=not _DISPLAY.get(),
+                ) as progress:
+                    task = progress.add_task(
+                        "Downloading " + destination.name, total=total
+                    )
+                    while block := response.read(1024 * 1024):
+                        stream.write(block)
+                        progress.update(task, advance=len(block))
+            if file_hash(temporary) != expected:
+                raise ValueError(
+                    "Downloaded data checksum mismatch; publisher data was not accepted"
+                )
+            os.replace(temporary, destination)
+            return
+        except HTTPError as exc:
+            if exc.code in {408, 429, 500, 502, 503, 504} and attempt < retries:
+                time.sleep(min(2**attempt, 4))
+                continue
+            raise
+        except (URLError, TimeoutError):
+            if attempt < retries:
+                time.sleep(min(2**attempt, 4))
+                continue
+            raise
+        finally:
+            temporary.unlink(missing_ok=True)
 
 
 def _catalog():
@@ -109,14 +159,14 @@ def _prepare_dataset(name, *, limit="full", subset=None, cache_dir=None):
         limit = None
     if limit is not None and (type(limit) is not int or limit < 1):
         raise ValueError('limit must be a positive integer or "full"')
-    if name not in {"whowhen", "tracertraj", "traceelephant", "whowhen_pro"}:
-        raise ValueError(f"Unknown dataset: {name}")
+    if name not in BUILTIN_DATASETS:
+        matches = difflib.get_close_matches(
+            str(name), BUILTIN_DATASETS, n=1, cutoff=0.5
+        )
+        hint = f" (did you mean {matches[0]!r}?)" if matches else ""
+        raise ValueError(f"Unknown dataset: {name}{hint}")
     on_error = "exclude" if name == "traceelephant" else "raise"
-    cache = (
-        Path(cache_dir)
-        if cache_dir is not None
-        else Path.home() / ".cache" / "easyattrib" / "datasets"
-    )
+    cache = Path(cache_dir) if cache_dir is not None else _default_cache_dir()
     cache.mkdir(parents=True, exist_ok=True)
     if name == "whowhen":
         catalog = _catalog()

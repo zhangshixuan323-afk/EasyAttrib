@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from types import SimpleNamespace as DataSample
 from types import SimpleNamespace as Message
@@ -25,7 +25,7 @@ from easyattrib.models import ParseError
 
 
 class NoCandidates(Exception):
-    """Handle NoCandidates."""
+    """Raised when no eligible candidate steps remain for attribution."""
 
     pass
 
@@ -53,7 +53,7 @@ class FalatCandidate:
     raw: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        """Handle to dict."""
+        """Serialize this candidate to a plain dictionary."""
         return {
             "step": self.step,
             "agent": self.agent,
@@ -82,7 +82,7 @@ class FalatResult:
     artifact: dict[str, Any]
 
     def to_dict(self) -> dict[str, Any]:
-        """Handle to dict."""
+        """Serialize this attribution result to a plain dictionary."""
         return {
             "sample_id": self.sample_id,
             "source": self.source,
@@ -261,7 +261,7 @@ def _parse_step_entries(section_text: str, total_steps: int) -> list[dict[str, A
 def parse_hierarchical_response(
     response: str, total_steps: int, step_to_agent: dict[int, str] | None = None
 ) -> dict[str, Any]:
-    """Handle parse hierarchical response."""
+    """Parse hierarchical high/mid/low-level window summaries and candidate steps."""
     high = _section(response, "HIGH_LEVEL")
     mid = _section(response, "MID_LEVEL")
     low = _section(response, "LOW_LEVEL")
@@ -286,7 +286,7 @@ def parse_hierarchical_response(
 
 
 def parse_dependency_edges(response: str, total_steps: int) -> list[dict[str, Any]]:
-    """Handle parse dependency edges."""
+    """Extract directed dependency edges and transition labels between valid steps."""
     raw = response or ""
     pair_re = re.compile(
         "(?:#{1,6}\\s*)?Step\\s+(\\d+)\\s*(?:->|→)\\s*Step\\s+(\\d+)(?:\\s*[:\\-]\\s*([A-Za-z_]+))?",
@@ -379,7 +379,7 @@ def parse_candidate_pruning(
     candidate_steps: Sequence[int],
     total_steps: int,
 ) -> dict[str, Any]:
-    """Handle parse candidate pruning."""
+    """Parse retained and pruned candidate steps from a pruning summary response."""
     candidate_set = set(candidate_steps)
     retained_text, pruned_text = _split_pruning_summary(response)
     retained = [
@@ -489,7 +489,7 @@ def parse_high_confidence_candidates(
     total_steps: int,
     top_k: int,
 ) -> tuple[list[FalatCandidate], str | None]:
-    """Handle parse high confidence candidates."""
+    """Parse and deduplicate up to top_k ranked high-confidence candidates from JSON."""
     data = _extract_json_object(response)
     if data is None:
         return ([], "no JSON object found")
@@ -554,7 +554,7 @@ def parse_verification_selection(
     step_to_agent: dict[int, str],
     total_steps: int,
 ) -> tuple[dict[str, Any] | None, str | None]:
-    """Handle parse verification selection."""
+    """Parse the verified decisive candidate and reasoning from a JSON response."""
     data = _extract_json_object(response)
     if data is None:
         return (None, "no JSON object found")
@@ -657,7 +657,7 @@ def parse_local_research_verdict(
     step_to_agent: dict[int, str],
     total_steps: int,
 ) -> tuple[dict[str, Any] | None, str | None]:
-    """Handle parse local research verdict."""
+    """Parse the decisive step, agent, and verdict metadata from local research."""
     data = _extract_json_object(response)
     if data is None:
         return (None, "no JSON object found")
@@ -713,15 +713,21 @@ class FalatBaseline:
         top_k: int = 3,
         parse_retries: int = 2,
     ):
-        """Initialize init."""
+        """Initialize the FALAT baseline engine with window, top-k, and retry limits."""
         self.model = model
         self.window_size = window_size
         self.top_k = top_k
         self.parse_retries = parse_retries
         self._calls = 0
+        self.render_prompt: Callable[..., str] = self._missing_render_prompt
+        self.eligible: set[int] = set()
+
+    @staticmethod
+    def _missing_render_prompt(slot: str, **values: Any) -> str:
+        raise RuntimeError(f"Prompt renderer not configured for slot {slot}")
 
     def predict(self, sample: DataSample) -> FalatResult:
-        """Handle predict."""
+        """Run the four-stage FALAT pipeline and return the final attribution result."""
         self._calls = 0
         artifact = self._run_pipeline(sample)
         final = artifact["final_prediction"]
@@ -1073,7 +1079,7 @@ class FalatBaseline:
     def _combine_hierarchy(self, windows: list[dict[str, Any]]) -> tuple[str, str, str]:
 
         def combine(key: str) -> str:
-            """Handle combine."""
+            """Concatenate per-window summary sections for a given hierarchy level."""
             parts = []
             for window in windows:
                 text = window.get(key) or window.get("raw_response") or ""
