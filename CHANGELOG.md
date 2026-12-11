@@ -13,7 +13,7 @@ For detailed upgrade and compatibility guidance, see [docs/release-notes.md](doc
 - `HF_ENDPOINT`, `HF_TOKEN`, and `EASYATTRIB_CACHE_DIR` environment support with transient download retries in dataset preparation.
 - Safe, redacted HTTP error diagnostics, `Retry-After` + jittered exponential backoff on HTTP 429, and early detection of `base_url` mistakenly ending in `/chat/completions`.
 - Live ETA (`TimeRemainingColumn`) and `ok/fail/calls` counters in `RunProgress`, plus close-match `"Did you mean?"` suggestions for CLI subcommands, methods, datasets, and config fields.
-- Compact HTML report filters (`--errors-only`, `--limit`, `--no-calls`) for `report` and `diff`, and LaTeX `booktabs` (`.tex`) export for `compare`, `summarize`, and `report`.
+- Compact HTML report filters (`--errors-only`, `--limit`, `--no-calls`) for `report` and `diff`, redesigned offline HTML Error Analysis Workbench (KPI cards with diff deltas, attribution breakdown & step-distance SVG charts, sticky sidebar sample navigator, trajectory minimap with `+/-2` focus toggle, grouped prompt/response call inspector, dark/light theme, and keyboard shortcuts), and LaTeX `booktabs` (`.tex`) export for `compare`, `summarize`, and `report`.
 - Open-source community files (`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CITATION.cff`, `CHANGELOG.md`, root MIT `LICENSE`, and GitHub Issue/PR templates).
 - GitHub Actions PyPI/TestPyPI Trusted Publishing workflow (`.github/workflows/publish.yml`) and `[tool.pytest.ini_options]` configuration.
 

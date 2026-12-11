@@ -389,6 +389,25 @@ class DoctorTyposAndExportsTests(unittest.TestCase):
         assert "Showing 2 of 4 samples (errors only, limit=2, calls omitted)." in html
         assert html.count("<article ") == 2
         assert "Calls omitted (" in html
+        assert "kpi-grid" in html
+        assert "Step Distance Distribution" in html
+        assert "Trajectory minimap" in html
+        assert 'id="theme-toggle"' in html
+
+        # Full report with calls and diff analytics.
+        code, _, _ = invoke(
+            "diff",
+            "runs/r1",
+            "runs/r3",
+            "--out",
+            "diff-ui.html",
+            cwd=self.project,
+        )
+        assert code == 0
+        diff_html = (self.project / "diff-ui.html").read_text(encoding="utf-8")
+        assert "Diff Transitions" in diff_html
+        assert "Call #1" in diff_html
+        assert "assistant response" in diff_html
 
         # HTML-only flags rejected on .md/.tex.
         code, _, _ = invoke(

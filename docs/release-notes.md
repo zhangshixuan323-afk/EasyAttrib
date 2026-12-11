@@ -6,6 +6,7 @@
 - Add sample-level concurrency (`--workers` / `max_workers`) and consecutive-failure circuit breaker (`--max-consecutive-errors` / `max_consecutive_errors`) on `run` and `resume`, preserving protocol fingerprints and deterministic per-sample seeds.
 - Add `easyattrib doctor [-c CONFIG] [--ping]` for environment, cache, configuration, credential, and endpoint checks.
 - Add `HF_ENDPOINT`, `HF_TOKEN`, and `EASYATTRIB_CACHE_DIR` support with transient download retries in dataset preparation, plus redacted HTTP error summaries, `Retry-After` + jittered backoff on HTTP 429, and early `/chat/completions` URL validation.
+- Redesign offline HTML reports into a self-contained Error Analysis Workbench with KPI cards and diff deltas, inline SVG attribution breakdown and step-distance histogram, sticky sidebar sample navigator, clickable trajectory minimap with `+/-2` focus filter, structured Gold vs. Predicted comparison, grouped prompt/response call inspector, dark/light theme toggle, and keyboard navigation (`/` / `j` / `k` / `e` / `t`).
 - Add live ETA (`TimeRemainingColumn`), `"Did you mean?"` typo suggestions, compact HTML report filters (`--errors-only`, `--limit`, `--no-calls`), and LaTeX `booktabs` (`.tex`) exports.
 - Fix `easyattrib experiment new --method` rejecting `falat` and `afa`, expand `mypy` checks across `src/`, and add open-source community docs (`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CITATION.cff`, `CHANGELOG.md`).
 

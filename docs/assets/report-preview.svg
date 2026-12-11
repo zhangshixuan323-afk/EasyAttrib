@@ -1,82 +1,231 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" role="img" aria-label="EasyAttrib offline HTML error analysis report preview">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 620" width="1040" height="620" role="img" aria-label="EasyAttrib offline HTML error analysis workbench preview">
   <defs>
+    <linearGradient id="logoGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1d5c46"/>
+      <stop offset="100%" stop-color="#0f766e"/>
+    </linearGradient>
+    <linearGradient id="heroGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ecf6f0"/>
+      <stop offset="100%" stop-color="#ffffff"/>
+    </linearGradient>
     <style>
-      .bg { fill: #f7f8f5; }
-      .bar { fill: #e9eee9; stroke: #ccd6cf; stroke-width: 1; }
-      .card { fill: #ffffff; stroke: #ccd6cf; stroke-width: 1; }
-      .codebox { fill: #f1f4f0; stroke: #dde4de; stroke-width: 1; }
-      .ctrl { fill: #ffffff; stroke: #bcc9c0; stroke-width: 1; }
-      .btn { fill: #275c46; }
-      .title { font: 700 22px system-ui, -apple-system, Segoe UI, Roboto, sans-serif; fill: #24332d; }
-      .h2 { font: 700 16px system-ui, -apple-system, Segoe UI, Roboto, sans-serif; fill: #24332d; }
-      .h3 { font: 700 13px system-ui, -apple-system, Segoe UI, Roboto, sans-serif; fill: #24332d; }
-      .text { font: 400 13px system-ui, -apple-system, Segoe UI, Roboto, sans-serif; fill: #24332d; }
-      .muted { font: 400 12px system-ui, -apple-system, Segoe UI, Roboto, sans-serif; fill: #52635b; }
-      .badge { font: 600 12px system-ui, -apple-system, Segoe UI, Roboto, sans-serif; fill: #275c46; }
-      .marker { font: 700 12px system-ui, -apple-system, Segoe UI, Roboto, sans-serif; fill: #8d4829; }
-      .mono { font: 400 11.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #24332d; }
-      .btn-text { font: 600 12px system-ui, -apple-system, Segoe UI, Roboto, sans-serif; fill: #ffffff; }
+      .bg { fill: #f4f6f4; }
+      .bar { fill: #e9eee9; stroke: #d7e0da; stroke-width: 1; }
+      .topbar { fill: #ffffff; stroke: #d7e0da; stroke-width: 1; }
+      .card { fill: #ffffff; stroke: #d7e0da; stroke-width: 1; }
+      .card-alt { fill: #f7f9f7; stroke: #d7e0da; stroke-width: 1; }
+      .codebox { fill: #f0f3f0; stroke: #dde4de; stroke-width: 1; }
+      .ctrl { fill: #ffffff; stroke: #b8c7be; stroke-width: 1; }
+      .btn { fill: #1d5c46; }
+      .title { font: 700 15px Inter, system-ui, -apple-system, Segoe UI, sans-serif; fill: #15231d; }
+      .h2 { font: 700 14px "JetBrains Mono", ui-monospace, Consolas, monospace; fill: #15231d; }
+      .h3 { font: 700 10.5px Inter, system-ui, -apple-system, Segoe UI, sans-serif; fill: #52665d; letter-spacing: 0.4px; }
+      .kpi { font: 700 22px Inter, system-ui, -apple-system, Segoe UI, sans-serif; fill: #15231d; }
+      .text { font: 400 12px Inter, system-ui, -apple-system, Segoe UI, sans-serif; fill: #15231d; }
+      .muted { font: 500 11px Inter, system-ui, -apple-system, Segoe UI, sans-serif; fill: #52665d; }
+      .mono { font: 400 11px "JetBrains Mono", ui-monospace, Consolas, monospace; fill: #15231d; }
+      .mono-b { font: 700 11px "JetBrains Mono", ui-monospace, Consolas, monospace; fill: #15231d; }
+      .pill-ok { fill: #dcfce7; stroke: #86efac; }
+      .pill-ok-t { font: 600 10.5px Inter, system-ui, sans-serif; fill: #15803d; }
+      .pill-err { fill: #fee2e2; stroke: #fca5a5; }
+      .pill-err-t { font: 600 10.5px Inter, system-ui, sans-serif; fill: #b91c1c; }
+      .pill-gold { fill: #fef3c7; stroke: #f59e0b; }
+      .pill-gold-t { font: 600 10.5px Inter, system-ui, sans-serif; fill: #a16207; }
+      .pill-match { fill: #ccfbf1; stroke: #14b8a6; }
+      .pill-match-t { font: 600 10.5px Inter, system-ui, sans-serif; fill: #0f766e; }
+      .pill-soft { fill: #e6f2ec; stroke: #b7d8c7; }
+      .pill-soft-t { font: 600 10.5px Inter, system-ui, sans-serif; fill: #1d5c46; }
+      .btn-t { font: 600 11px Inter, system-ui, sans-serif; fill: #ffffff; }
     </style>
   </defs>
 
-  <!-- Browser Frame -->
-  <rect x="0" y="0" width="960" height="560" rx="12" class="bg"/>
-  <rect x="0" y="0" width="960" height="36" rx="12" class="bar"/>
-  <rect x="0" y="24" width="960" height="12" class="bar"/>
-  <circle cx="20" cy="18" r="5.5" fill="#d97b6c"/>
-  <circle cx="38" cy="18" r="5.5" fill="#e2b969"/>
-  <circle cx="56" cy="18" r="5.5" fill="#77b28c"/>
-  <rect x="180" y="7" width="600" height="22" rx="6" fill="#ffffff" stroke="#ccd6cf"/>
-  <text x="480" y="22" text-anchor="middle" class="muted">file:///.../reports/ww-all.html — EasyAttrib error analysis</text>
+  <!-- Browser Window -->
+  <rect x="0" y="0" width="1040" height="620" rx="12" class="bg"/>
+  <rect x="0" y="0" width="1040" height="32" rx="12" class="bar"/>
+  <rect x="0" y="20" width="1040" height="12" class="bar"/>
+  <circle cx="18" cy="16" r="5" fill="#d97b6c"/>
+  <circle cx="34" cy="16" r="5" fill="#e2b969"/>
+  <circle cx="50" cy="16" r="5" fill="#77b28c"/>
+  <rect x="240" y="6" width="560" height="20" rx="5" fill="#ffffff" stroke="#d7e0da"/>
+  <text x="520" y="20" text-anchor="middle" class="muted">file:///.../reports/ww-all.html — EasyAttrib Error Analysis Workbench</text>
 
-  <!-- Header & Summary -->
-  <text x="36" y="72" class="title">EasyAttrib error analysis</text>
-  <text x="36" y="94" class="muted">Run: runs/ww-all  ·  Protocol: whowhen / all_at_once / single-error-3  ·  Offline self-contained HTML</text>
+  <!-- Sticky Topbar -->
+  <rect x="0" y="32" width="1040" height="44" class="topbar"/>
+  <rect x="20" y="42" width="24" height="24" rx="6" fill="url(#logoGrad)"/>
+  <text x="32" y="58" text-anchor="middle" font="700 11px Inter, sans-serif" fill="#ffffff">EA</text>
+  <text x="52" y="59" class="title">EasyAttrib Error Analysis</text>
+  <rect x="246" y="45" width="76" height="19" rx="9.5" class="pill-soft"/>
+  <text x="284" y="58" text-anchor="middle" class="pill-soft-t">Diff Report</text>
+  <rect x="520" y="44" width="126" height="20" rx="10" class="card-alt"/>
+  <text x="583" y="58" text-anchor="middle" class="muted">Dataset <tspan font-weight="700" fill="#15231d">whowhen</tspan></text>
+  <rect x="654" y="44" width="136" height="20" rx="10" class="card-alt"/>
+  <text x="722" y="58" text-anchor="middle" class="muted">Method <tspan font-weight="700" fill="#15231d">all_at_once</tspan></text>
+  <rect x="798" y="44" width="72" height="20" rx="5" class="ctrl"/>
+  <text x="834" y="58" text-anchor="middle" class="muted">Expand all</text>
+  <rect x="878" y="44" width="70" height="20" rx="5" class="ctrl"/>
+  <text x="913" y="58" text-anchor="middle" class="muted">Dark mode</text>
 
-  <!-- Metrics Strip -->
-  <rect x="36" y="108" width="888" height="56" rx="8" class="card"/>
-  <text x="54" y="128" class="badge">▾ Metrics and usage</text>
-  <text x="54" y="150" class="mono">agent_acc: 0.750   step_acc: 0.600   joint_acc: 0.550   step_mae: 1.150   valid_rate: 1.000   calls: 20   tokens: 48,920</text>
+  <!-- KPI Cards Row -->
+  <rect x="20" y="88" width="192" height="74" rx="9" fill="url(#heroGrad)" stroke="#92bfa9"/>
+  <text x="32" y="106" class="h3">JOINT ACCURACY</text>
+  <rect x="148" y="95" width="54" height="16" rx="8" class="pill-ok"/>
+  <text x="175" y="106" text-anchor="middle" class="pill-ok-t">▲ +5.0%</text>
+  <text x="32" y="134" class="kpi">55.0%</text>
+  <rect x="32" y="144" width="168" height="5" rx="2.5" fill="#dde4de"/>
+  <rect x="32" y="144" width="92" height="5" rx="2.5" fill="#1d5c46"/>
 
-  <!-- Interactive Filters -->
-  <rect x="36" y="178" width="240" height="32" rx="6" class="ctrl"/>
-  <text x="48" y="198" class="muted">Search: Sample ID, actor or text</text>
-  <rect x="288" y="178" width="126" height="32" rx="6" class="ctrl"/>
-  <text x="300" y="198" class="text">Status: All ▾</text>
-  <rect x="426" y="178" width="144" height="32" rx="6" class="ctrl"/>
-  <text x="438" y="198" class="text">Outcome: All ▾</text>
-  <rect x="582" y="178" width="136" height="32" rx="6" class="ctrl"/>
-  <text x="594" y="198" class="text">Change: All ▾</text>
-  <rect x="730" y="178" width="108" height="32" rx="6" class="btn"/>
-  <text x="784" y="198" text-anchor="middle" class="btn-text">Show errors</text>
-  <text x="850" y="198" class="muted">20 shown</text>
+  <rect x="222" y="88" width="192" height="74" rx="9" class="card"/>
+  <text x="234" y="106" class="h3">AGENT ACCURACY</text>
+  <rect x="350" y="95" width="54" height="16" rx="8" class="pill-ok"/>
+  <text x="377" y="106" text-anchor="middle" class="pill-ok-t">▲ +5.0%</text>
+  <text x="234" y="134" class="kpi">75.0%</text>
+  <rect x="234" y="144" width="168" height="5" rx="2.5" fill="#dde4de"/>
+  <rect x="234" y="144" width="126" height="5" rx="2.5" fill="#1d5c46"/>
 
-  <!-- Sample Card -->
-  <rect x="36" y="224" width="888" height="314" rx="10" class="card"/>
-  <text x="56" y="252" class="h2">whowhen/hand_crafted/case_014 · repeat 1</text>
-  <text x="56" y="272" class="badge">ok · correct · improved</text>
-  <text x="56" y="294" class="text">Compute the total quarterly revenue across regions after filtering cancelled invoices.</text>
+  <rect x="424" y="88" width="192" height="74" rx="9" class="card"/>
+  <text x="436" y="106" class="h3">STEP ACCURACY</text>
+  <text x="436" y="134" class="kpi">60.0%</text>
+  <text x="436" y="153" class="muted">±1: 75.0%  ·  ±3: 85.0%  ·  ±5: 90.0%</text>
 
-  <!-- Two Columns: Gold vs Prediction -->
-  <text x="56" y="320" class="h3">Gold attribution</text>
-  <rect x="56" y="328" width="414" height="72" rx="6" class="codebox"/>
-  <text x="68" y="346" class="mono">{ "actor": "DataAnalyst",</text>
-  <text x="68" y="363" class="mono">  "event_id": "2",</text>
-  <text x="68" y="380" class="mono">  "accepted_event_ids": ["2"] }</text>
+  <rect x="626" y="88" width="192" height="74" rx="9" class="card"/>
+  <text x="638" y="106" class="h3">STEP MAE / VALID</text>
+  <rect x="752" y="95" width="56" height="16" rx="8" class="pill-ok"/>
+  <text x="780" y="106" text-anchor="middle" class="pill-ok-t">▼ -0.35</text>
+  <text x="638" y="134" class="kpi">1.15</text>
+  <text x="638" y="153" class="muted">Valid rate: 100.0% · event distance</text>
 
-  <text x="490" y="320" class="h3">Prediction and diagnostic</text>
-  <rect x="490" y="328" width="414" height="72" rx="6" class="codebox"/>
-  <text x="502" y="346" class="mono">{ "status": "ok", "actor": "DataAnalyst",</text>
-  <text x="502" y="363" class="mono">  "event_id": "2",</text>
-  <text x="502" y="380" class="mono">  "reason": "Dropped status != 'cancelled' filter." }</text>
+  <rect x="828" y="88" width="192" height="74" rx="9" class="card"/>
+  <text x="840" y="106" class="h3">CALLS &amp; TOKENS</text>
+  <text x="840" y="134" class="kpi">20</text>
+  <text x="840" y="153" class="muted">48,920 tok · 34.2s elapsed</text>
 
-  <!-- Original Trajectory -->
-  <text x="56" y="422" class="badge">▾ Original trajectory</text>
-  <rect x="56" y="432" width="848" height="72" rx="6" class="codebox"/>
-  <text x="68" y="451" class="text"><tspan font-weight="700">1 · Planner</tspan>  Load regional invoice tables and filter out cancelled rows before summing.</text>
-  <text x="68" y="472" class="text"><tspan font-weight="700">2 · DataAnalyst</tspan>  <tspan class="marker">Gold event / Predicted event</tspan></text>
-  <text x="80" y="492" class="mono">df_sum = df.groupby("region")["amount"].sum()  # omitted cancelled-row filter</text>
+  <!-- Visual Analytics Row -->
+  <rect x="20" y="172" width="326" height="82" rx="9" class="card"/>
+  <text x="32" y="190" class="h3">ATTRIBUTION BREAKDOWN</text>
+  <rect x="32" y="200" width="166" height="12" rx="6" fill="#15803d"/>
+  <rect x="200" y="200" width="60" height="12" fill="#2563eb"/>
+  <rect x="262" y="200" width="18" height="12" fill="#d97706"/>
+  <rect x="282" y="200" width="52" height="12" rx="6" fill="#dc2626"/>
+  <text x="32" y="232" class="muted">● Joint: 11   ● Agent only: 4   ● Step only: 1   ● Wrong: 4</text>
 
-  <!-- Calls Ledger Accordion -->
-  <text x="56" y="524" class="badge">▸ Calls · prompts, responses, usage and timing (1 record)</text>
+  <rect x="356" y="172" width="328" height="82" rx="9" class="card"/>
+  <text x="368" y="190" class="h3">STEP DISTANCE DISTRIBUTION</text>
+  <rect x="376" y="200" width="34" height="36" rx="3" fill="#14b8a6"/>
+  <rect x="426" y="220" width="34" height="16" rx="3" fill="#1d5c46"/>
+  <rect x="476" y="226" width="34" height="10" rx="3" fill="#1d5c46"/>
+  <rect x="526" y="230" width="34" height="6" rx="3" fill="#1d5c46"/>
+  <rect x="576" y="228" width="34" height="8" rx="3" fill="#dc2626" opacity="0.75"/>
+  <rect x="626" y="234" width="34" height="2" rx="1" fill="#dc2626" opacity="0.5"/>
+  <text x="393" y="248" text-anchor="middle" class="muted">0</text>
+  <text x="443" y="248" text-anchor="middle" class="muted">±1</text>
+  <text x="493" y="248" text-anchor="middle" class="muted">±2-3</text>
+  <text x="543" y="248" text-anchor="middle" class="muted">±4-5</text>
+  <text x="593" y="248" text-anchor="middle" class="muted">&gt;5</text>
+  <text x="643" y="248" text-anchor="middle" class="muted">N/A</text>
+
+  <rect x="694" y="172" width="326" height="82" rx="9" class="card"/>
+  <text x="706" y="190" class="h3">DIFF TRANSITIONS (CLICK TO FILTER)</text>
+  <rect x="706" y="200" width="70" height="44" rx="6" class="card-alt"/>
+  <text x="716" y="222" font="700 17px Inter, sans-serif" fill="#15803d">3</text>
+  <text x="716" y="237" class="muted">Improved</text>
+  <rect x="784" y="200" width="70" height="44" rx="6" class="card-alt"/>
+  <text x="794" y="222" font="700 17px Inter, sans-serif" fill="#b91c1c">1</text>
+  <text x="794" y="237" class="muted">Regressed</text>
+  <rect x="862" y="200" width="70" height="44" rx="6" class="card-alt"/>
+  <text x="872" y="222" font="700 17px Inter, sans-serif" fill="#1d4ed8">2</text>
+  <text x="872" y="237" class="muted">Changed</text>
+  <rect x="940" y="200" width="70" height="44" rx="6" class="card-alt"/>
+  <text x="950" y="222" font="700 17px Inter, sans-serif" fill="#52665d">14</text>
+  <text x="950" y="237" class="muted">Unchanged</text>
+
+  <!-- Workspace: Left Sidebar -->
+  <rect x="20" y="266" width="236" height="336" rx="10" class="card"/>
+  <rect x="20" y="266" width="236" height="96" rx="10" class="card-alt"/>
+  <rect x="32" y="278" width="212" height="26" rx="5" class="ctrl"/>
+  <text x="42" y="295" class="muted">Search sample ID, actor, text...</text>
+  <rect x="32" y="312" width="38" height="20" rx="10" class="btn"/>
+  <text x="51" y="325" text-anchor="middle" class="btn-t">All</text>
+  <rect x="76" y="312" width="52" height="20" rx="10" class="ctrl"/>
+  <text x="102" y="325" text-anchor="middle" class="muted">Errors</text>
+  <rect x="134" y="312" width="58" height="20" rx="10" class="ctrl"/>
+  <text x="163" y="325" text-anchor="middle" class="muted">Improved</text>
+  <text x="32" y="352" class="text">20 samples shown</text>
+
+  <!-- Sidebar sample rows -->
+  <rect x="28" y="370" width="220" height="30" rx="6" class="pill-soft"/>
+  <circle cx="40" cy="385" r="4" fill="#15803d"/>
+  <text x="52" y="389" class="mono-b">case_014</text>
+  <text x="238" y="389" text-anchor="end" class="muted">exact +</text>
+
+  <circle cx="40" cy="417" r="4" fill="#dc2626"/>
+  <text x="52" y="421" class="mono">case_015</text>
+  <text x="238" y="421" text-anchor="end" class="muted">Δ+2</text>
+
+  <circle cx="40" cy="447" r="4" fill="#15803d"/>
+  <text x="52" y="451" class="mono">case_016</text>
+  <text x="238" y="451" text-anchor="end" class="muted">exact</text>
+
+  <circle cx="40" cy="477" r="4" fill="#dc2626"/>
+  <text x="52" y="481" class="mono">case_017</text>
+  <text x="238" y="481" text-anchor="end" class="muted">Δ-1 -</text>
+
+  <circle cx="40" cy="507" r="4" fill="#15803d"/>
+  <text x="52" y="511" class="mono">case_018</text>
+  <text x="238" y="511" text-anchor="end" class="muted">exact</text>
+
+  <text x="32" y="590" class="muted">/ search  ·  j/k nav  ·  e errors  ·  t theme</text>
+
+  <!-- Workspace: Main Sample Card -->
+  <rect x="272" y="266" width="748" height="336" rx="12" class="card"/>
+  <text x="292" y="292" class="h2">whowhen/hand_crafted/case_014 · repeat 1</text>
+  <rect x="292" y="300" width="32" height="17" rx="8.5" class="pill-ok"/>
+  <text x="308" y="312" text-anchor="middle" class="pill-ok-t">ok</text>
+  <rect x="330" y="300" width="52" height="17" rx="8.5" class="pill-ok"/>
+  <text x="356" y="312" text-anchor="middle" class="pill-ok-t">correct</text>
+  <rect x="388" y="300" width="64" height="17" rx="8.5" class="pill-ok"/>
+  <text x="420" y="312" text-anchor="middle" class="pill-ok-t">improved</text>
+  <rect x="898" y="278" width="102" height="22" rx="5" class="ctrl"/>
+  <text x="949" y="293" text-anchor="middle" class="muted">Jump to Gold</text>
+
+  <!-- Question box -->
+  <rect x="292" y="326" width="708" height="36" rx="5" class="card-alt"/>
+  <rect x="292" y="326" width="3" height="36" fill="#1d5c46"/>
+  <text x="304" y="348" class="text">Compute the total quarterly revenue across regions after filtering cancelled invoices.</text>
+
+  <!-- Gold vs Prediction columns -->
+  <rect x="292" y="372" width="348" height="86" rx="8" class="card-alt"/>
+  <rect x="292" y="372" width="348" height="3" fill="#f59e0b"/>
+  <text x="304" y="391" class="h3">GOLD ATTRIBUTION</text>
+  <text x="304" y="411" class="mono">Actor:    <tspan font-weight="700">DataAnalyst</tspan></text>
+  <text x="304" y="427" class="mono">Event ID: <tspan font-weight="700">2</tspan></text>
+  <text x="304" y="446" class="muted">Omitted status != "cancelled" filter before groupby.</text>
+
+  <rect x="652" y="372" width="348" height="86" rx="8" class="card-alt"/>
+  <rect x="652" y="372" width="348" height="3" fill="#86efac"/>
+  <text x="664" y="391" class="h3">PREDICTION AND DIAGNOSTIC</text>
+  <rect x="880" y="379" width="110" height="17" rx="8.5" class="pill-match"/>
+  <text x="935" y="391" text-anchor="middle" class="pill-match-t">step exact (Δ=0)</text>
+  <text x="664" y="411" class="mono">Actor:    <tspan font-weight="700">DataAnalyst</tspan>   (match)</text>
+  <text x="664" y="427" class="mono">Event ID: <tspan font-weight="700">2</tspan>   ·   1.4s</text>
+  <text x="664" y="446" class="muted">Dropped cancelled-row filter in aggregation step.</text>
+
+  <!-- Trajectory Minimap + Timeline -->
+  <text x="292" y="478" class="h3" fill="#1d5c46">▾ ORIGINAL TRAJECTORY (6 STEPS)</text>
+  <rect x="292" y="486" width="708" height="24" rx="5" class="card-alt"/>
+  <rect x="302" y="492" width="108" height="12" rx="3" fill="#d7e0da"/>
+  <rect x="416" y="492" width="108" height="12" rx="3" fill="#d7e0da"/>
+  <rect x="530" y="492" width="108" height="12" rx="3" fill="#14b8a6"/>
+  <rect x="644" y="492" width="108" height="12" rx="3" fill="#d7e0da"/>
+  <rect x="758" y="492" width="108" height="12" rx="3" fill="#d7e0da"/>
+  <rect x="872" y="492" width="108" height="12" rx="3" fill="#d7e0da"/>
+
+  <!-- Highlighted matched step -->
+  <rect x="292" y="518" width="708" height="68" rx="6" fill="#ebfaf7" stroke="#14b8a6"/>
+  <rect x="292" y="518" width="4" height="68" fill="#0f766e"/>
+  <circle cx="312" cy="534" r="4.5" fill="#0f766e"/>
+  <text x="324" y="538" class="mono-b">#2  2 · DataAnalyst</text>
+  <rect x="824" y="525" width="166" height="18" rx="9" class="pill-match"/>
+  <text x="907" y="537" text-anchor="middle" class="pill-match-t">Gold event / Predicted event</text>
+  <rect x="304" y="548" width="684" height="28" rx="4" class="codebox"/>
+  <text x="314" y="566" class="mono">df_sum = df.groupby("region")["amount"].sum()  # omitted cancelled-row filter</text>
 </svg>
