@@ -154,7 +154,7 @@ If you use EasyAttrib in your research, please cite it using [CITATION.cff](CITA
 @software{zhang2026easyattrib,
   author  = {Zhang, Shixuan},
   title   = {EasyAttrib: Failure attribution toolkit for multi-agent LLM systems},
-  version = {0.3.0},
+  version = {0.3.1},
   year    = {2026},
   url     = {https://github.com/zhangshixuan323-afk/EasyAttrib}
 }

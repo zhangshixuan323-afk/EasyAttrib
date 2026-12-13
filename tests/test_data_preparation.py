@@ -79,10 +79,18 @@ class DataPreparationTests(unittest.TestCase):
 
     def test_archive_download_and_test_only_selection(self):
         """Verify archive download and test only selection."""
+        tracer_body = json.dumps(
+            {
+                "question": "Q",
+                "history": [{"name": "A", "step": 0, "content": "action"}],
+                "mistake_agent": "A",
+                "mistake_step": 0,
+            }
+        ).encode()
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w") as z:
-            z.writestr("train/one.json", self.body)
-            z.writestr("test/one.json", self.body)
+            z.writestr("train/one.json", tracer_body)
+            z.writestr("test/one.json", tracer_body)
         data = buf.getvalue()
         asset = {
             "revision": "test",

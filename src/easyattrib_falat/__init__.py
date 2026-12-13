@@ -20,7 +20,11 @@ class Falat(EditableMethod):
     top_k: int = 3
     parse_retries: int = 2
     name: str = "falat"
-    version: str = "falat-paper-v1-reconstruction-2"
+    version: str = "falat-paper-v1-reconstruction-4"
+
+    def configuration(self):
+        """Return the serializable settings that identify this implementation."""
+        return {**super().configuration(), "parser_version": "falat-verified-v3"}
 
     def __post_init__(self):
         """Validate algorithm parameters."""
@@ -96,9 +100,36 @@ class Falat(EditableMethod):
             fallbacks.append(
                 {"stage": "pruning", "reason": "Unparsed summary; retained candidates"}
             )
+        verification_summary: dict[str, JSONValue] = {
+            "schema_version": 2,
+            "candidate_verification_completed": (
+                artifact["candidate_verification"].get("parse_error") is None
+            ),
+            "candidate_verification_has_criteria": bool(
+                artifact["candidate_verification"]
+                .get("selected", {})
+                .get("has_verification_criteria")
+            ),
+            "local_research_completed": (
+                artifact["local_research"].get("parse_error") is None
+            ),
+            "local_research_has_counterfactuals": bool(
+                artifact["local_research"]
+                .get("selected", {})
+                .get("has_counterfactual_tests")
+            ),
+            "fallback_stages": [
+                fb["stage"] for fb in fallbacks if isinstance(fb, dict)
+            ],
+            "used_fallback": bool(fallbacks),
+        }
         return Prediction(
             result.predicted_agent,
             case.events[index].id,
             result.reasoning,
-            details={"stages": artifact, "fallbacks": fallbacks},
+            details={
+                "stages": artifact,
+                "fallbacks": fallbacks,
+                "verification_summary": verification_summary,
+            },
         )

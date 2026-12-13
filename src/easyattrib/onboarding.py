@@ -75,14 +75,19 @@ def create_experiment(root, name, *, dataset=None, method=None, subset=None, lim
     }
     if dataset == "whowhen":
         source["subset"] = subset or "Hand-Crafted"
-    config = {
+    config: dict[str, object] = {
         "dataset": source,
         "method": method or "[Enter method name]",
-        "model": "./backbone.yaml",
-        "task": {"reveal_answer": False, "step_tolerance": 0},
-        "experiment": {"seed": 42, "repeats": 1, "retries": 2},
-        "output": f"./runs/{name}",
     }
+    if method != "random":
+        config["model"] = "./backbone.yaml"
+    config.update(
+        {
+            "task": {"reveal_answer": False, "step_tolerance": 0},
+            "experiment": {"seed": 42, "repeats": 1, "retries": 2},
+            "output": f"./runs/{name}",
+        }
+    )
     path = Path(root).resolve() / f"{name}.yaml"
     with path.open("x", encoding="utf-8") as stream:
         stream.write("# Replace [Enter ...] values; remove brackets and keep quotes.\n")

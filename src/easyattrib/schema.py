@@ -166,15 +166,24 @@ class Dataset:
     def subset(self, ids):
         """Select nonempty, unique sample IDs in the requested order."""
         ids = tuple(ids)
+        prefix = self.provenance.get("sample_id_prefix")
+        if prefix and self.name == "tracertraj":
+            ids = tuple(
+                prefix + i if isinstance(i, str) and i not in self.labels else i
+                for i in ids
+            )
         if not ids or len(set(ids)) != len(ids) or not set(ids) <= set(self.labels):
             raise ValueError("Subset IDs must be nonempty, unique and present")
         cases = {c.id: c for c in self.cases}
+        provenance = dict(self.provenance)
+        provenance.setdefault("source_sample_count", len(self.cases))
+        provenance["selected_sample_ids"] = list(ids)
         return Dataset(
             self.name,
             self.version,
             tuple(cases[i] for i in ids),
             {i: self.labels[i] for i in ids},
-            self.provenance,
+            provenance,
             self.actor_aliases,
         )
 

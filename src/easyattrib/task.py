@@ -132,11 +132,32 @@ def _score_repeats(dataset, task, rows, repeats, protocol_id):
     groups: list[list[dict]] = [[] for _ in range(repeats)]
     for row in rows:
         groups[row["repeat"]].append(row)
+    scores = []
+    for group in groups:
+        metrics = task.score(
+            dataset.cases, dataset.labels, group, dataset.actor_aliases
+        )
+        reported = fallbacks = with_evidence = 0
+        for row in group:
+            details = (row.get("prediction") or {}).get("details", {})
+            summary = details.get("verification_summary")
+            if not isinstance(summary, dict) or summary.get("schema_version") != 2:
+                continue
+            reported += 1
+            fallbacks += summary.get("used_fallback") is True
+            with_evidence += (
+                summary.get("candidate_verification_has_criteria") is True
+                and summary.get("local_research_has_counterfactuals") is True
+            )
+        if reported:
+            metrics["falat_verification"] = {
+                "reported_samples": reported,
+                "samples_with_fallback": fallbacks,
+                "samples_with_both_checks": with_evidence,
+            }
+        scores.append(metrics)
     return {
         "format_version": 1,
         "protocol_id": protocol_id,
-        "repeats": [
-            task.score(dataset.cases, dataset.labels, group, dataset.actor_aliases)
-            for group in groups
-        ],
+        "repeats": scores,
     }

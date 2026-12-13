@@ -17,7 +17,11 @@ class AFA(EditableMethod):
 
     parse_retries: int = 2
     name: str = "afa"
-    version: str = "afa-paper-reconstruction-2"
+    version: str = "afa-paper-reconstruction-3"
+
+    def configuration(self):
+        """Return the serializable settings that identify this implementation."""
+        return {**super().configuration(), "parser_version": "afa-markdown-v2"}
 
     def __post_init__(self):
         """Validate method settings."""
@@ -52,13 +56,23 @@ class AFA(EditableMethod):
     @staticmethod
     def _tracking(raw):
         summary = re.search(
-            r"Step summary:[ \t]*(.*?)(?=\n[ \t]*Positive information:)", raw, re.S
+            r"(?:\*\*|__)?\s*Step summary\s*(?:\*\*|__)?\s*:[ \t]*"
+            r"(?:\*\*|__)?[ \t]*(.*?)"
+            r"(?=\n[ \t]*(?:\*\*|__)?\s*Positive information\s*(?:\*\*|__)?\s*:)",
+            raw,
+            re.S | re.I,
         )
         if not summary or not summary[1].strip():
             raise ValueError("Missing step summary")
         result = {"summary": summary[1].strip()}
         for key in ("Positive", "Negative"):
-            match = re.search(key + r" information:\s*", raw)
+            match = re.search(
+                r"(?:\*\*|__)?\s*"
+                + key
+                + r" information\s*(?:\*\*|__)?\s*:\s*(?:\*\*|__)?\s*",
+                raw,
+                re.I,
+            )
             if not match:
                 raise ValueError(f"Missing {key} information")
             value, _ = json.JSONDecoder().raw_decode(raw[match.end() :])
@@ -71,19 +85,38 @@ class AFA(EditableMethod):
 
     @staticmethod
     def _plan(raw):
-        match = re.search(r"Plan:\s*(.*)", raw, re.S)
+        match = re.search(
+            r"(?:\*\*|__)?\s*Plan\s*(?:\*\*|__)?\s*:\s*(?:\*\*|__)?\s*(.*)",
+            raw,
+            re.S | re.I,
+        )
         if not match:
             raise ValueError("Missing Plan field")
         return match[1].strip()
 
     @staticmethod
     def _evaluation(raw):
-        match = re.search(
-            r"1\.\s*(Yes|No)\b\s*2\.\s*Explanation:\s*(.+)", raw, re.I | re.S
+        matches = list(
+            re.finditer(
+                r"(?:^|\n)\s*(?:\*\*|__|`)?\s*1\.\s*(?:\*\*|__|`)?\s*(Yes|No)\b"
+                r"(?:\s*(?:\*\*|__|`)?\s*[.!:;,-]?)*\s*"
+                r"(?:\*\*|__|`)?\s*2\.\s*(?:\*\*|__|`)?\s*Explanation\s*"
+                r"(?:\*\*|__|`)?\s*:\s*(?:(?:\*\*|__|`)\s*)*"
+                r"(.*?)(?=(?:\r?\n\s*(?:\*\*|__|`)?\s*1\.\s*(?:\*\*|__|`)?\s*"
+                r"(?:Yes|No)\b)|\Z)",
+                raw,
+                re.I | re.S,
+            )
         )
-        if not match:
+        if not matches:
             raise ValueError("Expected Yes/No and explanation")
-        return match[1].lower() == "yes", match[2].strip()
+        match = matches[-1]
+        explanation = re.sub(
+            r"^\s*(?:\*\*|__|`)+\s*|\s*(?:\*\*|__|`)+\s*$", "", match[2]
+        ).strip()
+        if not explanation:
+            raise ValueError("Expected nonempty explanation")
+        return match[1].lower() == "yes", explanation
 
     def predict(self, case, ctx):
         """Evaluate original steps without truncation or future-step access."""

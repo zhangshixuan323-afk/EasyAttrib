@@ -1,5 +1,14 @@
 # Release notes
 
+## 0.3.1
+
+This patch corrects candidate selection, reference-answer loading and test split
+handling. It also improves response parsing and reports FALAT verification coverage.
+See the [changelog](../CHANGELOG.md) for details.
+
+Use a fresh output directory when comparing results with the corrected methods.
+For an interrupted 0.3.0 run, resume with the original environment.
+
 ## 0.3.0
 
 - First public PyPI release (`pip install easyattrib`) with automated Trusted Publishing workflow (`.github/workflows/publish.yml`) and root MIT `LICENSE`.

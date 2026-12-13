@@ -13,13 +13,28 @@ from .storage import digest, file_hash
 class DatasetLoadError(ValueError):
     """Report invalid source records encountered while loading a dataset."""
 
-    def __init__(self, anomalies):
+    def __init__(self, anomalies, *, dataset_name=None):
         """Retain the source anomalies and summarize the loading failure."""
         self.anomalies = anomalies
+        self.dataset_name = dataset_name
+        preview_items = []
+        for item in anomalies[:3]:
+            where = item.get("source") or ""
+            if item.get("line") is not None:
+                where = f"{where}:{item['line']}" if where else f"line {item['line']}"
+            ident = item.get("id") or ""
+            loc = (
+                f"{where} ({ident})"
+                if where and ident
+                else (where or ident or "record")
+            )
+            preview_items.append(f"{loc}: {item.get('error', 'invalid record')}")
+        more = f" (+{len(anomalies) - 3} more)" if len(anomalies) > 3 else ""
+        summary = "; ".join(preview_items) + more
         super().__init__(
-            f"{len(anomalies)}"
-            " invalid records; inspect .anomalies or "
-            "explicitly use on_error='exclude'"
+            f"{len(anomalies)} invalid record(s): {summary}. "
+            "Inspect .anomalies or call the Python loader with on_error='exclude' "
+            "(CLI configs do not support dataset.on_error)."
         )
 
 
@@ -51,24 +66,90 @@ def _integer(value):
     return int(value)
 
 
-def _rows(path):
-    path = Path(path)
-    if path.suffix == ".parquet":
+_RELEASE_DIR = re.compile(r"agentracer-data-v\d+(?:\.\d+)*")
+
+
+def _tracertraj_split(relative):
+    """Use the closest explicit split marker, starting with the file name."""
+    for part in reversed(relative.lower().split("/")):
+        tokens = set(re.split(r"[._-]", part))
+        if tokens & {"train", "val", "valid", "validation", "dev"}:
+            return "non_test"
+        if "test" in tokens:
+            return "test"
+    return None
+
+
+def _iter_source_records(content, *, suffix, source):
+    """Yield (record_index, line_no, row, error) without aborting on bad JSONL."""
+    if suffix == ".parquet":
         try:
             import pyarrow.parquet as pq
         except ImportError:
             raise ImportError("Install pyarrow to read Parquet files") from None
-        yield from pq.read_table(path).to_pylist()
-    else:
-        text = path.read_text(encoding="utf-8-sig")
-        if path.suffix == ".jsonl":
-            yield from (json.loads(line) for line in text.splitlines() if line.strip())
-        else:
-            data = json.loads(text)
-            yield from data if isinstance(data, list) else [data]
+        table = (
+            pq.read_table(io.BytesIO(content))
+            if isinstance(content, (bytes, bytearray))
+            else pq.read_table(content)
+        )
+        for index, row in enumerate(table.to_pylist()):
+            yield index, None, row, None
+        return
+    with (
+        io.TextIOWrapper(io.BytesIO(content), encoding="utf-8-sig")
+        if isinstance(content, (bytes, bytearray))
+        else Path(content).open(encoding="utf-8-sig")
+    ) as stream:
+        yield from _json_records(stream, suffix, source)
+
+
+def _json_records(stream, suffix, source):
+    if suffix == ".jsonl":
+        record_index = 0
+        for line_no, raw_line in enumerate(stream, start=1):
+            if not raw_line.strip():
+                continue
+            try:
+                row = json.loads(raw_line)
+            except json.JSONDecodeError as exc:
+                yield (
+                    record_index,
+                    line_no,
+                    None,
+                    f"Invalid JSON at {source}:{line_no} (col {exc.colno}): {exc.msg}",
+                )
+            else:
+                yield record_index, line_no, row, None
+            record_index += 1
+        return
+    try:
+        data = json.load(stream)
+    except json.JSONDecodeError as exc:
+        yield (
+            0,
+            exc.lineno,
+            None,
+            f"Invalid JSON at {source}:{exc.lineno} (col {exc.colno}): {exc.msg}",
+        )
+        return
+    items = data if isinstance(data, list) else [data]
+    for index, row in enumerate(items):
+        yield index, None, row, None
+
+
+def _rows(path):
+    path = Path(path)
+    for _index, _line_no, row, error in _iter_source_records(
+        path, suffix=path.suffix.lower(), source=path.name
+    ):
+        if error is not None:
+            raise ValueError(error)
+        yield row
 
 
 def _flat(row, id, source, step_mode):
+    if not isinstance(row, dict):
+        raise ValueError(f"Record must be a JSON object, got {type(row).__name__}")
     history = row["history"]
     if not isinstance(history, list) or not history:
         raise ValueError("history must be a nonempty list")
@@ -78,12 +159,22 @@ def _flat(row, id, source, step_mode):
         )
     events = []
     for i, message in enumerate(history):
+        if not isinstance(message, dict):
+            raise ValueError(
+                f"History entry {i} must be an object, got {type(message).__name__}"
+            )
         actor = message.get("name") or message.get("role")
         if not isinstance(actor, str) or not actor:
             raise ValueError("Missing original actor name")
-        event_id = (
-            str(_integer(message.get("step", i))) if step_mode == "source" else str(i)
-        )
+        if step_mode == "source":
+            if "step" not in message or message["step"] is None:
+                raise ValueError(
+                    "Missing native history[*].step under step_mode='source'; "
+                    "pass step_mode='ordinal' only if this dataset uses ordinal steps"
+                )
+            event_id = str(_integer(message["step"]))
+        else:
+            event_id = str(i)
         role = message.get("role") or "assistant"
         # Named user-proxy/computer agents are distinct from ordinary user messages.
         attributable = actor.lower() not in {"human", "user", "system"}
@@ -106,6 +197,8 @@ def _flat(row, id, source, step_mode):
         raise ValueError("Missing attribution actor label")
     label = Label(actor.strip(), target, str(row.get("mistake_reason") or ""))
     answer = row.get("ground_truth")
+    if answer is None:
+        answer = row.get("groundtruth")
     return Case(
         id,
         tuple(events),
@@ -128,8 +221,12 @@ def _finish(name, cases, labels, provenance, anomalies, on_error, aliases=None):
     cases = valid
     labels = {case.id: labels[case.id] for case in cases}
     if anomalies and on_error == "raise":
-        raise DatasetLoadError(anomalies)
-    provenance.update(excluded=anomalies, selected_sample_ids=[c.id for c in cases])
+        raise DatasetLoadError(anomalies, dataset_name=name)
+    provenance.update(
+        excluded=anomalies,
+        source_sample_count=len(cases),
+        selected_sample_ids=[c.id for c in cases],
+    )
     return Dataset(
         name, digest(provenance), tuple(cases), labels, provenance, aliases or {}
     )
@@ -161,15 +258,82 @@ def load_tracertraj(path, *, on_error="raise", step_mode="source"):
     )
 
 
+def _select_tracertraj_dir_files(path, files):
+    """Select test files from a TracerTraj directory consistently with release ZIPs."""
+    skipped = []
+    data_files = []
+    test_files = []
+    other_files = []
+    non_test_split = []
+    for file in files:
+        relative = file.relative_to(path).as_posix()
+        if file.name.lower() == "manifest.json":
+            skipped.append(relative)
+            continue
+        data_files.append(file)
+        split = _tracertraj_split(relative)
+        if split == "test":
+            test_files.append(file)
+        else:
+            other_files.append(relative)
+            if split == "non_test":
+                non_test_split.append(relative)
+    if test_files:
+        return test_files, "test", sorted(skipped + other_files)
+    directory_split = _tracertraj_split(path.name)
+    if non_test_split or directory_split == "non_test":
+        raise ValueError(
+            "TracerTraj directory contains non-test split files without test files: "
+            + ", ".join(non_test_split[:5] or [path.name])
+            + ". Provide the release archive or a directory containing test files."
+        )
+    split = "test_directory" if directory_split == "test" else "explicit_directory"
+    return data_files, split, skipped
+
+
 def _load_flat(path, name, *, step_mode, on_error, source):
     if step_mode not in {"source", "ordinal"}:
         raise ValueError("step_mode must be source or ordinal")
     path = Path(path)
     cases, labels, anomalies, hashes = [], {}, [], {}
+    skipped_files = []
+    selected_split = "all"
+    release_name = ""
 
-    def consume(rows, relative):
-        for i, row in enumerate(rows):
-            id = relative.rsplit(".", 1)[0] + "/" + str(row.get("question_ID") or i)
+    def consume(records, relative):
+        stem = relative.rsplit(".", 1)[0]
+        for i, line_no, row, read_error in records:
+            if read_error is not None:
+                entry = {
+                    "id": f"{stem}/line-{line_no}"
+                    if line_no is not None
+                    else f"{stem}/{i}",
+                    "source": relative,
+                    "error": read_error,
+                }
+                if line_no is not None:
+                    entry["line"] = line_no
+                anomalies.append(entry)
+                continue
+            if not isinstance(row, dict):
+                where = (
+                    f"{relative}:{line_no}"
+                    if line_no is not None
+                    else f"{relative}#{i}"
+                )
+                entry = {
+                    "id": f"{stem}/{i}",
+                    "source": relative,
+                    "error": (
+                        f"Record must be a JSON object, got {type(row).__name__} "
+                        f"at {where}"
+                    ),
+                }
+                if line_no is not None:
+                    entry["line"] = line_no
+                anomalies.append(entry)
+                continue
+            id = stem + "/" + str(row.get("question_ID") or i)
             try:
                 case, label = _flat(row, id, relative, step_mode)
                 if id in labels:
@@ -177,56 +341,105 @@ def _load_flat(path, name, *, step_mode, on_error, source):
                 cases.append(case)
                 labels[id] = label
             except (ValueError, TypeError, KeyError) as exc:
-                anomalies.append({"id": id, "source": relative, "error": str(exc)})
+                entry = {"id": id, "source": relative, "error": str(exc)}
+                if line_no is not None:
+                    entry["line"] = line_no
+                anomalies.append(entry)
 
-    if path.suffix == ".zip":
+    if path.suffix.lower() == ".zip":
+        selected_split = "test" if name == "tracertraj" else "archive"
         with zipfile.ZipFile(path) as archive:
             hashes[path.name] = file_hash(path)
+            matched_members = 0
             for member in sorted(archive.namelist()):
-                if "test" not in member.lower() or not member.endswith(
-                    (".json", ".jsonl", ".parquet")
-                ):
+                if member.endswith("/"):
                     continue
+                lower = member.lower()
+                if not lower.endswith((".json", ".jsonl", ".parquet")):
+                    continue
+                if Path(lower).name == "manifest.json" or (
+                    name == "tracertraj" and _tracertraj_split(member) != "test"
+                ):
+                    skipped_files.append(member)
+                    continue
+                matched_members += 1
+                suffix = Path(member).suffix.lower()
                 content = archive.read(member)
-                if member.endswith(".parquet"):
-                    import pyarrow.parquet as pq
-
-                    rows = pq.read_table(io.BytesIO(content)).to_pylist()
-                elif member.endswith(".jsonl"):
-                    rows = [
-                        json.loads(line)
-                        for line in content.splitlines()
-                        if line.strip()
-                    ]
-                else:
-                    data = json.loads(content)
-                    rows = data if isinstance(data, list) else [data]
-                consume(rows, member)
+                consume(
+                    _iter_source_records(content, suffix=suffix, source=member),
+                    member,
+                )
+            if matched_members == 0:
+                kind = "test split" if name == "tracertraj" else "data"
+                raise ValueError(f"No {kind} files found in archive {path.name}")
     else:
-        files = (
-            sorted(
+        if path.is_dir():
+            files = sorted(
                 p
                 for p in path.rglob("*")
-                if p.suffix in {".json", ".jsonl", ".parquet"}
+                if p.suffix.lower() in {".json", ".jsonl", ".parquet"}
             )
-            if path.is_dir()
-            else [path]
-        )
+            if name == "tracertraj":
+                files, selected_split, skipped_files = _select_tracertraj_dir_files(
+                    path, files
+                )
+                dirname = path.resolve().name
+                if _RELEASE_DIR.fullmatch(dirname):
+                    release_name = dirname
+                elif (path / "MANIFEST.json").is_file():
+                    # A release root can be renamed after extraction.
+                    try:
+                        manifest = json.loads((path / "MANIFEST.json").read_bytes())
+                    except (UnicodeError, json.JSONDecodeError):
+                        manifest = {}
+                    release = (
+                        manifest.get("release") if isinstance(manifest, dict) else None
+                    )
+                    if isinstance(release, str) and _RELEASE_DIR.fullmatch(release):
+                        release_name = release
+            else:
+                selected_split = "directory"
+        else:
+            files = [path]
+            if name == "tracertraj":
+                selected_split = f"{_tracertraj_split(path.name) or 'explicit'}_file"
+            else:
+                selected_split = "explicit_file"
         for file in files:
             relative = file.relative_to(path).as_posix() if path.is_dir() else file.name
             hashes[relative] = file_hash(file)
-            consume(_rows(file), relative)
+            # Preserve published ZIP IDs when the user passes the release root.
+            if release_name:
+                relative = f"{release_name}/{relative}"
+            consume(
+                _iter_source_records(file, suffix=file.suffix.lower(), source=relative),
+                relative,
+            )
+    provenance = {
+        "adapter": f"{name}-1",
+        "source": source,
+        "files": hashes,
+        "step_mode": step_mode,
+        "step_numbering": (
+            "native_source_step" if step_mode == "source" else "zero_based_ordinal"
+        ),
+        "selected_split": selected_split,
+        "scope": "selected files; TracerTraj releases: test split only",
+    }
+    if skipped_files:
+        provenance["skipped_files"] = skipped_files
+    if name == "tracertraj" and cases:
+        # Accept older IDs saved from a directly opened extracted release.
+        release = cases[0].id.partition("/")[0]
+        if _RELEASE_DIR.fullmatch(release) and all(
+            c.id.startswith(release + "/") for c in cases
+        ):
+            provenance["sample_id_prefix"] = release + "/"
     return _finish(
         name,
         cases,
         labels,
-        {
-            "adapter": f"{name}-1",
-            "source": source,
-            "files": hashes,
-            "step_mode": step_mode,
-            "scope": "selected files; TracerTraj archives: test members only",
-        },
+        provenance,
         anomalies,
         on_error,
         {
@@ -262,27 +475,50 @@ def load_traceelephant(path, *, on_error="raise"):
             if not name.endswith("trace_metadata.json"):
                 continue
             id = name.rsplit("/", 1)[0]
-            meta_bytes = read(name)
-            metadata = json.loads(meta_bytes)
-            # Unlabelled/successful traces are outside the failed-trajectory task.
-            if metadata.get("mistake_step") in (None, "") or metadata.get(
-                "mistake_agent"
-            ) in (
-                None,
-                "",
-            ):
-                anomalies.append({"id": id, "error": "No single-error annotation"})
-                continue
             try:
+                meta_bytes = read(name)
+                metadata = json.loads(meta_bytes)
+                if not isinstance(metadata, dict):
+                    raise ValueError(
+                        "trace_metadata.json must be an object, "
+                        f"got {type(metadata).__name__}"
+                    )
+                # Unlabelled/successful traces are outside the failed-trajectory task.
+                if metadata.get("mistake_step") in (None, "") or metadata.get(
+                    "mistake_agent"
+                ) in (
+                    None,
+                    "",
+                ):
+                    anomalies.append(
+                        {
+                            "id": id,
+                            "source": name,
+                            "error": "No single-error annotation",
+                        }
+                    )
+                    continue
                 step_path = name.replace("trace_metadata.json", "step_records.json")
-                step_bytes = read(step_path)
+                try:
+                    step_bytes = read(step_path)
+                except (FileNotFoundError, KeyError):
+                    raise FileNotFoundError(
+                        f"Missing paired step_records.json for trace {id}: {step_path}"
+                    ) from None
                 raw = json.loads(step_bytes)
+                if not isinstance(raw, list) or not raw:
+                    raise ValueError("step_records.json must be a nonempty list")
                 if _multimodal(raw):
                     raise ValueError(
                         "Explicit non-text input; excluded from text-only protocol"
                     )
                 events = []
                 for i, step in enumerate(raw):
+                    if not isinstance(step, dict):
+                        raise ValueError(
+                            f"Step record {i} must be an object, "
+                            f"got {type(step).__name__}"
+                        )
                     event_id = str(_integer(step["step_id"]))
                     body = {
                         key: step.get(key) for key in ("input", "output", "tool_logs")
@@ -326,8 +562,14 @@ def load_traceelephant(path, *, on_error="raise"):
 
                 hashes[name] = hashlib.sha256(meta_bytes).hexdigest()
                 hashes[step_path] = hashlib.sha256(step_bytes).hexdigest()
-            except (ValueError, TypeError, KeyError) as exc:
-                anomalies.append({"id": id, "error": str(exc)})
+            except (
+                ValueError,
+                TypeError,
+                KeyError,
+                FileNotFoundError,
+                json.JSONDecodeError,
+            ) as exc:
+                anomalies.append({"id": id, "source": name, "error": str(exc)})
     finally:
         if archive:
             archive.close()

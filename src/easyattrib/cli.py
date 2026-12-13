@@ -263,6 +263,78 @@ def _run_payload(output: Path, before: set[Path], result: Any) -> dict[str, Any]
     }
 
 
+def _recovery_actions(output: str, status: dict[str, Any]) -> list[dict[str, Any]]:
+    counts = status.get("status_counts") or {}
+    model_failed = int(counts.get("model_failed", 0))
+    uncertain = int(counts.get("uncertain", 0))
+    unconfirmed = int(status.get("unconfirmed_requests", 0))
+    pending = int(status.get("pending_samples", 0))
+    completed_failures = {
+        key: int(counts[key])
+        for key in ("parse_failed", "invalid_prediction", "method_failed")
+        if counts.get(key)
+    }
+    actions: list[dict[str, Any]] = []
+    if pending > 0 and not (model_failed or uncertain or unconfirmed):
+        actions.append(
+            {
+                "kind": "resume_pending",
+                "makes_new_model_calls": True,
+                "command": f'easyattrib resume "{output}"',
+                "message": (
+                    "Continue pending samples (makes new model calls for "
+                    f'unstarted samples): easyattrib resume "{output}"'
+                ),
+            }
+        )
+    if model_failed > 0:
+        actions.append(
+            {
+                "kind": "retry_model_failed",
+                "makes_new_model_calls": True,
+                "command": f'easyattrib resume "{output}" --retry-failed',
+                "message": (
+                    "Retry transport/model failures (makes new model calls for failed "
+                    "requests; reuses completed responses): "
+                    f'easyattrib resume "{output}" --retry-failed'
+                ),
+            }
+        )
+    if uncertain > 0 or unconfirmed > 0:
+        actions.append(
+            {
+                "kind": "replay_uncertain",
+                "makes_new_model_calls": True,
+                "command": (
+                    f'easyattrib resume "{output}" --retry-failed --replay-uncertain'
+                ),
+                "message": (
+                    "Unconfirmed requests are not resent automatically. To resend them "
+                    "(makes new model calls; may incur duplicate charges): "
+                    f'easyattrib resume "{output}" --retry-failed --replay-uncertain'
+                ),
+            }
+        )
+    if completed_failures:
+        summary = ", ".join(f"{k}={v}" for k, v in completed_failures.items())
+        actions.append(
+            {
+                "kind": "completed_response_failure",
+                "makes_new_model_calls": False,
+                "command": f'easyattrib inspect "{output}" SAMPLE_ID --json',
+                "message": (
+                    f"Completed-response failures ({summary}) replay saved responses "
+                    "deterministically; --retry-failed will NOT make new model calls "
+                    "for them. Inspect raw replies with "
+                    f"'easyattrib inspect \"{output}\" SAMPLE_ID --json', or start a "
+                    "new run directory (--output) after adjusting prompt/model/seed "
+                    "(makes new model calls)."
+                ),
+            }
+        )
+    return actions
+
+
 def _finish_run(out: Output, command: str, payload: dict[str, Any]) -> int:
     state = payload["status"]["state"]
     code = EXIT_OK if state == "completed" else EXIT_ATTENTION
@@ -270,17 +342,14 @@ def _finish_run(out: Output, command: str, payload: dict[str, Any]) -> int:
     out.say()
     out.say(f"Run directory: {output}")
     if code == EXIT_ATTENTION:
+        actions = _recovery_actions(output, payload["status"])
+        payload["recovery"] = actions
         out.say(
             f"Run state: {state}. Some samples failed or have unconfirmed requests."
         )
         out.say(f'Inspect: easyattrib report "{output}"')
-        out.say(f'Retry failed samples: easyattrib resume "{output}" --retry-failed')
-        if payload["status"]["unconfirmed_requests"]:
-            out.say(
-                "Unconfirmed requests are not resent automatically. Add "
-                "--replay-uncertain to the retry command only if you accept "
-                "possible duplicate charges."
-            )
+        for action in actions:
+            out.say(action["message"])
     else:
         out.say(f'Next: easyattrib report "{output}" --out report.html')
     out.document(command, code, payload)
@@ -481,11 +550,32 @@ def cmd_doctor(args: argparse.Namespace, out: Output) -> int:
                 if ids is not None
                 else ("full" if limit is None else f"limit={limit}")
             )
-            add(
-                "dataset",
-                True,
-                f"{source.get('name') or source.get('entry')} ({selection})",
-            )
+            label = source.get("name") or source.get("entry")
+            if "path" in source:
+                raw_path = source["path"]
+                if not isinstance(raw_path, str) or not raw_path.strip():
+                    raise ValueError("dataset.path must be a nonempty path string")
+                data_path = (base / raw_path).resolve()
+                if not data_path.exists():
+                    raise FileNotFoundError(
+                        f"Local dataset path not found: {data_path}"
+                    )
+                _check_local_dataset_shape(source.get("name"), data_path)
+                scope = (
+                    f"local path exists and shape checked ({data_path}); "
+                    "full record validation runs during prepare/run"
+                )
+            elif "entry" in source:
+                scope = (
+                    "config syntax checked; custom dataset factory loads "
+                    "during prepare/run"
+                )
+            else:
+                scope = (
+                    "config syntax checked; automatic preparation runs "
+                    "during prepare/run"
+                )
+            add("dataset", True, f"{label} ({selection}; {scope})")
         except Exception as exc:
             add("dataset", False, str(exc))
         try:
@@ -1245,6 +1335,72 @@ def _category(exc: BaseException) -> tuple[int, str]:
     return EXIT_RUNTIME, "runtime"
 
 
+def _check_local_dataset_shape(name: str | None, data_path: Path) -> None:
+    """Check that a local built-in dataset path matches expected shapes."""
+    if name is None:
+        return
+    if name == "whowhen_pro":
+        if data_path.is_dir():
+            if not (
+                (data_path / "data/text.jsonl").is_file()
+                or (data_path / "text.jsonl").is_file()
+            ):
+                raise ValueError(
+                    "Who&When Pro directory lacks text.jsonl or data/text.jsonl: "
+                    f"{data_path}"
+                )
+        elif data_path.suffix.lower() not in {".jsonl", ".json"}:
+            raise ValueError(
+                "Who&When Pro expects a .jsonl/.json file or directory, "
+                f"got {data_path.name}"
+            )
+        return
+    if name == "traceelephant":
+        if data_path.is_dir():
+            if not any(data_path.rglob("trace_metadata.json")):
+                raise ValueError(
+                    "TraceElephant directory contains no trace_metadata.json files: "
+                    f"{data_path}"
+                )
+        elif data_path.suffix.lower() != ".zip":
+            raise ValueError(
+                "TraceElephant expects a .zip archive or extracted directory, "
+                f"got {data_path.name}"
+            )
+        return
+    if name in {"whowhen", "tracertraj"}:
+        if data_path.is_file():
+            if data_path.suffix.lower() not in {".json", ".jsonl", ".parquet", ".zip"}:
+                raise ValueError(
+                    f"{name} expects a .json, .jsonl, .parquet or .zip file, "
+                    f"got {data_path.name}"
+                )
+        elif data_path.is_dir():
+            files = [
+                p
+                for p in data_path.rglob("*")
+                if p.suffix.lower() in {".json", ".jsonl", ".parquet"}
+            ]
+            if not files:
+                raise ValueError(
+                    f"{name} directory contains no .json, .jsonl or .parquet files: "
+                    f"{data_path}"
+                )
+            if name == "tracertraj":
+                from .datasets import _select_tracertraj_dir_files
+
+                _select_tracertraj_dir_files(data_path, files)
+
+
+def _format_anomaly(item: dict[str, Any]) -> str:
+    where = item.get("source") or ""
+    if item.get("line") is not None:
+        where = f"{where}:{item['line']}" if where else f"line {item['line']}"
+    ident = item.get("id") or ""
+    loc = f"{where} ({ident})" if where and ident else (where or ident or "record")
+    return f"{loc}: {item.get('error', 'invalid record')}"
+
+
 def _report_error(
     out: Output,
     command: str,
@@ -1255,8 +1411,35 @@ def _report_error(
     show_traceback: bool,
     details: dict[str, Any] | None = None,
 ) -> int:
+    from .datasets import DatasetLoadError
+
     message = str(exc) or type(exc).__name__
     hint = _hint(message)
+    extra_details = dict(details or {})
+    anomaly_lines: list[str] = []
+    if isinstance(exc, DatasetLoadError):
+        anomalies = exc.anomalies
+        shown = anomalies[:5]
+        anomaly_lines = [_format_anomaly(item) for item in shown]
+        extra_details["total_anomalies"] = len(anomalies)
+        extra_details["anomalies"] = anomalies[:20]
+        has_parquet = any(
+            str(item.get("source", "")).lower().endswith(".parquet")
+            for item in anomalies
+        )
+        if exc.dataset_name == "whowhen" and has_parquet:
+            hint = (
+                "CLI configurations do not accept dataset.on_error. For Who&When, "
+                "use the pinned JSON release (automatic preparation or the Who&When "
+                "JSON directory); Parquet mirrors may contain inconsistent labels "
+                "that require cleaning or Python load_whowhen(..., on_error='exclude')."
+            )
+        else:
+            hint = (
+                "CLI configurations do not accept dataset.on_error. Fix or remove "
+                "the invalid records, use the supported release format, or inspect "
+                "them in Python with on_error='exclude'."
+            )
     errors = _error_console()
     if show_traceback and not isinstance(exc, (UsageError, CommandFailed)):
         errors.print(
@@ -1272,6 +1455,16 @@ def _report_error(
         highlight=False,
         soft_wrap=True,
     )
+    if anomaly_lines:
+        total = extra_details["total_anomalies"]
+        errors.print(
+            f"First invalid records ({len(anomaly_lines)} of {total}):",
+            markup=False,
+            highlight=False,
+            soft_wrap=True,
+        )
+        for line in anomaly_lines:
+            errors.print(f"  - {line}", markup=False, highlight=False, soft_wrap=True)
     if hint:
         errors.print(f"Hint: {hint}", markup=False, highlight=False, soft_wrap=True)
     out.document(
@@ -1284,7 +1477,7 @@ def _report_error(
                 "message": message,
                 "hint": hint,
             },
-            **(details or {}),
+            **extra_details,
         },
     )
     return code

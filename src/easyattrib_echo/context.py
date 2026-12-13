@@ -130,22 +130,47 @@ class Turn:
     content: str
     source_steps: list[int]
     attributable: bool
+    event_id: str | None = None
 
 
 def preprocess(history):
-    """Merge explicit tool/terminal entries into the preceding attributable turn.
+    """Merge non-attributable tool/terminal entries into the preceding turn.
 
     Distance uses merged turn positions. All reported steps retain their original
-    zero-based history positions; tool outputs never become candidate actions.
+    zero-based history positions. When messages declare ``attributable`` (from
+    EasyAttrib's Event contract), candidate eligibility follows ``Event.attributable``
+    directly so every dataset-allowed event remains reachable while non-attributable
+    observations and final answers remain in context without becoming candidates.
     """
     turns: list[Turn] = []
     for idx, message in enumerate(history):
         name = message.get_agent_name() or message.name or message.role or "unknown"
         role = message.role or ""
+        explicit = getattr(message, "attributable", None)
+        event_id = getattr(message, "event_id", None)
         terminal = (
             role.lower() in {"tool", "function"} or name.lower() in TERMINAL_NAMES
         )
-        if terminal and turns and turns[-1].attributable:
+        if explicit is not None:
+            if not explicit and terminal and turns and turns[-1].attributable:
+                turns[-1].content += (
+                    f"\n[Terminal output; original step {idx}; {name}]\n"
+                    f"{message.content}"
+                )
+                turns[-1].source_steps.append(idx)
+            else:
+                turns.append(
+                    Turn(
+                        idx,
+                        name,
+                        role,
+                        message.content,
+                        [idx],
+                        bool(explicit),
+                        event_id=event_id,
+                    )
+                )
+        elif terminal and turns and turns[-1].attributable:
             turns[
                 -1
             ].content += (
@@ -158,7 +183,17 @@ def preprocess(history):
                 and not terminal
                 and role.lower() not in {"user", "human", "system"}
             )
-            turns.append(Turn(idx, name, role, message.content, [idx], attributable))
+            turns.append(
+                Turn(
+                    idx,
+                    name,
+                    role,
+                    message.content,
+                    [idx],
+                    attributable,
+                    event_id=event_id,
+                )
+            )
     return turns
 
 
@@ -247,19 +282,44 @@ def prepare_context(sample, mode="appendix", with_reference=False):
             (t.content for t in turns if t.name.lower() == "human"),
             "Task is described in the execution trace.",
         )
-    final = next((t.content for t in reversed(turns) if t.attributable), "")
+    explicit_final = next(
+        (
+            t.content
+            for t in reversed(turns)
+            if t.event_id == "__final_answer__" and t.content.strip()
+        ),
+        None,
+    )
+    if explicit_final is not None:
+        final = explicit_final
+        final_policy = "explicit __final_answer__ non-attributable event"
+    else:
+        final = next((t.content for t in reversed(turns) if t.attributable), "")
+        final_policy = (
+            "last attributable merged turn; source dataset lacks a separate "
+            "final_answer field"
+        )
     reference = sample.ground_truth_answer if with_reference else None
     if with_reference and not reference:
         raise ValueError(
             "Reference-answer condition requested but the sample has no "
             "reference answer"
         )
+    has_explicit_attr = any(
+        getattr(message, "attributable", None) is not None for message in sample.history
+    )
     metadata = {
         "context_mode": mode,
         "original_steps": sample.total_steps,
         "merged_turns": len(turns),
         "rendered_chars": len(text),
         "attributable_original_steps": list(eligible),
+        "attributable_event_ids": [
+            t.event_id for t in turns if t.attributable and t.event_id is not None
+        ],
+        "eligibility_source": (
+            "event.attributable" if has_explicit_attr else "legacy_heuristic"
+        ),
         "original_index_map": {str(t.step): t.source_steps for t in turns},
         "all_original_steps_represented": sorted(
             i for t in turns for i in t.source_steps
@@ -267,10 +327,7 @@ def prepare_context(sample, mode="appendix", with_reference=False):
         == list(range(sample.total_steps)),
         "uses_reference_answer": with_reference,
         "uses_attribution_labels": False,
-        "final_answer_policy": (
-            "last attributable merged turn; source dataset lacks a separate "
-            "final_answer field"
-        ),
+        "final_answer_policy": final_policy,
     }
     return {
         "text": text,

@@ -5,6 +5,17 @@ For detailed upgrade and compatibility guidance, see [docs/release-notes.md](doc
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-13
+
+### Fixed
+- ECHO follows dataset attribution eligibility. Step-by-step and binary search exclude context-only events from their candidate sets.
+- Both Who&When subsets load reference answers for experiments with `reveal_answer` enabled.
+- The CLI checks local data paths, explains recovery by failure type and creates random experiments without requiring a backbone.
+- TracerTraj now recognizes explicit split markers and preserves the official archive's sample IDs when loading its extracted release root. Sample selections can also use older root-relative IDs.
+- Who&When Pro reports malformed nested records with their source line. JSONL loaders preserve Unicode line separators inside text fields.
+- All-at-once and A2P require a complete attribution in one response block and label context-only observations in mixed traces. Step-by-step records a parse failure when every eligible step has an unreadable reply.
+- FALAT validates verification criteria and counterfactual tests before reporting evidence for the selected step.
+
 ## [0.3.0] - 2026-12-11
 
 ### Added

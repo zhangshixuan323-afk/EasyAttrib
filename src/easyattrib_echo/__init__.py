@@ -27,7 +27,7 @@ class Echo(EditableMethod):
     temperatures: tuple = (0.3, 0.6, 0.9)
     top_p: float = 0.9
     name: str = "echo"
-    version: str = "echo-paper-v2-i4-2"
+    version: str = "echo-paper-v2-i4-3"
 
     def __post_init__(self):
         """Validate and normalize the configured fields after construction."""
@@ -88,6 +88,8 @@ class Echo(EditableMethod):
                 content=e.text,
                 role=e.role,
                 name=e.actor,
+                attributable=e.attributable,
+                event_id=e.id,
                 get_agent_name=lambda actor=e.actor: actor,
             )
             for e in case.events

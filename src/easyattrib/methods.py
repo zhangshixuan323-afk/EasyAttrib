@@ -19,17 +19,77 @@ def render(case, start=0, end=None, numbered=True):
     )
 
 
+_MD = r"(?:\*\*|__|`)"
+_HEADING = rf"^[ \t]*(?:[-*•][ \t]*|\d+\.[ \t]*)?{_MD}?[ \t]*"
+_FIELD_END = rf"[ \t]*{_MD}?[ \t]*:[ \t]*{_MD}?[ \t]*"
+_AGENT_RE = re.compile(
+    _HEADING + "Agent Name" + _FIELD_END + r"([^\r\n]*)", re.I | re.M
+)
+_STEP_RE = re.compile(
+    _HEADING
+    + "Step Number"
+    + _FIELD_END
+    + rf"(?:{_MD}[ \t]*)*(?:Step[ \t]+)?(\d+)[ \t]*{_MD}?\.?[ \t]*\r?$",
+    re.I | re.M,
+)
+_REASON_RE = re.compile(_HEADING + "Reason for Mistake" + _FIELD_END, re.I | re.M)
+_STEP_DECISION_RE = re.compile(
+    r"^\s*(?:\*\*|__|`)?\s*1\.\s*(?:\*\*|__|`)?\s*(yes|no)\b"
+    r"(?:\s*(?:\*\*|__|`)?\s*[.!:;,-]?)*",
+    re.I,
+)
+_STEP_REASON_RE = re.compile(
+    r"(?:\*\*|__|`)?\s*Reason\s*(?:\*\*|__|`)?\s*:\s*(?:\*\*|__|`)?\s*(.+)",
+    re.I | re.S,
+)
+
+
+def _strip_markdown(value):
+    return re.sub(r"^\s*(?:\*\*|__|`)+\s*|\s*(?:\*\*|__|`)+\s*$", "", value).strip()
+
+
 def parse_attribution(text, case):
-    """Parse an actor, trace step, and explanation from the model response."""
-    agent = re.search(r"(?:^|\n)\s*Agent Name:\s*([^\r\n]+)", text, re.I)
-    step = re.search(r"(?:^|\n)\s*Step Number:\s*(\d+)\s*(?:\r?\n|$)", text, re.I)
-    reason = re.search(r"Reason for Mistake:\s*(.+)", text, re.I | re.S)
-    if not agent or not step or not reason:
-        raise ParseError("Expected Agent Name, Step Number and Reason for Mistake")
-    index = int(step[1])
-    if not 0 <= index < len(case.events):
-        raise ParseError("Predicted step is outside the input trace")
-    return Prediction(agent[1].strip(), case.events[index].id, reason[1].strip())
+    """Parse an actor, trace step, and explanation from the model response.
+
+    Accepts standard and Markdown-formatted headings, rejects whitespace-only
+    reasons, and selects the final complete block when a response self-corrects.
+    """
+    agents = list(_AGENT_RE.finditer(text))
+    end = len(text)
+    for agent in reversed(agents):
+        block = text[agent.end() : end].lstrip()
+        end = agent.start()
+        name = _strip_markdown(agent[1])
+        step = _STEP_RE.match(block)
+        if not (name and step):
+            continue
+        remainder = block[step.end() :].lstrip()
+        reason = _REASON_RE.match(remainder)
+        if not reason:
+            continue
+        explanation = _strip_markdown(remainder[reason.end() :])
+        if explanation:
+            index = int(step[1])
+            if index >= len(case.events):
+                raise ParseError("Predicted step is outside the input trace")
+            return Prediction(name, case.events[index].id, explanation)
+    raise ParseError(
+        "Expected Agent Name, Step Number and Reason for Mistake in one complete block"
+    )
+
+
+def _candidate_trace(case, start=0, end=None, numbered=True):
+    end = len(case.events) if end is None else end
+    events = case.events[start:end]
+    if all(e.attributable for e in events):
+        return render(case, start, end, numbered)
+    lines = [
+        "Select a numbered step. Context-only observations are provided as evidence."
+    ]
+    for i, event in enumerate(events, start):
+        label = f"Step {i}" if event.attributable else "Context only (ineligible)"
+        lines.append(f"{label} - {event.actor}: {event.text}")
+    return "\n".join(lines)
 
 
 def messages(system, prompt):
@@ -125,7 +185,15 @@ class AllAtOnce(WhoWhenMethod):
     """Attribute a failure from one model request containing the full trace."""
 
     name: str = "all_at_once"
-    version: str = "whowhen-api-1bcbbd96-2"
+    version: str = "whowhen-api-1bcbbd96-4"
+
+    def format_trace(self, case, start=0, end=None, numbered=False):
+        """Distinguish eligible targets when the trace includes observations."""
+        return _candidate_trace(case, start, end, numbered)
+
+    def configuration(self):
+        """Return the serializable settings that identify this implementation."""
+        return {**super().configuration(), "parser_version": "structured-markdown-v3"}
 
     def default_prompts(self):
         """Return the default templates for each supported prompt slot."""
@@ -152,13 +220,17 @@ class StepByStep(WhoWhenMethod):
 
     unexpected_response: str = "continue"
     name: str = "step_by_step"
-    version: str = "whowhen-api-1bcbbd96-2"
+    version: str = "whowhen-api-1bcbbd96-4"
 
     def __post_init__(self):
         """Validate and normalize the configured fields after construction."""
         super().__post_init__()
         if self.unexpected_response not in {"continue", "error"}:
             raise ValueError("unexpected_response must be continue or error")
+
+    def configuration(self):
+        """Return the serializable settings that identify this implementation."""
+        return {**super().configuration(), "parser_version": "step-markdown-v3"}
 
     def default_prompts(self):
         """Return the default templates for each supported prompt slot."""
@@ -169,19 +241,24 @@ class StepByStep(WhoWhenMethod):
 
     def parse(self, text):
         """Decode a yes/no decision using the configured unexpected-response policy."""
-        value = text.lower().strip()
-        if value.startswith("1. yes"):
-            return True
-        if value.startswith("1. no"):
-            return False
+        match = _STEP_DECISION_RE.match(text)
+        if match:
+            return match.group(1).lower() == "yes"
         if self.unexpected_response == "error":
             raise ParseError("Step-by-step expects 1. Yes or 1. No")
+        # A standalone negative supports continuing. Early attribution still
+        # requires the numbered affirmative specified by the upstream protocol.
+        if re.fullmatch(r"no[.!]?", _strip_markdown(text), re.I):
+            return False
         return None
 
     def predict(self, case, ctx):
         """Attribute a failure using the visible case and execution context."""
         unexpected: list[JSONValue] = []
+        valid_decisions = 0
         for i, event in enumerate(case.events):
+            if not event.attributable:
+                continue
             request = self.build_messages(
                 case,
                 current_conversation_history=self.format_trace(
@@ -194,18 +271,41 @@ class StepByStep(WhoWhenMethod):
             answer = ctx.chat(request)
             decision = self.parse(answer)
             if decision is True:
+                valid_decisions += 1
+                reason_match = _STEP_REASON_RE.search(answer)
+                reason = (
+                    _strip_markdown(reason_match.group(1))
+                    if reason_match
+                    else answer.split("Reason:", 1)[-1].strip()
+                )
                 return Prediction(
                     event.actor,
                     event.id,
-                    answer.split("Reason:", 1)[-1].strip(),
-                    details={"unexpected_steps": unexpected},
+                    reason,
+                    details={
+                        "unexpected_steps": unexpected,
+                        "valid_decisions": valid_decisions,
+                        "unparsed_count": len(unexpected),
+                    },
                 )
-            if decision is None:
+            if decision is False:
+                valid_decisions += 1
+            else:
                 unexpected.append(i)
+        if unexpected and not valid_decisions:
+            raise ParseError(
+                f"All {len(unexpected)} step responses failed to parse"
+                " (no valid yes/no decisions)."
+            )
         return Prediction(
             status="abstained",
             reason="No decisive errors found.",
-            details={"unexpected_steps": unexpected},
+            details={
+                "unexpected_steps": unexpected,
+                "valid_decisions": valid_decisions,
+                "unparsed_count": len(unexpected),
+                "all_responses_unparsed": False,
+            },
         )
 
 
@@ -215,13 +315,17 @@ class BinarySearch(WhoWhenMethod):
 
     ambiguous_response: str = "random"
     name: str = "binary_search"
-    version: str = "whowhen-api-1bcbbd96-2"
+    version: str = "whowhen-api-1bcbbd96-3"
 
     def __post_init__(self):
         """Validate and normalize the configured fields after construction."""
         super().__post_init__()
         if self.ambiguous_response not in {"random", "error"}:
             raise ValueError("ambiguous_response must be random or error")
+
+    def configuration(self):
+        """Return the serializable settings that identify this implementation."""
+        return {**super().configuration(), "parser_version": "binary-conflict-aware-v2"}
 
     def default_prompts(self):
         """Return the default templates for each supported prompt slot."""
@@ -234,11 +338,20 @@ class BinarySearch(WhoWhenMethod):
         }
 
     def parse(self, answer, ctx):
-        """Decode the selected half and flag any random ambiguity resolution."""
+        """Decode the selected half and flag contradictory or ambiguous replies."""
         value = answer.lower()
-        if "upper half" in value:
+        has_upper = "upper half" in value
+        has_lower = "lower half" in value
+        if has_upper and has_lower:
+            if self.ambiguous_response == "error":
+                raise ParseError(
+                    "Binary search response mentions both upper half and lower half"
+                )
+            # Preserve pinned upstream upper-half precedence while flagging ambiguity.
+            return True, True
+        if has_upper:
             return True, False
-        if "lower half" in value:
+        if has_lower:
             return False, False
         if self.ambiguous_response == "error":
             raise ParseError("Binary search expects upper half or lower half")
@@ -246,39 +359,70 @@ class BinarySearch(WhoWhenMethod):
 
     def predict(self, case, ctx):
         """Attribute a failure using the visible case and execution context."""
-        start, end = 0, len(case.events) - 1
+        eligible = [i for i, e in enumerate(case.events) if e.attributable]
+        if not eligible:
+            return Prediction.abstain("No attributable events in trace.")
+        lo, hi = 0, len(eligible) - 1
         decisions: list[JSONValue] = []
-        while start < end:
-            middle = (start + end) // 2
+        ambiguous_count = both_halves_count = 0
+        while lo < hi:
+            mid = (lo + hi) // 2
+            start, middle, next_start, end = (
+                eligible[lo],
+                eligible[mid],
+                eligible[mid + 1],
+                eligible[hi],
+            )
+            segment = self.format_trace(case, start, end + 1)
+            trailing = [
+                e
+                for e in case.events[end + 1 :]
+                if not e.attributable and e.id == "__final_answer__"
+            ]
+            if trailing and hi == len(eligible) - 1:
+                segment = (
+                    segment
+                    + "\n\nFINAL OBSERVED ANSWER (not an attributable step):\n"
+                    + "\n".join(e.text for e in trailing)
+                )
             answer = ctx.chat(
                 self.build_messages(
                     case,
-                    chat_segment_content=self.format_trace(case, start, end + 1),
+                    chat_segment_content=segment,
                     range_description=f"from step {start} to step {end}",
                     upper_half_desc=f"from step {start} to step {middle}",
-                    lower_half_desc=f"from step {middle + 1} to step {end}",
+                    lower_half_desc=f"from step {next_start} to step {end}",
                 )
             )
             selected, ambiguous = self.parse(answer, ctx)
+            lowered = answer.lower()
+            both_halves = "upper half" in lowered and "lower half" in lowered
+            ambiguous_count += ambiguous
+            both_halves_count += both_halves
             decisions.append(
                 {
                     "start": start,
                     "end": end,
                     "response": answer,
                     "ambiguous": ambiguous,
+                    "both_halves_mentioned": both_halves,
                     "upper": selected,
                 }
             )
             if selected:
-                end = middle
+                hi = mid
             else:
-                start = middle + 1
-        event = case.events[start]
+                lo = mid + 1
+        event = case.events[eligible[lo]]
         return Prediction(
             event.actor,
             event.id,
             "Located by binary interval search.",
-            details={"decisions": decisions},
+            details={
+                "decisions": decisions,
+                "ambiguous_decisions": ambiguous_count,
+                "both_halves_decisions": both_halves_count,
+            },
         )
 
 
@@ -287,7 +431,11 @@ class A2P(EditableMethod):
     """Attribute failures with the abduct-act-predict reasoning scaffold."""
 
     name: str = "a2p"
-    version: str = "a2p-paper-v2-2"
+    version: str = "a2p-paper-v2-4"
+
+    def configuration(self):
+        """Return the serializable settings that identify this implementation."""
+        return {**super().configuration(), "parser_version": "structured-markdown-v3"}
 
     def default_prompts(self):
         """Return the default templates for each supported prompt slot."""
@@ -308,7 +456,7 @@ class A2P(EditableMethod):
 
     def format_trace(self, case):
         """Render the visible trace in the format expected by this method."""
-        return render(case)
+        return _candidate_trace(case)
 
     def build_messages(self, case):
         """Build model messages from the visible case and effective templates."""

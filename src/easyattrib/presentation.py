@@ -115,6 +115,16 @@ def show_result(result, state, report):
     show_status(state)
     for row in result.table():
         line("Repeat", row["repeat"] + 1)
+        if "falat_reported_samples" in row:
+            total = row["falat_reported_samples"]
+            line(
+                "FALAT samples with verification criteria and counterfactual tests",
+                f"{row['falat_samples_with_both_checks']}/{total}",
+            )
+            line(
+                "FALAT samples using fallback",
+                f"{row['falat_samples_with_fallback']}/{total}",
+            )
         for key, label in (
             ("agent_accuracy", "Agent accuracy"),
             ("step_accuracy", "Step accuracy"),

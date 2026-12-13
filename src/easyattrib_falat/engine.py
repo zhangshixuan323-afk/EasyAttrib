@@ -574,16 +574,29 @@ def parse_verification_selection(
     )
     if step is None or not 0 <= step < total_steps:
         return (None, f"bad selected step: {step!r}")
-    agent = _match_agent(
+    explicit_agent = _match_agent(
         selected.get("agent")
         or selected.get("predicted_agent")
         or selected.get("decisive_agent")
-        or selected.get("error_agent")
-        or step_to_agent.get(step),
+        or selected.get("error_agent"),
         available_agents,
     )
-    if not agent:
-        agent = step_to_agent.get(step, "")
+    reasoning = str(selected.get("reasoning") or selected.get("reason") or "").strip()
+    description = str(
+        selected.get("description") or selected.get("summary") or ""
+    ).strip()
+    missing_fields = []
+    if explicit_agent not in available_agents:
+        missing_fields.append("agent")
+    if not reasoning and not description:
+        missing_fields.append("reasoning")
+    if missing_fields:
+        return (
+            None,
+            "verification response missing required fields: "
+            + ", ".join(missing_fields),
+        )
+    agent = explicit_agent or step_to_agent.get(step, "")
     verified_candidates = []
     raw_verified = data.get("verified_candidates") or data.get("candidates") or []
     if isinstance(raw_verified, list):
@@ -625,6 +638,20 @@ def parse_verification_selection(
                     "raw": item,
                 }
             )
+    protocol_fields = {
+        "error_independence": selected.get("error_independence"),
+        "counterfactual_sufficiency": selected.get("counterfactual_sufficiency"),
+        "temporal_precedence": selected.get("temporal_precedence"),
+    }
+    has_verification_criteria = False
+    for evidence in [protocol_fields, *verified_candidates]:
+        criteria_values = [evidence.get(key) for key in protocol_fields]
+        if any(v is not None and type(v) is not bool for v in criteria_values):
+            return None, "verification criteria must be booleans"
+        if evidence.get("step", step) == step and all(
+            type(v) is bool for v in criteria_values
+        ):
+            has_verification_criteria = True
     return (
         {
             "step": step,
@@ -632,18 +659,11 @@ def parse_verification_selection(
             "failure_mode": str(
                 selected.get("failure_mode") or selected.get("mode") or "other"
             ),
-            "description": str(
-                selected.get("description") or selected.get("summary") or ""
-            ),
+            "description": description,
             "confidence": _safe_float(selected.get("confidence")),
-            "reasoning": str(selected.get("reasoning") or selected.get("reason") or ""),
-            "verification_protocol": {
-                "error_independence": selected.get("error_independence"),
-                "counterfactual_sufficiency": selected.get(
-                    "counterfactual_sufficiency"
-                ),
-                "temporal_precedence": selected.get("temporal_precedence"),
-            },
+            "reasoning": reasoning or description,
+            "verification_protocol": protocol_fields,
+            "has_verification_criteria": has_verification_criteria,
             "verified_candidates": verified_candidates,
             "raw": data,
         },
@@ -669,31 +689,62 @@ def parse_local_research_verdict(
     )
     if step is None or not 0 <= step < total_steps:
         return (None, f"bad decisive step: {step!r}")
-    agent = _match_agent(
+    explicit_agent = _match_agent(
         verdict.get("decisive_agent")
         or verdict.get("agent")
         or verdict.get("predicted_agent")
-        or verdict.get("error_agent")
-        or step_to_agent.get(step),
+        or verdict.get("error_agent"),
         available_agents,
     )
-    if not agent:
-        agent = step_to_agent.get(step, "")
+    reasoning = str(verdict.get("reasoning") or verdict.get("reason") or "").strip()
+    description = str(verdict.get("description") or "").strip()
+    missing_fields = []
+    if explicit_agent not in available_agents:
+        missing_fields.append("agent")
+    if not reasoning and not description:
+        missing_fields.append("reasoning")
+    if missing_fields:
+        return (
+            None,
+            "local research verdict missing required fields: "
+            + ", ".join(missing_fields),
+        )
+    agent = explicit_agent or step_to_agent.get(step, "")
+    counterfactual_tests = data.get("counterfactual_tests", [])
+    if not isinstance(counterfactual_tests, list):
+        return None, "counterfactual_tests must be a list"
+    tested_steps = set()
+    for test in counterfactual_tests:
+        if not isinstance(test, dict):
+            return None, "counterfactual test must be an object"
+        tested_step = _safe_int(test.get("step"))
+        if tested_step is None or not 0 <= tested_step < total_steps:
+            return None, "counterfactual test must reference a valid step"
+        reason = test.get("reasoning")
+        if (
+            type(test.get("passes")) is not bool
+            or not isinstance(reason, str)
+            or not reason.strip()
+        ):
+            return (
+                None,
+                "counterfactual test needs a boolean passes and nonempty reasoning",
+            )
+        tested_steps.add(tested_step)
     return (
         {
             "step": step,
             "agent": agent,
             "failure_mode": str(verdict.get("failure_mode") or "other"),
-            "description": str(verdict.get("description") or ""),
+            "description": description,
             "confidence": _safe_float(verdict.get("confidence")),
-            "reasoning": str(verdict.get("reasoning") or ""),
+            "reasoning": reasoning or description,
             "decision": str(verdict.get("decision") or ""),
             "local_candidates": data.get("candidates")
             if isinstance(data.get("candidates"), list)
             else [],
-            "counterfactual_tests": data.get("counterfactual_tests")
-            if isinstance(data.get("counterfactual_tests"), list)
-            else [],
+            "counterfactual_tests": counterfactual_tests,
+            "has_counterfactual_tests": step in tested_steps,
             "ranked_steps": data.get("ranked_steps")
             if isinstance(data.get("ranked_steps"), list)
             else [],
@@ -1346,7 +1397,12 @@ class FalatBaseline:
                 f"## Candidate Step {step} ({agent})\nRaw window step ids: [{raw_window_steps}]\nTyped transitions involving this candidate:\n{transitions}\nLinked M_lo low-level raw execution evidence:\n{chr(10).join(evidence_lines)}\nParsed low-level evidence entries:\n{low_entries}"  # noqa: E501
             )
         verification_context_block = "\n\n".join(context_blocks)
-        schema = '{"selected_candidate":{"step":<int>,"agent":"<name>","reasoning":"<explanation>"}}'  # noqa: E501
+        schema = (
+            '{"selected_candidate":{"step":<int>,"agent":"<name>",'
+            '"reasoning":"<explanation>","error_independence":<true|false>,'
+            '"counterfactual_sufficiency":<true|false>,'
+            '"temporal_precedence":<true|false>}}'
+        )
         return self.render_prompt(
             "verification",
             context_question=context["question"],

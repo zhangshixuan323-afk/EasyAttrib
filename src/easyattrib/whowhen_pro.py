@@ -15,7 +15,7 @@ from ._whowhen_pro.render import (
     smolagents,
 )
 from ._whowhen_pro.score import score
-from .datasets import _finish, _rows
+from .datasets import _finish, _iter_source_records
 from .schema import Case, Event, Label
 from .storage import file_hash
 
@@ -27,8 +27,13 @@ RENDERERS["magentic-one"] = magentic.render
 UPSTREAM = "2c0d925a224a0a207cdd9669ffed5db911d19abd"
 
 
-def _object(value):
-    return json.loads(value) if isinstance(value, str) else value
+def _field(row, key, expected):
+    value = row[key]
+    if isinstance(value, str):
+        value = json.loads(value)
+    if not isinstance(value, expected):
+        raise ValueError(f"{key} must be a JSON {expected.__name__}")
+    return value
 
 
 def convert(row, source):
@@ -36,7 +41,11 @@ def convert(row, source):
     framework = row["framework"]
     if framework not in RENDERERS or row.get("modality", "text") != "text":
         raise ValueError("Only the eight text frameworks are supported")
-    task, extras = _object(row["task"]), _object(row.get("extras") or {})
+    task = _field(row, "task", dict)
+    extras = _field(row, "extras", dict) if row.get("extras") is not None else {}
+    trajectory = _field(row, "trajectory", list)
+    if any(not isinstance(entry, dict) for entry in trajectory):
+        raise ValueError("trajectory entries must be JSON objects")
     if task.get("images") or task.get("video") or task.get("videos"):
         raise ValueError("Multimodal task content is outside the text subset")
     agents = [
@@ -45,7 +54,7 @@ def convert(row, source):
     rendered = RENDERERS[framework](
         {
             "task": {"query": task["query"]},
-            "trajectory": _object(row["trajectory"]),
+            "trajectory": trajectory,
             "agents": agents,
             "framework": framework,
             "benchmark": row["benchmark"],
@@ -94,7 +103,7 @@ def convert(row, source):
         str(task["query"]),
         context=context,
     )
-    gold = _object(row["ground_truth"])
+    gold = _field(row, "ground_truth", dict)
     accepted_steps = tuple(
         e.id
         for e in events
@@ -129,7 +138,36 @@ def load_whowhen_pro(path, *, on_error="raise"):
     labels = {}
     anomalies = []
     frameworks: Counter[str] = Counter()
-    for index, row in enumerate(_rows(path)):
+    for index, line_no, row, read_error in _iter_source_records(
+        path, suffix=path.suffix.lower(), source=path.name
+    ):
+        if read_error is not None:
+            entry = {
+                "id": f"line-{line_no}" if line_no is not None else str(index),
+                "source": path.name,
+                "error": read_error,
+            }
+            if line_no is not None:
+                entry["line"] = line_no
+            anomalies.append(entry)
+            continue
+        if not isinstance(row, dict):
+            where = (
+                f"{path.name}:{line_no}"
+                if line_no is not None
+                else f"{path.name}#{index}"
+            )
+            entry = {
+                "id": str(index),
+                "source": path.name,
+                "error": (
+                    f"Record must be a JSON object, got {type(row).__name__} at {where}"
+                ),
+            }
+            if line_no is not None:
+                entry["line"] = line_no
+            anomalies.append(entry)
+            continue
         try:
             case, label = convert(row, path.name)
             if case.id in labels:
@@ -137,8 +175,15 @@ def load_whowhen_pro(path, *, on_error="raise"):
             cases.append(case)
             labels[case.id] = label
             frameworks[row["framework"]] += 1
-        except (ValueError, TypeError, KeyError, IndexError) as exc:
-            anomalies.append({"id": str(row.get("id", index)), "error": str(exc)})
+        except (ValueError, TypeError, KeyError, IndexError, AttributeError) as exc:
+            entry = {
+                "id": str(row.get("id", index)),
+                "source": path.name,
+                "error": str(exc),
+            }
+            if line_no is not None:
+                entry["line"] = line_no
+            anomalies.append(entry)
     return _finish(
         "whowhen_pro",
         cases,

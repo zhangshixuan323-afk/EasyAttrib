@@ -3,7 +3,7 @@ message: "If you use EasyAttrib in your research, please cite it using these met
 type: software
 title: "EasyAttrib: Failure attribution toolkit for multi-agent LLM systems"
 abstract: "Failure attribution toolkit for multi-agent LLM systems — evaluate, customize, and inspect who failed and when."
-version: "0.3.0"
+version: "0.3.1"
 license: MIT
 repository-code: "https://github.com/zhangshixuan323-afk/EasyAttrib"
 url: "https://github.com/zhangshixuan323-afk/EasyAttrib"

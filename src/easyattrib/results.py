@@ -145,6 +145,10 @@ class Results:
                         )
                     },
                     "protocol_id": self.run["protocol_id"],
+                    **{
+                        f"falat_{key}": count
+                        for key, count in values.get("falat_verification", {}).items()
+                    },
                 }
             )
         return rows
@@ -269,7 +273,7 @@ def _latex_escape(value: Any) -> str:
 
 
 def _render_latex(rows: list[dict[str, Any]]) -> str:
-    keys = list(rows[0])
+    keys = list(dict.fromkeys(key for row in rows for key in row))
     if {"agent_accuracy_mean", "step_accuracy_mean", "joint_accuracy_mean"} <= set(
         keys
     ):
@@ -316,7 +320,7 @@ def _render_latex(rows: list[dict[str, Any]]) -> str:
             body.append(
                 " & ".join(
                     [
-                        *(_latex_escape(row[k]) for k in conds),
+                        *(_latex_escape(row.get(k, "")) for k in conds),
                         str(row["repeat_count"]),
                         str(row["n_per_repeat"]),
                         fmt_stat("agent_accuracy"),
@@ -369,7 +373,8 @@ def _render_latex(rows: list[dict[str, Any]]) -> str:
         headers = [_latex_escape(k) for k in keys]
         align = "l" * len(keys)
         body = [
-            " & ".join(_latex_escape(row[k]) for k in keys) + r" \\" for row in rows
+            " & ".join(_latex_escape(row.get(k, "")) for k in keys) + r" \\"
+            for row in rows
         ]
     lines = [
         "% Requires \\usepackage{booktabs}",
@@ -394,7 +399,7 @@ def export(rows: list[dict[str, Any]], path: str | Path) -> None:
     if not rows:
         raise ValueError("Report rows must not be empty")
     path.parent.mkdir(parents=True, exist_ok=True)
-    keys = list(rows[0])
+    keys = list(dict.fromkeys(key for row in rows for key in row))
     temporary = None
     try:
         with tempfile.NamedTemporaryFile(
@@ -418,7 +423,9 @@ def export(rows: list[dict[str, Any]], path: str | Path) -> None:
                     + " |\n"
                 )
                 for row in rows:
-                    f.write("| " + " | ".join(cell(row[k]) for k in keys) + " |\n")
+                    f.write(
+                        "| " + " | ".join(cell(row.get(k, "")) for k in keys) + " |\n"
+                    )
             elif suffix == ".tex":
                 f.write(_render_latex(rows))
             else:
