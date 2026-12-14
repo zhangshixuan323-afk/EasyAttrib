@@ -89,7 +89,10 @@ easyattrib report runs/demo --out reports/demo.html
 Open `reports/demo.html` in a browser. This uses synthetic data and a Mock model;
 the scores demonstrate the workflow, not real attribution quality.
 
-![EasyAttrib offline HTML error analysis report preview](docs/assets/report-preview.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/zhangshixuan323-afk/EasyAttrib/main/docs/assets/report-preview-dark.png">
+  <img src="https://raw.githubusercontent.com/zhangshixuan323-afk/EasyAttrib/main/docs/assets/report-preview-light.png" alt="EasyAttrib demo report showing two samples and the reference and predicted agents and steps for the first error">
+</picture>
 
 ## Run your first experiment
 
