@@ -1,4 +1,17 @@
-"""Self-contained CSS and interactive JavaScript for offline HTML reports."""
+"""Self-contained icons, CSS and JavaScript for offline HTML reports."""
+
+from base64 import b64encode
+from importlib.resources import files
+
+
+def _icon_uri(theme: str) -> str:
+    """Embed the packaged SVG so the HTML can travel on its own."""
+    svg = files("easyattrib").joinpath(f"icon-{theme}.svg").read_bytes()
+    return "data:image/svg+xml;base64," + b64encode(svg).decode("ascii")
+
+
+LIGHT_ICON = _icon_uri("light")
+DARK_ICON = _icon_uri("dark")
 
 REPORT_CSS = """\
 :root {
@@ -110,26 +123,22 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
 }
 .brand-logo {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: linear-gradient(135deg, #1d5c46, #0f766e);
-  color: #ffffff;
-  font-weight: 800;
-  font-size: 13px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  letter-spacing: -0.02em;
-  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
 }
+.brand-logo.dark, [data-theme="dark"] .brand-logo.light { display: none; }
+[data-theme="dark"] .brand-logo.dark { display: block; }
 .brand h1 {
   margin: 0;
-  font-size: 16.5px;
-  font-weight: 700;
-  letter-spacing: -0.015em;
+  font: 600 15px/1.3 var(--font-sans);
+  letter-spacing: 0;
+}
+.brand h1 strong {
+  font: 700 23px/1.2 Constantia, Georgia, serif;
+  margin-right: 6px;
 }
 .mode-pill {
   font-size: 11.5px;
@@ -321,7 +330,7 @@ input:focus, select:focus {
 /* Analytics Row */
 .analytics-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr));
   gap: 12px;
   margin-bottom: 14px;
 }

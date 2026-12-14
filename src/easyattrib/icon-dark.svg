@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 122 122" width="122" height="122" role="img" aria-label="EasyAttrib">
+  <path id="neck" fill="#F1F6F5" d="M30.96 79.01 C33.12 82.04 31.7 83.29 29.93 85.06 L25.7 89.29 L31.71 95.3 L35.94 91.07 C37.71 89.3 38.96 87.88 41.99 90.04 L43.54 84.53 L36.47 77.46 Z"/>
+  <path id="grip" fill="#F1F6F5" d="M23.75 86.65 Q25.52 84.88 27.29 86.65 L34.35 93.71 Q36.12 95.48 34.35 97.25 L19.02 113.87 A8.42 8.42 0 0 1 7.13 101.98 Z"/>
+  <path id="rim" fill="#F1F6F5" fill-rule="evenodd" d="M22 52a47 47 0 1 0 94 0a47 47 0 1 0 -94 0Z M30.5 52a38.5 38.5 0 1 0 77 0a38.5 38.5 0 1 0 -77 0Z"/>
+  <path id="reflection" fill="none" stroke="#608482" stroke-width="3.4" stroke-linecap="round" d="M39.6 36.17 A33.4 33.4 0 0 1 61.5 19.45"/>
+  <path id="correct" fill="none" stroke="#57D4A0" stroke-width="8.5" stroke-linecap="round" d="M43 52 H54 M75.2 44.3 Q77 43.3 79 41.5 L89 32"/>
+  <path id="error" fill="none" stroke="#FF7664" stroke-width="8.5" stroke-linecap="round" d="M75.2 59.7 Q77 60.7 79 62.5 L89 72"/>
+  <path id="step" fill="#FF7664" fill-rule="evenodd" d="M53.25 52a12.75 12.75 0 1 0 25.5 0a12.75 12.75 0 1 0 -25.5 0Z M59.4 52a6.6 6.6 0 1 0 13.2 0a6.6 6.6 0 1 0 -13.2 0Z"/>
+
+</svg>

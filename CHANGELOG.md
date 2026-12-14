@@ -5,6 +5,12 @@ For detailed upgrade and compatibility guidance, see [docs/release-notes.md](doc
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-14
+
+### Changed
+- The GitHub and PyPI project pages now use the EasyAttrib magnifying glass wordmark.
+- Single-run and comparison reports embed the hollow red ring icon in the header and browser tab. Both light and dark icons ship with the package.
+
 ## [0.3.1] - 2026-12-13
 
 ### Fixed

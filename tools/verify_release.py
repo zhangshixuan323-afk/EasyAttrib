@@ -26,7 +26,7 @@ def verify_wheel(wheel: Path, version: str) -> None:
             "easyattrib_afa",
         )
         for path in (ROOT / "src" / package).rglob("*")
-        if path.is_file() and path.suffix in {".py", ".json", ".typed", ".md"}
+        if path.is_file() and path.suffix in {".py", ".json", ".typed", ".md", ".svg"}
     }
     with zipfile.ZipFile(wheel) as archive:
         actual = {

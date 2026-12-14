@@ -393,6 +393,10 @@ class DoctorTyposAndExportsTests(unittest.TestCase):
         assert "Step Distance Distribution" in html
         assert "Trajectory minimap" in html
         assert 'id="theme-toggle"' in html
+        assert html.count('rel="icon" type="image/svg+xml"') == 2
+        assert html.count("data:image/svg+xml;base64,") == 4
+        assert '<img class="brand-logo light"' in html
+        assert '<img class="brand-logo dark"' in html
 
         # Full report with calls and diff analytics.
         code, _, _ = invoke(
@@ -406,6 +410,8 @@ class DoctorTyposAndExportsTests(unittest.TestCase):
         assert code == 0
         diff_html = (self.project / "diff-ui.html").read_text(encoding="utf-8")
         assert "Diff Transitions" in diff_html
+        assert '<img class="brand-logo light"' in diff_html
+        assert '<img class="brand-logo dark"' in diff_html
         assert "Call #1" in diff_html
         assert "assistant response" in diff_html
 

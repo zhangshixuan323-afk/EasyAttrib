@@ -1,11 +1,16 @@
-# EasyAttrib
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/zhangshixuan323-afk/EasyAttrib/main/docs/assets/easyattrib-dark.png">
+    <img src="https://raw.githubusercontent.com/zhangshixuan323-afk/EasyAttrib/main/docs/assets/easyattrib-light.png" alt="EasyAttrib" width="278">
+  </picture>
+</h1>
 
 [![Offline verification](https://github.com/zhangshixuan323-afk/EasyAttrib/actions/workflows/offline.yml/badge.svg)](https://github.com/zhangshixuan323-afk/EasyAttrib/actions/workflows/offline.yml)
 [![PyPI version](https://img.shields.io/pypi/v/easyattrib.svg)](https://pypi.org/project/easyattrib/)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-![EasyAttrib magnifying glass tracing a map and settling where the red and green paths meet](docs/assets/easyattrib-search.webp)
+![EasyAttrib magnifying glass tracing a map and settling where the red and green paths meet](https://raw.githubusercontent.com/zhangshixuan323-afk/EasyAttrib/main/docs/assets/easyattrib-search.webp)
 
 Find which agent caused a multi-agent task to fail, and at which step.
 EasyAttrib runs failure-attribution methods on recorded traces and saves
@@ -156,7 +161,7 @@ If you use EasyAttrib in your research, please cite it using [CITATION.cff](CITA
 @software{zhang2026easyattrib,
   author  = {Zhang, Shixuan},
   title   = {EasyAttrib: Failure attribution toolkit for multi-agent LLM systems},
-  version = {0.3.1},
+  version = {0.3.2},
   year    = {2026},
   url     = {https://github.com/zhangshixuan323-afk/EasyAttrib}
 }

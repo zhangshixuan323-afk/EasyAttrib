@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.3.2
+
+The new magnifying glass marks the point where a trace diverges. Run
+`easyattrib report` or `easyattrib diff` again to refresh an existing HTML report.
+The icons work offline. No changes to saved results or scoring are required.
+
 ## 0.3.1
 
 This patch corrects candidate selection, reference-answer loading and test split

@@ -9,7 +9,7 @@ from html import escape
 from pathlib import Path
 from typing import Any
 
-from ._html_assets import REPORT_CSS, REPORT_JS
+from ._html_assets import DARK_ICON, LIGHT_ICON, REPORT_CSS, REPORT_JS
 from .analysis import evaluation_identity
 from .storage import _load_dataset, digest, read_jsonl, run_lock
 from .task import SingleErrorTask
@@ -901,13 +901,17 @@ def save_html(
         document = (
             '<!doctype html><html lang="en" data-theme="light">'
             '<head><meta charset="utf-8">\n'
+            f'<link rel="icon" type="image/svg+xml" href="{LIGHT_ICON}">\n'
+            f'<link rel="icon" type="image/svg+xml" href="{DARK_ICON}" '
+            'media="(prefers-color-scheme: dark)">\n'
             '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
             f"<title>EasyAttrib · {_esc(dataset_name)} / {_esc(method_name)}</title>\n"
             f"<style>{REPORT_CSS}</style></head>\n<body>\n"
             '<header class="topbar"><div class="topbar-inner">'
             '<div class="brand">'
-            '<span class="brand-logo" aria-hidden="true">EA</span>'
-            "<h1>EasyAttrib Error Analysis</h1>"
+            f'<img class="brand-logo light" alt="" src="{LIGHT_ICON}">'
+            f'<img class="brand-logo dark" alt="" src="{DARK_ICON}">'
+            "<h1><strong>EasyAttrib</strong> Error Analysis</h1>"
             f'<span class="mode-pill">{mode_label}</span>'
             "</div>"
             '<div class="topbar-actions">'
