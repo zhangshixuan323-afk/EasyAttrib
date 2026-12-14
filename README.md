@@ -5,6 +5,8 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
+![EasyAttrib magnifying glass tracing a map and settling where the red and green paths meet](docs/assets/easyattrib-search.webp)
+
 Find which agent caused a multi-agent task to fail, and at which step.
 EasyAttrib runs failure-attribution methods on recorded traces and saves
 predictions, model call ledgers, evaluation metrics, and self-contained offline
