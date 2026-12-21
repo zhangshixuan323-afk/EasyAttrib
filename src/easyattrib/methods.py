@@ -489,7 +489,6 @@ _BUILTINS = {
 }
 _BUILTINS["echo"] = ("easyattrib_echo", "Echo")
 _BUILTINS["falat"] = ("easyattrib_falat", "Falat")
-_BUILTINS["afa"] = ("easyattrib_afa", "AFA")
 
 
 def _method_class(name):

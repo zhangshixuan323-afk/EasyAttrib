@@ -31,8 +31,8 @@ durable call recording. Historical local experiment outputs are not bundled.
 No dataset is included in the distributions. Users obtain data from its publisher
 and retain the applicable dataset licenses and revision records.
 
-FALAT and AFA paper reconstructions: see licenses/FALAT-NOTICE.txt and
-licenses/AFA-NOTICE.txt for provenance and reconstruction boundaries.
+FALAT paper reconstruction: see licenses/FALAT-NOTICE.txt for provenance
+and reconstruction boundaries.
 
 Who&When Pro text rendering/scoring provenance: licenses/WhoWhenPro-NOTICE.txt.
 

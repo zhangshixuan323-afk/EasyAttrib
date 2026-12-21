@@ -51,13 +51,12 @@ package-dir = {"" = "src"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["easyattrib", "easyattrib.*", "easyattrib_echo", "easyattrib_echo.*", "easyattrib_falat", "easyattrib_afa"]
+include = ["easyattrib", "easyattrib.*", "easyattrib_echo", "easyattrib_echo.*", "easyattrib_falat"]
 
 [tool.setuptools.package-data]
 easyattrib = ["whowhen_catalog.json", "py.typed", "templates/extension/*", "icon-*.svg"]
 easyattrib_echo = ["py.typed"]
 easyattrib_falat = ["py.typed"]
-easyattrib_afa = ["py.typed"]
 
 [tool.ruff]
 target-version = "py311"

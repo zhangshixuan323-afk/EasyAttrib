@@ -28,7 +28,6 @@ METHODS = (
     "a2p",
     "echo",
     "falat",
-    "afa",
 )
 NETWORK_GUARD = (
     "import socket\n"

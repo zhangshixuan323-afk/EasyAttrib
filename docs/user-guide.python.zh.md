@@ -234,7 +234,7 @@ prompt 文件的相对路径从实验 YAML 所在文件夹开始计算。其他�
 | --- | --- |
 | dataset.name | whowhen、tracertraj、traceelephant、whowhen_pro |
 | dataset.limit | full 或正整数，默认 full |
-| method.name | random、all_at_once、step_by_step、binary_search、a2p、echo、falat、afa |
+| method.name | random、all_at_once、step_by_step、binary_search、a2p、echo、falat |
 | task.reveal_answer | true / false，默认 false |
 | task.step_tolerance | 非负整数，默认 0 |
 | thinking | auto、enabled、disabled |

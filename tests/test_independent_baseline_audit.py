@@ -5,12 +5,11 @@ import unittest
 from types import SimpleNamespace
 
 import pytest
-from test_falat_afa import Capture, falat_responses
+from test_falat import Capture, falat_responses
 from test_whowhen_pro import record
 
 from easyattrib import Case, Event, get_method
 from easyattrib.whowhen_pro import convert
-from easyattrib_afa import AFA
 from easyattrib_falat.engine import FalatBaseline, _safe_int, parse_candidate_pruning
 
 
@@ -28,18 +27,6 @@ class IndependentAuditTests(unittest.TestCase):
         with pytest.raises(ValueError, match="caller configuration error") as error:
             get_method("falat").predict(case, ctx)
         assert type(error.value) is ValueError
-
-    def test_empty_and_multiline_summary(self):
-        """An empty summary is not the next field; multiline text is preserved."""
-        with pytest.raises(ValueError, match="summary"):
-            AFA._tracking(
-                "Step summary:\nPositive information: []\nNegative information: []"
-            )
-        result = AFA._tracking(
-            "Step summary: first\nsecond\n"
-            "Positive information: []\nNegative information: []"
-        )
-        assert result["summary"] == "first\nsecond"
 
     def test_step_parsing_never_truncates_fractional_values(self):
         """Invalid ordinal types cannot silently select another event."""

@@ -385,8 +385,7 @@ def export_baseline(method, destination, *, name=None) -> Path:
     from .methods import _builtin_name
 
     builtin = _builtin_name(method)
-    echo = builtin == "echo"
-    package_method = builtin in {"echo", "falat", "afa"}
+    package_method = builtin in {"echo", "falat"}
     if builtin is None:
         raise ValueError(
             "Export supports shipped baselines; distribute custom methods "
@@ -416,9 +415,7 @@ def export_baseline(method, destination, *, name=None) -> Path:
         (target / dest).write_text(text, encoding="utf-8")
     for path in license_paths:
         shutil.copyfile(path, target / path.name)
-    if echo:
-        shutil.copyfile(_license_path("ECHO-NOTICE.txt"), target / "ECHO-NOTICE.txt")
-    if builtin in {"falat", "afa"}:
+    if package_method:
         notice = builtin.upper() + "-NOTICE.txt"
         shutil.copyfile(_license_path(notice), target / notice)
     parameters = {

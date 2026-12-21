@@ -35,24 +35,24 @@ For detailed upgrade and compatibility guidance, see [docs/release-notes.md](doc
 - GitHub Actions PyPI/TestPyPI Trusted Publishing workflow (`.github/workflows/publish.yml`) and `[tool.pytest.ini_options]` configuration.
 
 ### Fixed
-- Fixed `easyattrib experiment new --method` rejecting `falat` and `afa` by deriving CLI choices dynamically from the built-in method and dataset registries.
+- Fixed `easyattrib experiment new --method` rejecting `falat` by deriving CLI choices dynamically from the built-in method and dataset registries.
 - Fixed outdated model example (`deepseek-flash` -> `deepseek-chat`) and platform-specific install wording in user guides, and replaced placeholder docstrings in `easyattrib_falat/engine.py`.
 
 ### Changed
 - Complete `pyproject.toml` packaging metadata (`license`, `authors`, `keywords`, `classifiers`, `project.urls`) and align Ruff `target-version` with Python 3.11+.
-- Include `mypy` in `dev` optional dependencies, add `py.typed` markers for `easyattrib_falat` and `easyattrib_afa`, and remove legacy empty `parquet` extra and `requirements-parquet.txt`.
+- Include `mypy` in `dev` optional dependencies, add a `py.typed` marker for `easyattrib_falat`, and remove legacy empty `parquet` extra and `requirements-parquet.txt`.
 - Expand CI static type checking (`mypy`) across the entire `src/` tree and resolve all 52 type errors.
 - Regenerate `docs/api-reference.md` with accurate relative source links, update `docs/user-guide.cli.zh.md` for cross-platform usage, clean internal references in `THIRD_PARTY_NOTICES.txt`, and enhance `README.md`.
 
 ## [0.2.5] - 2026-11-23
 
 ### Added
-- Bundled `falat` and `afa` paper reconstructions with shared configuration, prompt editing, source export, call accounting, and recovery interfaces.
+- Bundled the `falat` paper reconstruction with shared configuration, prompt editing, source export, call accounting, and recovery interfaces.
 - Added pinned Who&When Pro text release support (`whowhen_pro`, 6,257 cases across eight frameworks) with checksum-verified preparation, native coordinates, and per-axis accepted labels.
 - Added nearest-accepted-event distance scoring and HTML report highlighting for multi-label alternatives.
 
 ### Fixed
-- Fixed AFA empty/multiline summaries, FALAT fractional step parsing, fallback history mutation, incidental candidate references, and final-answer retention.
+- Fixed FALAT fractional step parsing, fallback history mutation, incidental candidate references, and final-answer retention.
 - Fixed dotenv working-directory test portability on Windows Python 3.13.
 
 ## [0.2.4] - 2026-11-17

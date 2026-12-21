@@ -19,8 +19,8 @@ HTML reports.
 
 ## Key capabilities
 
-- **Eight built-in baselines**: `random`, `all_at_once`, `step_by_step`,
-  `binary_search`, `a2p`, `echo`, `falat`, and `afa`.
+- **Seven built-in baselines**: `random`, `all_at_once`, `step_by_step`,
+  `binary_search`, `a2p`, `echo`, and `falat`.
 - **Four benchmark adapters**: `whowhen`, `tracertraj`, `traceelephant`, and
   `whowhen_pro` (official text subset, 6,257 cases across eight frameworks).
 - **Auditable, resumable runs**: durable JSONL call/prediction ledgers,
@@ -40,7 +40,7 @@ HTML reports.
 pip install easyattrib
 ```
 
-All eight baselines are included. Datasets are downloaded and verified separately on first use.
+All seven baselines are included. Datasets are downloaded and verified separately on first use.
 
 ### Install from source
 
@@ -122,21 +122,21 @@ and fill `EASYATTRIB_API_KEY`. CLI and Python load it automatically. Keep `.env`
 
 | Component | Built-in configuration names |
 | --- | --- |
-| Methods | `random`, `all_at_once`, `step_by_step`, `binary_search`, `a2p`, `echo`, `falat`, `afa` |
+| Methods | `random`, `all_at_once`, `step_by_step`, `binary_search`, `a2p`, `echo`, `falat` |
 | Datasets | `whowhen`, `tracertraj`, `traceelephant`, `whowhen_pro` |
 
 Who&When Pro supports the official text subset (6,257 cases, eight frameworks).
 Its alternative accepted labels and native coordinates are preserved; metrics
 use EasyAttrib's Who/When protocol. See [dataset scope and metrics](docs/whowhen-pro.md).
-AFA and FALAT are paper reconstructions with full input text and the standard
-toolkit interfaces; see [method behavior](docs/baselines-falat-afa.md).
+FALAT is a paper reconstruction with full input text and the standard
+toolkit interfaces; see [method behavior](docs/baselines-falat.md).
 
 Choose dataset, method, and model independently in each experiment configuration.
 Compare methods on the same samples and evaluation settings. Preserve the original
 environment when resuming older experiments. See [CHANGELOG.md](CHANGELOG.md) and
 [release notes](docs/release-notes.md) for upgrade advice.
 
-## Who&When Pro with FALAT or AFA
+## Who&When Pro with FALAT
 
 Inside your initialized project, using your configured `backbone.yaml`:
 
@@ -146,7 +146,7 @@ easyattrib prepare -c pro-falat.yaml
 easyattrib run -c pro-falat.yaml --resume auto
 ```
 
-Use `--method afa` for AFA. The generated configuration selects 20 samples;
+The generated configuration selects 20 samples;
 set `dataset.limit: full` to evaluate the entire text subset.
 
 ## Contributing

@@ -303,19 +303,7 @@ class MockModel:
         """Execute a model request and return its response and usage metadata."""
         text = messages[-1]["content"]
         system = messages[0]["content"]
-        if "performing progress tracking" in text:
-            answer = (
-                "Step summary: Offline observation\nPositive information: []"
-                "\nNegative information: []"
-            )
-        elif (
-            "extract the plan proposed" in text
-            or "planning the remaining steps" in text
-        ):
-            answer = "Plan: Verify the result."
-        elif "======= Subsequent Planning =======" in text:
-            answer = "1. Yes\n2. Explanation: Offline simulated decision."
-        elif "# AGENT'S FINAL ANSWER (WRONG)" in text:
+        if "# AGENT'S FINAL ANSWER (WRONG)" in text:
             answer = "===QUESTION_ANALYSIS===\nOffline task prior."
         elif any(
             marker in text

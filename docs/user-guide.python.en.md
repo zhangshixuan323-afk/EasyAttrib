@@ -237,7 +237,7 @@ Field choices:
 | --- | --- |
 | dataset.name | whowhen, tracertraj, traceelephant, whowhen_pro |
 | dataset.limit | full or a positive integer; default full |
-| method.name | random, all_at_once, step_by_step, binary_search, a2p, echo, falat, afa |
+| method.name | random, all_at_once, step_by_step, binary_search, a2p, echo, falat |
 | task.reveal_answer | true / false; default false |
 | task.step_tolerance | Nonnegative integer; default 0 |
 | thinking | auto, enabled, disabled |

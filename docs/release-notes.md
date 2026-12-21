@@ -23,11 +23,11 @@ For an interrupted 0.3.0 run, resume with the original environment.
 - Add `HF_ENDPOINT`, `HF_TOKEN`, and `EASYATTRIB_CACHE_DIR` support with transient download retries in dataset preparation, plus redacted HTTP error summaries, `Retry-After` + jittered backoff on HTTP 429, and early `/chat/completions` URL validation.
 - Redesign offline HTML reports into a self-contained Error Analysis Workbench with KPI cards and diff deltas, inline SVG attribution breakdown and step-distance histogram, sticky sidebar sample navigator, clickable trajectory minimap with `+/-2` focus filter, structured Gold vs. Predicted comparison, grouped prompt/response call inspector, dark/light theme toggle, and keyboard navigation (`/` / `j` / `k` / `e` / `t`).
 - Add live ETA (`TimeRemainingColumn`), `"Did you mean?"` typo suggestions, compact HTML report filters (`--errors-only`, `--limit`, `--no-calls`), and LaTeX `booktabs` (`.tex`) exports.
-- Fix `easyattrib experiment new --method` rejecting `falat` and `afa`, expand `mypy` checks across `src/`, and add open-source community docs (`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CITATION.cff`, `CHANGELOG.md`).
+- Fix `easyattrib experiment new --method` rejecting `falat`, expand `mypy` checks across `src/`, and add open-source community docs (`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CITATION.cff`, `CHANGELOG.md`).
 
 ## 0.2.5
 
-- Bundle AFA and FALAT with the existing Python/CLI configuration, prompt editing,
+- Bundle FALAT with the existing Python/CLI configuration, prompt editing,
   source export, call accounting and recovery interfaces.
 - Keep full input text and algorithm-native summaries; preserve documented FALAT
   parsing fallbacks without inventing dependencies or verification results.
@@ -36,7 +36,7 @@ For an interrupted 0.3.0 run, resume with the original environment.
 - Support per-axis accepted labels, nearest-accepted-event distances and HTML
   highlighting. Metrics retain EasyAttrib's micro Who/When protocol, not the
   official framework-macro/error-mode leaderboard.
-- Fix AFA empty/multiline summaries, FALAT fractional step parsing, fallback
+- Fix FALAT fractional step parsing, fallback
   history mutation and incidental candidate references, and final-answer retention.
 - Independent audit: 172 offline tests and 64 framework/method compatibility
   checks passed, with wheel installation and export verification.

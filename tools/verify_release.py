@@ -23,7 +23,6 @@ def verify_wheel(wheel: Path, version: str) -> None:
             "easyattrib",
             "easyattrib_echo",
             "easyattrib_falat",
-            "easyattrib_afa",
         )
         for path in (ROOT / "src" / package).rglob("*")
         if path.is_file() and path.suffix in {".py", ".json", ".typed", ".md", ".svg"}
@@ -32,14 +31,7 @@ def verify_wheel(wheel: Path, version: str) -> None:
         actual = {
             name
             for name in archive.namelist()
-            if name.startswith(
-                (
-                    "easyattrib/",
-                    "easyattrib_echo/",
-                    "easyattrib_falat/",
-                    "easyattrib_afa/",
-                )
-            )
+            if name.startswith(("easyattrib/", "easyattrib_"))
             and not name.endswith("/")
         }
         if actual != set(expected):

@@ -1,4 +1,4 @@
-"""Contract, recovery and paper-boundary checks for FALAT and AFA."""
+"""Contract, recovery and paper-boundary checks for FALAT."""
 
 import json
 import random
@@ -6,8 +6,6 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-
-import pytest
 
 from easyattrib import (
     Case,
@@ -22,7 +20,7 @@ from easyattrib import (
     load_method,
 )
 from easyattrib.configuration import configure_method
-from easyattrib.models import ModelError, ParseError
+from easyattrib.models import ModelError
 from easyattrib_falat.engine import parse_candidate_pruning, parse_dependency_edges
 
 
@@ -39,11 +37,6 @@ class Capture:
         """Handle chat."""
         self.requests.append(messages)
         return next(self.responses)
-
-
-TRACK = "Step summary: observed\nPositive information: []\nNegative information: []"
-NO = "1. No\n2. Explanation: no decisive error"
-YES = "1. Yes\n2. Explanation: decisive error"
 
 
 def falat_responses():
@@ -84,38 +77,6 @@ class BaselineTests(unittest.TestCase):
             ),
             question="Task",
         )
-
-    def test_afa_prefix_and_abstention(self):
-        """Handle test afa prefix and abstention."""
-        method = get_method("afa", parse_retries=0)
-        ctx = Capture([TRACK, "Plan: next", YES])
-        prediction = method.predict(self.case, ctx)
-        assert prediction.event_id == "1.0"
-        assert all("FUTURE_ONLY" not in str(r) for r in ctx.requests)
-        assert self.case.events[0].text in ctx.requests[0][0]["content"]
-        result = method.predict(
-            self.case, Capture([TRACK, "Plan: next", NO, TRACK, "Plan: next", NO])
-        )
-        assert result.status == "abstained"
-        assert len(result.details["decisions"]) == 2
-        with pytest.raises(ParseError):
-            method.predict(self.case, Capture([TRACK, "Plan: next", "broken"]))
-
-    def test_afa_unbounded_memory(self):
-        """Handle test afa unbounded memory."""
-        case = Case("long", tuple(Event(str(i), "A", str(i)) for i in range(28)))
-        responses = []
-        for i in range(28):
-            responses += [
-                TRACK.replace("observed", f"MEMORY_{i}_" + "z" * 900),
-                "Plan: " + "p" * 900,
-                NO,
-            ]
-        ctx = Capture(responses)
-        get_method("afa").predict(case, ctx)
-        assert "MEMORY_0_" in ctx.requests[-1][0]["content"]
-        assert "[Pair 0]" in ctx.requests[-2][0]["content"]
-        assert "p" * 900 in ctx.requests[-2][0]["content"]
 
     def test_falat_full_pipeline_and_fallback(self):
         """Handle test falat full pipeline and fallback."""
@@ -170,62 +131,52 @@ class BaselineTests(unittest.TestCase):
 
     def test_export_and_configuration(self):
         """Handle test export and configuration."""
-        for name, responses in [
-            ("afa", [TRACK, "Plan: next", YES]),
-            ("falat", falat_responses()),
-        ]:
-            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
-                method = configure_method(
-                    {"name": name, "parameters": {"parse_retries": 0}},
-                    base_dir=directory,
-                )
-                info = list_options("method", method=name, display=False)
-                assert info["prompts"]["slots"]
-                exported = load_method(
-                    str(export_baseline(method, Path(directory) / "method")) + ":Method"
-                )
-                left, right = Capture(responses), Capture(responses)
-                assert method.predict(self.case, left) == exported.predict(
-                    self.case, right
-                )
-                assert left.requests == right.requests
-                slot = next(iter(method.default_prompts()))
-                changed = method.with_overrides(
-                    prompts={slot: "CUSTOM " + method.default_prompts()[slot]}
-                )
-                assert (
-                    method.configuration()["prompt_hash"]
-                    != changed.configuration()["prompt_hash"]
-                )
+        responses = falat_responses()
+        with tempfile.TemporaryDirectory() as directory:
+            method = configure_method(
+                {"name": "falat", "parameters": {"parse_retries": 0}},
+                base_dir=directory,
+            )
+            info = list_options("method", method="falat", display=False)
+            assert info["prompts"]["slots"]
+            exported = load_method(
+                str(export_baseline(method, Path(directory) / "method")) + ":Method"
+            )
+            left, right = Capture(responses), Capture(responses)
+            assert method.predict(self.case, left) == exported.predict(self.case, right)
+            assert left.requests == right.requests
+            slot = next(iter(method.default_prompts()))
+            changed = method.with_overrides(
+                prompts={slot: "CUSTOM " + method.default_prompts()[slot]}
+            )
+            assert (
+                method.configuration()["prompt_hash"]
+                != changed.configuration()["prompt_hash"]
+            )
 
     def test_saved_call_replay(self):
         """Handle test saved call replay."""
         dataset = Dataset("tiny", "1", (self.case,), {"case": Label("A", "1.0")})
-        for name, responses in [
-            ("afa", [TRACK, "Plan: next", YES]),
-            ("falat", falat_responses()),
-        ]:
-            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
-                model = ScriptedModel(responses)
-                exp = Experiment(dataset, get_method(name), model)
-                original = model.complete
+        responses = falat_responses()
+        with tempfile.TemporaryDirectory() as directory:
+            model = ScriptedModel(responses)
+            exp = Experiment(dataset, get_method("falat"), model)
+            original = model.complete
 
-                def interrupt(messages, model=model, original=original, **parameters):
-                    if model.index == 1:
-                        raise ModelError("Interrupted offline call")
-                    return original(messages, **parameters)
+            def interrupt(messages, **parameters):
+                if model.index == 1:
+                    raise ModelError("Interrupted offline call")
+                return original(messages, **parameters)
 
-                with patch.object(model, "complete", side_effect=interrupt):
-                    exp.run(Path(directory) / "run", progress=False)
-                assert model.index == 1
-                exp.resume(retry_failed=True, progress=False)
-                assert model.index == len(responses)
-                lines = (
-                    (Path(directory) / "run" / "predictions.jsonl")
-                    .read_text()
-                    .splitlines()
-                )
-                assert json.loads(lines[-1])["status"] == "ok"
+            with patch.object(model, "complete", side_effect=interrupt):
+                exp.run(Path(directory) / "run", progress=False)
+            assert model.index == 1
+            exp.resume(retry_failed=True, progress=False)
+            assert model.index == len(responses)
+            lines = (
+                (Path(directory) / "run" / "predictions.jsonl").read_text().splitlines()
+            )
+            assert json.loads(lines[-1])["status"] == "ok"
 
 
 if __name__ == "__main__":

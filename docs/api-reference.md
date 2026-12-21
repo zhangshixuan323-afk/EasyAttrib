@@ -1455,7 +1455,7 @@ There are no user tiers. task.profile and dataset.on_error were removed; task.st
 
 | 字段 / Field | 默认 / Default | 可选值 / Choices | 说明 / Meaning |
 | --- | --- | --- | --- |
-| `name` | `None` | ['random', 'all_at_once', 'step_by_step', 'binary_search', 'a2p', 'echo', 'falat', 'afa'] | Select name or entry, not both. |
+| `name` | `None` | ['random', 'all_at_once', 'step_by_step', 'binary_search', 'a2p', 'echo', 'falat'] | Select name or entry, not both. |
 | `entry` | `None` | None | Trusted module_or_path:factory. |
 | `parameters` | `{}` | None | Method settings; inspect with --method NAME. |
 | `prompts` | `{}` | None | Inline prompt slot overrides. |

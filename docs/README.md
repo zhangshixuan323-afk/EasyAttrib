@@ -9,11 +9,12 @@ Version 0.3.0. Choose an interface; both use the same configurations, scoring an
 
 ## Reference
 
+- [Baselines and benchmarks](baselines-and-benchmarks.md): papers, venues, original code and dataset coverage.
 - [CLI commands](cli-reference.md): options, paths, recovery and exit codes.
 - [Python API](api-reference.md): public types, functions and signatures.
 - [Custom components](customization-reference.md): add methods, datasets and models.
 - [Results and analysis](results-reference.md): compare runs, inspect errors and export reports.
-- [AFA and FALAT](baselines-falat-afa.md): reconstruction behavior and parameters.
+- [FALAT](baselines-falat.md): reconstruction behavior and parameters.
 - [Who&When Pro text](whowhen-pro.md): preparation, coordinates and metric scope.
 - [Release notes](release-notes.md): changes and upgrade guidance.
 

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from test_falat_afa import TRACK, falat_responses
+from test_falat import falat_responses
 from test_whowhen_pro import record as whowhen_pro_record
 
 from easyattrib import (
@@ -37,7 +37,6 @@ from easyattrib.configuration import prepare_from_config
 from easyattrib.datasets import DatasetLoadError
 from easyattrib.models import ParseError
 from easyattrib.whowhen_pro import convert as convert_pro
-from easyattrib_afa import AFA
 
 
 class Capture:
@@ -434,27 +433,6 @@ class ResponseParserAndFalatTests(unittest.TestCase):
         assert pred.details["decisions"][0]["ambiguous"] is True
         assert pred.details["decisions"][0]["both_halves_mentioned"] is True
         assert pred.details["both_halves_decisions"] == 1
-
-    def test_afa_evaluation_accepts_punctuation_and_markdown(self):
-        """AFA accepts trailing period on 1. Yes. and Markdown formatting."""
-        assert AFA._evaluation("1. Yes.\n2. Explanation: bad addition") == (
-            True,
-            "bad addition",
-        )
-        assert AFA._evaluation("**1. No.**\n**2. Explanation:** looks good") == (
-            False,
-            "looks good",
-        )
-        with pytest.raises(ValueError, match="nonempty explanation"):
-            AFA._evaluation("1. Yes.\n2. Explanation:   ")
-
-        method = get_method("afa", parse_retries=0)
-        pred = method.predict(
-            self.case,
-            Capture([TRACK, "Plan: check", "1. Yes.\n2. Explanation: bad addition"]),
-        )
-        assert pred.status == "ok"
-        assert pred.event_id == "e0"
 
     def test_falat_rejects_minimal_step_only_verification_and_records_fallbacks(self):
         """Bare {"step": 0} verification cannot appear as clean completion."""
