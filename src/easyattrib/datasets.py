@@ -147,7 +147,7 @@ def _rows(path):
         yield row
 
 
-def _flat(row, id, source, step_mode):
+def _flat(row, id, source, step_mode, *, whowhen=False):
     if not isinstance(row, dict):
         raise ValueError(f"Record must be a JSON object, got {type(row).__name__}")
     history = row["history"]
@@ -177,7 +177,7 @@ def _flat(row, id, source, step_mode):
             event_id = str(i)
         role = message.get("role") or "assistant"
         # Named user-proxy/computer agents are distinct from ordinary user messages.
-        attributable = actor.lower() not in {"human", "user", "system"}
+        attributable = whowhen or actor.lower() not in {"human", "user", "system"}
         events.append(
             Event(
                 event_id,
@@ -335,7 +335,9 @@ def _load_flat(path, name, *, step_mode, on_error, source):
                 continue
             id = stem + "/" + str(row.get("question_ID") or i)
             try:
-                case, label = _flat(row, id, relative, step_mode)
+                case, label = _flat(
+                    row, id, relative, step_mode, whowhen=name == "whowhen"
+                )
                 if id in labels:
                     raise ValueError("Duplicate sample ID")
                 cases.append(case)
@@ -426,6 +428,8 @@ def _load_flat(path, name, *, step_mode, on_error, source):
         "selected_split": selected_split,
         "scope": "selected files; TracerTraj releases: test split only",
     }
+    if name == "whowhen":
+        provenance["attribution_candidates"] = "all_history_entries"
     if skipped_files:
         provenance["skipped_files"] = skipped_files
     if name == "tracertraj" and cases:

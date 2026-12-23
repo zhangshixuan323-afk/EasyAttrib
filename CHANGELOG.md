@@ -5,6 +5,14 @@ For detailed upgrade and compatibility guidance, see [docs/release-notes.md](doc
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-23
+
+- Add CORRECT with frozen embedding and TF-IDF retrieval on the original Who&When release.
+- Score Who&When agent and step independently. Normalize agent names, allow substring matches and include human turns in attribution.
+- Parse All-at-Once fields independently, including comma-separated and Markdown replies.
+- Remove AFA from the built-in registry. Use 0.3.2 to reproduce prior AFA runs.
+- Pin exported methods to the exporting version and verify all packaged method resources.
+
 ## [0.3.2] - 2026-12-14
 
 ### Changed

@@ -303,7 +303,16 @@ class MockModel:
         """Execute a model request and return its response and usage metadata."""
         text = messages[-1]["content"]
         system = messages[0]["content"]
-        if "# AGENT'S FINAL ANSWER (WRONG)" in text:
+        if system.startswith("CORRECT:"):
+            first = re.search(r"^Step 0 \| Agent: (.*?) \| Role:", text, re.M)
+            answer = json.dumps(
+                {
+                    "agent": first[1] if first else "unknown",
+                    "step": 0,
+                    "reason": "Offline simulated decision.",
+                }
+            )
+        elif "# AGENT'S FINAL ANSWER (WRONG)" in text:
             answer = "===QUESTION_ANALYSIS===\nOffline task prior."
         elif any(
             marker in text

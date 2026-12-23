@@ -78,6 +78,46 @@ def parse_attribution(text, case):
     )
 
 
+_AAO_FIELD = re.compile(
+    r"(?im)(?:^|[,\uff0c;]|[ \t]+(?=Step Number|Reason for Mistake))"
+    r"[ \t]*(?:[-•]|\d+\.)?[ \t]*(Agent Name|Step Number|Reason for Mistake)[ \t]*:"
+)
+
+
+def _parse_aao(text, case):
+    """Read independent axes from the final answer, never borrowing an earlier step."""
+    text = re.sub(r"^.*</think>", "", text, flags=re.S | re.I)
+    text = re.sub(r"[*\x60#]|__", "", text)
+    fields = list(_AAO_FIELD.finditer(text))
+    values: dict[str, str] = {}
+    for i, field in enumerate(fields):
+        key = field[1].lower()
+        if key in values:
+            values.clear()
+        end = fields[i + 1].start() if i + 1 < len(fields) else len(text)
+        value = text[field.end() : end].strip()
+        if key != "reason for mistake":
+            value = value.partition("\n")[0].strip().rstrip(".,\uff0c;")
+            if value.startswith("(") and value.endswith(")"):
+                value = value[1:-1].strip()
+        values[key] = value
+    actor = values.get("agent name") or None
+    step = re.fullmatch(r"(?:Step\s+)?(\d+)", values.get("step number", ""), re.I)
+    if not actor and not step:
+        raise ParseError("Expected Agent Name or Step Number")
+    event_id = None
+    details: dict[str, JSONValue] = {}
+    if step:
+        index = int(step[1])
+        if index < len(case.events):
+            event_id = case.events[index].id
+        else:
+            details["out_of_range_step"] = index
+    return Prediction(
+        actor, event_id, values.get("reason for mistake", ""), details=details
+    )
+
+
 def _candidate_trace(case, start=0, end=None, numbered=True):
     end = len(case.events) if end is None else end
     events = case.events[start:end]
@@ -185,7 +225,7 @@ class AllAtOnce(WhoWhenMethod):
     """Attribute a failure from one model request containing the full trace."""
 
     name: str = "all_at_once"
-    version: str = "whowhen-api-1bcbbd96-4"
+    version: str = "whowhen-api-1bcbbd96-5"
 
     def format_trace(self, case, start=0, end=None, numbered=False):
         """Distinguish eligible targets when the trace includes observations."""
@@ -193,7 +233,7 @@ class AllAtOnce(WhoWhenMethod):
 
     def configuration(self):
         """Return the serializable settings that identify this implementation."""
-        return {**super().configuration(), "parser_version": "structured-markdown-v3"}
+        return {**super().configuration(), "parser_version": "independent-fields-v1"}
 
     def default_prompts(self):
         """Return the default templates for each supported prompt slot."""
@@ -203,8 +243,8 @@ class AllAtOnce(WhoWhenMethod):
         }
 
     def parse(self, text, case):
-        """Parse a complete actor-and-step attribution from the model response."""
-        return parse_attribution(text, case)
+        """Extract either or both predictions without requiring an explanation."""
+        return _parse_aao(text, case)
 
     def predict(self, case, ctx):
         """Attribute a failure using the visible case and execution context."""
@@ -488,6 +528,7 @@ _BUILTINS = {
     for cls in (Random, AllAtOnce, StepByStep, BinarySearch, A2P)
 }
 _BUILTINS["echo"] = ("easyattrib_echo", "Echo")
+_BUILTINS["correct"] = ("easyattrib_correct", "Correct")
 _BUILTINS["falat"] = ("easyattrib_falat", "Falat")
 
 

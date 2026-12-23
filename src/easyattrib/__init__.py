@@ -1,6 +1,6 @@
 """EasyAttrib public API. No model credentials or network are needed at import."""
 
-__version__ = "0.3.2"
+__version__ = "0.4.0"
 from .analysis import summarize
 from .configuration import (
     ConfiguredExperiment,

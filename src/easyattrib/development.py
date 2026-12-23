@@ -378,6 +378,7 @@ def _license_path(filename):
 
 def export_baseline(method, destination, *, name=None) -> Path:
     """Export editable algorithm sources and prompts as an importable package."""
+    from . import __version__
     from .experiment import implementation_identity
     from .methods import get_method
 
@@ -385,7 +386,7 @@ def export_baseline(method, destination, *, name=None) -> Path:
     from .methods import _builtin_name
 
     builtin = _builtin_name(method)
-    package_method = builtin in {"echo", "falat"}
+    package_method = builtin in {"echo", "falat", "correct"}
     if builtin is None:
         raise ValueError(
             "Export supports shipped baselines; distribute custom methods "
@@ -415,7 +416,9 @@ def export_baseline(method, destination, *, name=None) -> Path:
         (target / dest).write_text(text, encoding="utf-8")
     for path in license_paths:
         shutil.copyfile(path, target / path.name)
-    if package_method:
+    if builtin == "correct":
+        shutil.copyfile(root / "neighbors.json", target / "neighbors.json")
+    elif package_method:
         notice = builtin.upper() + "-NOTICE.txt"
         shutil.copyfile(_license_path(notice), target / notice)
     parameters = {
@@ -452,7 +455,9 @@ def export_baseline(method, destination, *, name=None) -> Path:
         f"    return {type(method).__name__}(**settings)\n",
         encoding="utf-8",
     )
-    (target / "requirements.txt").write_text("easyattrib>=0.2,<0.3\n", encoding="utf-8")
+    (target / "requirements.txt").write_text(
+        f"easyattrib=={__version__}\n", encoding="utf-8"
+    )
     (target / "README.md").write_text(
         (
             "# Editable method export\n\nEdit algorithm.py and its sibling "

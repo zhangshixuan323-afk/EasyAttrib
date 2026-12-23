@@ -11,6 +11,7 @@ from .storage import dumps
 class SingleErrorTask:
     """Validate and score one actor-and-event attribution per sample."""
 
+    WHOWHEN = "whowhen-independent-1"
     reveal_answer: bool = False
     step_tolerance: int = 0
     version: str = "single-error-3"
@@ -41,6 +42,21 @@ class SingleErrorTask:
         name = (actor or "").strip()
         return aliases.get(name, name)
 
+    def actor_hit(self, predicted, accepted, aliases):
+        """Who&When permits a normalized gold name within the prediction."""
+
+        def norm(name):
+            value = self.normalize(name, aliases)
+            if self.version != self.WHOWHEN:
+                return value
+            value = value.casefold()
+            return "orchestrator" if "orchestrator" in value else value
+
+        pred = norm(predicted)
+        if self.version == self.WHOWHEN:
+            return any(g and g in pred for g in map(norm, accepted))
+        return pred in {norm(a) for a in accepted}
+
     def validate(self, prediction, case, aliases):
         """Check whether a prediction names an eligible actor and event."""
         if not isinstance(prediction, Prediction):
@@ -64,10 +80,9 @@ class SingleErrorTask:
         actors = {
             self.normalize(e.actor, aliases) for e in case.events if e.attributable
         }
-        if (
-            prediction.event_id not in {e.id for e in case.events if e.attributable}
-            or self.normalize(prediction.actor, aliases) not in actors
-        ):
+        if prediction.event_id not in {
+            e.id for e in case.events if e.attributable
+        } or not self.actor_hit(prediction.actor, actors, aliases):
             return "invalid_prediction"
         return "ok"
 
@@ -83,22 +98,25 @@ class SingleErrorTask:
         for case in cases:
             row = by_id.get(case.id, {"status": "unfinished"})
             counts[row["status"]] += 1
-            if row["status"] != "ok":
+            partial = (
+                self.version == self.WHOWHEN and row["status"] == "invalid_prediction"
+            )
+            if row["status"] != "ok" and not partial:
                 continue
             p = Prediction(**row["prediction"])
-            if self.validate(p, case, aliases) != "ok":
+            if self.validate(p, case, aliases) != row["status"]:
                 raise ValueError("Stored prediction is marked ok but invalid")
             gold = labels[case.id]
             accepted_actors = {gold.actor, *gold.accepted_actors}
             accepted_steps = {gold.event_id, *gold.accepted_event_ids}
-            a = self.normalize(p.actor, aliases) in {
-                self.normalize(actor, aliases) for actor in accepted_actors
-            }
+            a = self.actor_hit(p.actor, accepted_actors, aliases)
             s = p.event_id in accepted_steps
             positions = {e.id: i for i, e in enumerate(case.events)}
             agent += a
             step += s
             joint += a and s
+            if p.event_id not in positions:
+                continue
             distance = min(
                 abs(positions[p.event_id] - positions[step]) for step in accepted_steps
             )

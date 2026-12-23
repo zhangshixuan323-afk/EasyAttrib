@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "easyattrib"
-version = "0.3.2"
+version = "0.4.0"
 description = "Failure attribution toolkit for multi-agent LLM systems — evaluate, customize, and inspect who failed and when."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -51,11 +51,12 @@ package-dir = {"" = "src"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["easyattrib", "easyattrib.*", "easyattrib_echo", "easyattrib_echo.*", "easyattrib_falat"]
+include = ["easyattrib", "easyattrib.*", "easyattrib_echo", "easyattrib_echo.*", "easyattrib_falat", "easyattrib_correct"]
 
 [tool.setuptools.package-data]
 easyattrib = ["whowhen_catalog.json", "py.typed", "templates/extension/*", "icon-*.svg"]
 easyattrib_echo = ["py.typed"]
+easyattrib_correct = ["neighbors.json"]
 easyattrib_falat = ["py.typed"]
 
 [tool.ruff]

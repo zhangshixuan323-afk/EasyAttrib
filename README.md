@@ -17,10 +17,22 @@ EasyAttrib runs failure-attribution methods on recorded traces and saves
 predictions, model call ledgers, evaluation metrics, and self-contained offline
 HTML reports.
 
+## What's new in 0.4.0
+
+Upgrade with `python -m pip install --upgrade easyattrib`. CORRECT now ships
+with precomputed embedding and TF-IDF retrieval for Who&When.
+
+**Comparing results with 0.3.2**. On Who&When, agent and step now score
+independently. A correct agent earns credit even when the step is missing or
+out of range. The scorer accepts a normalized gold agent name within the
+prediction, and human turns are eligible. All-at-Once also accepts replies
+with a missing explanation. Rerun baselines under one version for comparisons.
+Use `easyattrib==0.3.2` for previous AFA experiments. AFA has been removed.
+
 ## Key capabilities
 
-- **Seven built-in baselines**: `random`, `all_at_once`, `step_by_step`,
-  `binary_search`, `a2p`, `echo`, and `falat`.
+- **Built-in baselines** include `random`, `all_at_once`, `step_by_step`,
+  `binary_search`, `a2p`, `echo`, `correct`, and `falat`.
 - **Four benchmark adapters**: `whowhen`, `tracertraj`, `traceelephant`, and
   `whowhen_pro` (official text subset, 6,257 cases across eight frameworks).
 - **Auditable, resumable runs**: durable JSONL call/prediction ledgers,
@@ -40,7 +52,7 @@ HTML reports.
 pip install easyattrib
 ```
 
-All seven baselines are included. Datasets are downloaded and verified separately on first use.
+All baselines are included. Datasets are downloaded and verified separately on first use.
 
 ### Install from source
 
@@ -122,7 +134,7 @@ and fill `EASYATTRIB_API_KEY`. CLI and Python load it automatically. Keep `.env`
 
 | Component | Built-in configuration names |
 | --- | --- |
-| Methods | `random`, `all_at_once`, `step_by_step`, `binary_search`, `a2p`, `echo`, `falat` |
+| Methods | `random`, `all_at_once`, `step_by_step`, `binary_search`, `a2p`, `echo`, `correct`, `falat` |
 | Datasets | `whowhen`, `tracertraj`, `traceelephant`, `whowhen_pro` |
 
 Who&When Pro supports the official text subset (6,257 cases, eight frameworks).
@@ -135,6 +147,29 @@ Choose dataset, method, and model independently in each experiment configuration
 Compare methods on the same samples and evaluation settings. Preserve the original
 environment when resuming older experiments. See [CHANGELOG.md](CHANGELOG.md) and
 [release notes](docs/release-notes.md) for upgrade advice.
+
+## CORRECT on Who&When
+
+```python
+from easyattrib import get_method
+
+correct = get_method("correct")
+correct_text = get_method("correct", retrieval="tfidf")
+```
+
+Use `get_method("correct")` for embedding retrieval or
+`get_method("correct", retrieval="tfidf")` for text retrieval. In YAML, set
+`method.name` to `correct` and `method.parameters.retrieval` to either value.
+Both modes use bundled rankings for the original 184 Who&When trajectories.
+The model receives one historical schema for Algorithm-Generated and ten for
+Hand-Crafted, then makes one diagnosis. Each prediction records its neighbors.
+
+The [CORRECT protocol](https://arxiv.org/html/2509.24088) uses leave-one-out
+retrieval. Even when evaluating a subset, the reference pool contains all
+other labeled trajectories from its original split. The frozen index excludes
+the query and requires an unchanged trajectory. It does not support Who&When Pro.
+The step numbers for Hand-Crafted 34, 53 and 54 match the current release
+(4, 24 and 15). Their error analyses are unchanged. No embedding service is needed.
 
 ## Who&When Pro with FALAT
 
@@ -164,7 +199,7 @@ If you use EasyAttrib in your research, please cite it using [CITATION.cff](CITA
 @software{zhang2026easyattrib,
   author  = {Zhang, Shixuan},
   title   = {EasyAttrib: Failure attribution toolkit for multi-agent LLM systems},
-  version = {0.3.2},
+  version = {0.4.0},
   year    = {2026},
   url     = {https://github.com/zhangshixuan323-afk/EasyAttrib}
 }

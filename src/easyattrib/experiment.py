@@ -10,7 +10,7 @@ import traceback
 from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -116,6 +116,8 @@ class Experiment:
         check_method(self.method)
         self.model = check_model(self.method, model)
         self.task = check_task(task)
+        if dataset.name == "whowhen":
+            self.task = replace(self.task, version=SingleErrorTask.WHOWHEN)
         self.seed, self.repeats, self.retries = seed, repeats, retries
         self.output: Path | None = None
         self._opened = False

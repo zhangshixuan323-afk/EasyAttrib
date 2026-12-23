@@ -17,13 +17,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def verify_wheel(wheel: Path, version: str) -> None:
     """Verify package files, metadata, and licenses against the source checkout."""
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    includes = config["tool"]["setuptools"]["packages"]["find"]["include"]
+    packages = {name.split(".")[0] for name in includes}
     expected = {
         path.relative_to(ROOT / "src").as_posix(): path.read_bytes()
-        for package in (
-            "easyattrib",
-            "easyattrib_echo",
-            "easyattrib_falat",
-        )
+        for package in packages
         for path in (ROOT / "src" / package).rglob("*")
         if path.is_file() and path.suffix in {".py", ".json", ".typed", ".md", ".svg"}
     }

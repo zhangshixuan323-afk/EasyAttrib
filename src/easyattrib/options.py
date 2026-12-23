@@ -181,11 +181,13 @@ def list_options(section=None, *, method=None, display=True):
         target = result["method"] if section is None else result
         parameter_options = {}
         enums = {
+            "retrieval": ["embedding", "tfidf"],
             "unexpected_response": ["continue", "error"],
             "ambiguous_response": ["random", "error"],
             "context_mode": ["expanded", "appendix"],
         }
         descriptions = {
+            "retrieval": "Precomputed Who&When trajectory similarity.",
             "threshold": "Number from 0 to 1.",
             "temperatures": "One to len(roles) numbers, each from 0 to 2.",
             "top_p": "Number greater than 0 and at most 1.",

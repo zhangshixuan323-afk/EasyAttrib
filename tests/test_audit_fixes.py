@@ -346,7 +346,7 @@ class ResponseParserAndFalatTests(unittest.TestCase):
         )
 
     def test_all_at_once_and_a2p_markdown_blank_reason_and_correction(self):
-        """Markdown parses, blank reasons fail, and final self-correction wins."""
+        """Only A2P requires an explanation. Final self-correction wins."""
         markdown = (
             "**Agent Name:** **Solver**\n"
             "**Step Number:** **1**\n"
@@ -371,8 +371,11 @@ class ResponseParserAndFalatTests(unittest.TestCase):
                 "Wrong addition.",
             )
 
-            with pytest.raises(ParseError):
-                method.parse(blank_reason, self.case)
+            if isinstance(method, A2P):
+                with pytest.raises(ParseError):
+                    method.parse(blank_reason, self.case)
+            else:
+                assert method.parse(blank_reason, self.case).event_id == "e1"
 
             p_corr = method.parse(corrected, self.case)
             assert (p_corr.actor, p_corr.event_id) == ("Solver", "e1")
@@ -401,24 +404,55 @@ class ResponseParserAndFalatTests(unittest.TestCase):
         assert no_pred.details["valid_decisions"] == 3
 
     def test_incomplete_corrections_cannot_supply_fields_to_other_blocks(self):
-        """Only a complete prediction within one response block can be scored."""
+        """AAO keeps the last partial block, A2P the last complete block."""
         broken = (
             "Agent Name: Planner\nStep Number: 0\nCorrection:\n"
             "Agent Name: Solver\nReason for Mistake: arithmetic"
         )
-        for method in (AllAtOnce(), A2P()):
-            with pytest.raises(ParseError):
-                method.parse(broken, self.case)
-            reply = (
-                "Agent Name: Reporter\nStep Number: 2\nReason for Mistake: final\n"
-                + broken
+        with pytest.raises(ParseError):
+            A2P().parse(broken, self.case)
+        reply = (
+            "Agent Name: Reporter\nStep Number: 2\nReason for Mistake: final\n" + broken
+        )
+        prediction = A2P().parse(reply, self.case)
+        assert (prediction.actor, prediction.event_id, prediction.reason) == (
+            "Reporter",
+            "e2",
+            "final",
+        )
+        for text in (broken, reply):
+            partial = AllAtOnce().parse(text, self.case)
+            assert (partial.actor, partial.event_id) == ("Solver", None)
+
+    def test_whowhen_independent_fields(self):
+        """Missing or incorrect fields do not erase the other axis."""
+        from dataclasses import asdict
+
+        from easyattrib.schema import Label
+        from easyattrib.task import SingleErrorTask
+
+        task = SingleErrorTask(version=SingleErrorTask.WHOWHEN)
+        for text, expected in (
+            (
+                "Agent Name: (the SOLVER)\n, Step Number: (1)\n, Reason for Mistake: x",
+                (1, 1),
+            ),
+            ("Agent Name: Solver, Step Number: 99", (1, 0)),
+            ("Step Number: 1", (0, 1)),
+            ("Agent Name: Unknown, Step Number: 1", (0, 1)),
+            ("Agent Name: Solver", (1, 0)),
+        ):
+            p = AllAtOnce().parse(text, self.case)
+            row = {
+                "sample_id": self.case.id,
+                "prediction": asdict(p),
+                "status": task.validate(p, self.case, {}),
+            }
+            metrics = task.score(
+                [self.case], {self.case.id: Label("Solver", "e1")}, [row]
             )
-            prediction = method.parse(reply, self.case)
-            assert (prediction.actor, prediction.event_id, prediction.reason) == (
-                "Reporter",
-                "e2",
-                "final",
-            )
+            assert (metrics["agent_correct"], metrics["step_correct"]) == expected
+            assert metrics["joint_correct"] == int(all(expected))
 
     def test_binary_search_contradictory_both_halves_handling(self):
         """Both-halves reply raises under error mode and flags ambiguity in random."""

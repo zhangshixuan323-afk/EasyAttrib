@@ -43,6 +43,9 @@ def sample_records(result):
                     "gold": asdict(gold),
                     "prediction": row,
                     "correct": metrics["joint_accuracy"] == 1,
+                    "agent_hit": bool(metrics["agent_correct"]),
+                    "step_hit": bool(metrics["step_correct"]),
+                    "valid_step": bool(metrics["step_mae_n"]),
                     "calls": calls[f"repeat-{repeat}/{case.id}"],
                 }
             )
@@ -115,13 +118,15 @@ def _record_breakdown(
     step_ok = status == "ok" and pred_event in accepted_events
     distance: int | None = None
     signed_delta: int | None = None
-    if status == "ok" and pred_event in positions:
+    agent_ok = record.get("agent_hit", agent_ok)
+    step_ok = record.get("step_hit", step_ok)
+    if record.get("valid_step", status == "ok") and pred_event in positions:
         gold_pos = [positions[eid] for eid in accepted_events if eid in positions]
         if gold_pos:
             nearest = min(gold_pos, key=lambda p: abs(positions[pred_event] - p))
             signed_delta = positions[pred_event] - nearest
             distance = abs(signed_delta)
-    if status != "ok":
+    if status != "ok" and not (agent_ok or step_ok):
         category = "non_ok"
     elif agent_ok and step_ok:
         category = "joint"

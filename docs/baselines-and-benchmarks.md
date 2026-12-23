@@ -9,6 +9,7 @@ The tables describe what EasyAttrib implements, not a reproduction of published 
 | Baseline | `--method` | Paper | Venue / status | Original code |
 | --- | --- | --- | --- | --- |
 | Random | `random` | Built-in random control | Not applicable | Implemented in EasyAttrib |
+| CORRECT | `correct` | [Condensed Error Recognition via Knowledge Transfer in Multi-agent Systems](https://arxiv.org/abs/2509.24088) | Who&When only | [UIUC-MLSys/CORRECT](https://github.com/UIUC-MLSys/CORRECT) |
 | All-at-Once | `all_at_once` | [Which Agent Causes Task Failures and When?][ww-paper] | ICML 2025 Spotlight | [Who&When][ww-code] |
 | Step-by-Step | `step_by_step` | [Which Agent Causes Task Failures and When?][ww-paper] | ICML 2025 Spotlight | [Who&When][ww-code] |
 | Binary Search | `binary_search` | [Which Agent Causes Task Failures and When?][ww-paper] | ICML 2025 Spotlight | [Who&When][ww-code] |
